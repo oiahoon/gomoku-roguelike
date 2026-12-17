@@ -9,7 +9,21 @@ const InviteCard = (() => {
   const full = 2 * Math.PI;
   const value = n => Number.isSafeInteger(n) && n >= 0 ? n : 0;
 
-  function draw({score, clears, turn, bestStreak, mode, stage, seed, site, skills, board, w, h}) {
+  // A moment uses the board before any clears or expansions. Old saves without
+  // a usable snapshot keep the normal invitation, including the skill list.
+  function usable(m) {
+    if (!m || ![7,8,9].includes(m.w) || ![7,8,9].includes(m.h) ||
+        !Array.isArray(m.board) || m.board.length!==m.w*m.h ||
+        !value(m.turn) || !value(m.points) || !Number.isInteger(m.i) ||
+        !Array.isArray(m.lines) || !m.lines.length || m.lines.length>4) return false;
+    return m.lines.every(run=>Array.isArray(run) && run.length>=5 && run.length<=9 &&
+      run.includes(m.i) && run.every(i=>Number.isInteger(i) && i>=0 && i<m.board.length &&
+        m.board[i] && m.board[i]!=='white'));
+  }
+
+  function draw({score, clears, turn, bestStreak, mode, stage, seed, site, skills, board, w, h, moment}) {
+    const shot = usable(moment) ? moment : null;
+    if (shot) ({board,w,h} = shot);
     const canvas = document.createElement('canvas');
     canvas.width = 1080;
     canvas.height = 1440;
@@ -173,9 +187,42 @@ const InviteCard = (() => {
       for(let i=0;i<rows;i++) line(x(0),y(i),x(cols-1),y(i),'#68401d',i===0||i===rows-1?2.1:1.45);
       for(const c of [1,cols-2]) for(const r of [1,rows-2]) disk(x(c),y(r),pitch*.066,'#4d2913');
       if(cols%2 && rows%2) disk(540,776,pitch*.07,'#4d2913');
+      const at = i => [x(i%cols),y(Math.floor(i/cols))];
+      if (shot) {
+        // Paint the connecting strokes underneath the stones so the glyphs
+        // that made the move valuable are still readable on a small screen.
+        for (const run of shot.lines) {
+          const ends = [...at(run[0]),...at(run.at(-1))];
+          line(...ends,'#ffe57790',pitch*.48);
+          line(...ends,'#a3421d',pitch*.19);
+          line(...ends,'#fff0a4',pitch*.075);
+        }
+      }
       for(let i=0;i<cols*rows;i++) {
         const type = board?.[i];
-        if(type) stone(x(i%cols),y(Math.floor(i/cols)),pitch*.413,type);
+        if(type) stone(...at(i),pitch*.413,type);
+      }
+      if (shot) {
+        for (const i of new Set(shot.lines.flat())) {
+          disk(...at(i),pitch*.42,null,'#9e511d',pitch*.086);
+          disk(...at(i),pitch*.42,null,'#ffed92',pitch*.05);
+        }
+        const [cx,cy] = at(shot.i);
+        disk(cx,cy,pitch*.443,null,'#fff4c7',pitch*.126);
+        disk(cx,cy,pitch*.443,null,'#cf3521',pitch*.083);
+        if (board[shot.i]==='normal') disk(cx,cy,pitch*.093,'#df442b',paper,2);
+        ctx.save();
+        ctx.translate(cx,cy);
+        for(let n=0;n<4;n++) {
+          ctx.rotate(Math.PI/2);
+          ctx.beginPath();
+          for(const [a,b] of [[.26,.26],[.318,.43],[.48,.48],[.43,.318]])
+            ctx.lineTo(pitch*a,pitch*b);
+          ctx.closePath();
+          ctx.strokeStyle=paper;ctx.lineWidth=3;ctx.stroke();
+          ctx.fillStyle='#bf341b';ctx.fill();
+        }
+        ctx.restore();
       }
     }
 
@@ -206,8 +253,15 @@ const InviteCard = (() => {
     ctx.restore();
     position();
 
-    const arts = Array.isArray(skills) ? skills.slice(0,6).join('  ·  ') : '';
-    text(arts || '黑棋先行，连五得分',540,1170,34,pale,'center',892,sans);
+    if (shot) {
+      const name = String.fromCharCode(65+shot.i%w)+(Math.floor(shot.i/w)+1);
+      text('第 '+shot.turn+' 手  ·  '+name,375,1170,36,pale,'right',278,sans);
+      text(shot.title || '最佳一手',540,1170,46,gold,'center',263,serif,700);
+      text('+'+shot.points.toLocaleString('en-US')+' 分',705,1170,46,paper,'left',275,serif,700);
+    } else {
+      const arts = Array.isArray(skills) ? skills.slice(0,6).join('  ·  ') : '';
+      text(arts || '黑棋先行，连五得分',540,1170,34,pale,'center',892,sans);
+    }
     ornament(254,1267,-143);
     ornament(826,1267,143);
     text('同一盘棋，你能得几分？',540,1267,49,gold,'center',548,serif,700);

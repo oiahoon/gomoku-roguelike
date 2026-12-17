@@ -23,6 +23,9 @@
 .ward-banner:after{top:auto;bottom:14%}
 .ward-banner strong{color:#94edda}
 .ward-banner i{width:.32em;height:.32em;transform:rotate(45deg);background:#f4d294}
+.ward-knot{stroke:#ffe49b;stroke-width:.56;filter:drop-shadow(0 0 .36px #0a564f)}
+.ward-banner.ward-chain{gap:.5em;letter-spacing:.04em;padding-inline:1.2em;font-size:clamp(13px,calc(var(--size)*.047),25px)}
+.ward-chain b{font:600 1.24em Georgia,serif;color:#ffe294;text-shadow:0 0 .45em #d7a43d80}
 .reply-trail{stroke:#713a31;stroke-width:.72}
 .reply-spark{stroke:#fff8dc;stroke-width:.44}
 .reply-ring{stroke:#ad3e24;stroke-width:.54;filter:drop-shadow(0 0 1px #fffad9)}
@@ -31,11 +34,16 @@
   .reply-effect:not(.still) .ward-wave{transform-origin:center;transform-box:fill-box;animation:ward-wave calc(var(--cue)*.71) ease-out both}
   .reply-effect:not(.still) .ward-wave+.ward-wave{animation-delay:calc(var(--cue)*.06)}
   .reply-effect:not(.still) .ward-ray{animation:ward-ray var(--cue) ease-out both}
+  .reply-effect:not(.still) .ward-knot{stroke-dasharray:1;animation:ward-draw calc(var(--cue)*.44) ease-out both}
   .reply-effect:not(.still) .break-ink{transform-origin:center;transform-box:fill-box;animation:break-ink calc(var(--cue)*.38) ease-in both}
   .reply-effect:not(.still) .ward-banner{animation:ward-rise var(--cue) ease-out both}
   .reply-effect:not(.still) .reply-trail,.reply-effect:not(.still) .reply-spark{animation:reply-arc var(--cue) ease-out both;stroke-dasharray:.32 1}
   .reply-effect:not(.still) .reply-spark{stroke-dasharray:.21 1}
   .reply-effect:not(.still) .reply-ring{transform-origin:center;transform-box:fill-box;animation:reply-mark var(--cue) ease-out both}
+}
+@keyframes ward-draw{
+  from{stroke-dashoffset:1}
+  to{stroke-dashoffset:0}
 }
 @keyframes ward-wave{
   0%{transform:scale(.17);opacity:.95}

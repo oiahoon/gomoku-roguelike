@@ -1,0 +1,84 @@
+// Presentation only. Reconstruct a winning position from the two adjacent
+// checkpoints, before clearing stones, advancing white or expanding the board.
+const Moments = (() => {
+  'use strict';
+  const G = typeof Game !== 'undefined' ? Game : require('./engine.js');
+  const drills = {
+    peak:{name:'一手千钧',seed:15,path:[2,10,26,24],goal:'单手拿到 1,000 分'},
+    chain:{name:'连续阻断',seed:12,path:[0,1,2,5],goal:'连续两次打断白棋'}
+  };
+  function trial(key) {
+    if (!Object.hasOwn(drills,key)) return null;
+    const {seed,path} = drills[key];
+    let s=G.adventure(seed);
+    for(const i of path) s=G.play(s,i).state;
+    return {...s,demo:true,drill:key};
+  }
+
+  // Ignore fusions, which are additional checkpoints for the same placement.
+  // Read the current branch instead of keeping a mutable counter across undo.
+  function chain(history) {
+    let count=0, expected=history.at(-1)?.turn;
+    for(let k=history.length-1;k>=0;k--) {
+      const s=history[k];
+      if(s.turn===expected+1) continue;
+      if(s.turn!==expected || s.reply!=='interrupted') break;
+      expected--;count++;
+    }
+    return count;
+  }
+  function explain(b, before, after) {
+    if(!b?.points) return null;
+    const sources = [b.gold && '翻倍 ×2', b.borrowFactor>1 && '借位 ×'+b.borrowFactor,
+      b.effects.includes('storm') && '破釜 ×2',b.effects.includes('greed') && '贪狼 ×2'].filter(Boolean);
+    const base=b.lines.length*100+b.flat, bonus=b.streakBonus;
+    // Use the engine's final total. The streak is paid after all multipliers.
+    const multiplier=(b.points-bonus)/base;
+    const cross=b.lines.length>1;
+    const rescued=before.bag.length===1 && !after.over && after.bag.length>0;
+    const tone=b.points>=1000?'peak':rescued?'rescue':cross?'cross':b.borrow?'borrow':b.streakBonus?'streak':null;
+    const title=({peak:'一手千钧',rescue:'绝境续局',cross:['','','双线齐发','三线齐发','四线齐发'][b.lines.length],
+      borrow:'借位反击',streak:b.streak+' 连击'})[tone] || '五子连珠';
+    const marks=[rescued && tone!=='rescue' && '末子续局',cross && tone!=='cross' && b.lines.length+' 线齐发',
+      b.tiles.gold && '金脉 +'+100*b.tiles.gold, ...sources,
+      b.streakBonus && tone!=='streak' && b.streak+' 连击'].filter(Boolean);
+    // Keep the banner short. The review contains the full breakdown.
+    const subtitle=marks.length<=3 ? marks.join(' · ') :
+      [cross && b.lines.length+' 线齐发',b.borrow && '借位 ×'+b.borrowFactor,'总倍率 ×'+multiplier,
+        bonus && '连击 +'+bonus].filter(Boolean).join(' · ');
+    return {base,bonus,multiplier,total:b.points,title,subtitle,tone,sources,rescued};
+  }
+  function list(history) {
+    const result=[];
+    for(let n=history.length-1;n>0;n--) {
+      const cur=history[n], prev=history[n-1], r=cur.receipt;
+      if(!r || r.turn!==cur.turn || cur.turn!==prev.turn+1 || prev.w!==r.w ||
+          cur.score-prev.score!==r.points || !Number.isSafeInteger(r.points) || r.points<1) continue;
+      const played=cur.action?.turn===cur.turn ? cur.action.type : null;
+      // v1.0 deposits receipts without piece names. Only accept a unique match.
+      const matches=[];
+      const seen=new Set();
+      for(let slot=0;slot<3;slot++){
+        const type=prev.bag[slot];
+        if(!type || (played && type!==played) || seen.has(type)) continue;
+        seen.add(type);
+        const b=G.preview(prev,r.i,slot);
+        if(b?.points===r.points && b.lines.length===r.count && b.returned===r.returned &&
+            b.flat===r.flat && b.gold===r.gold && b.borrowFactor===r.borrowFactor &&
+            (b.removed.includes(r.i) || cur.lastBlack!==null)) matches.push(b);
+      }
+      if(matches.length!==1) continue;
+      const black=matches[0], score=explain(black,prev,cur);
+      const board=prev.board.slice();
+      board[black.i]=black.type;
+      result.push({turn:cur.turn,i:black.i,w:prev.w,h:prev.h,board,lines:black.lines,
+        points:black.points,title:score.title,score,black,terrain:prev.terrain});
+    }
+    return result;
+  }
+  function best(items) {
+    return items.reduce((a,b)=>!a || b.points>a.points ? b : a,null);
+  }
+  return Object.freeze({trial,drills,chain,explain,list,best});
+})();
+if(typeof module !== 'undefined' && module.exports) module.exports=Moments;

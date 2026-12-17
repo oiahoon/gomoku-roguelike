@@ -36,6 +36,20 @@ test('a lock records the interrupted target separately from the next threat', ()
   assert.doesNotMatch(row.detail,/G6/);
 });
 
+test('the journal explains a preemptive defense without inferring it for legacy moves', () => {
+  const s=G.create(3,'standard');
+  s.bag.fill('normal');
+  s.bans.fill(null);
+  for (const i of [22,23,10,17]) s.board[i]='normal';
+  for (const i of [42,43,44]) s.board[i]='white';
+  const t=T.record(G.play(s,48),s.w);
+  assert.equal(t.defense,'read');
+  assert.match(T.describe(t).detail,/D4.*提前拆掉/);
+  for (const defense of [undefined,'constructor','<img>']) {
+    assert.equal(T.describe({...t,defense}).detail,'白棋落在 D4。');
+  }
+});
+
 test('automatic expansion keeps coordinates from the original board in the journal', () => {
   const before = {turn:35,reply:'played',aim:null,replyAt:24};
   const after = {...before,replyAt:27};

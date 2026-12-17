@@ -3,11 +3,15 @@
 const Turns = (() => {
   'use strict';
   const pieces={normal:'普通棋',lock:'封锁棋',gold:'翻倍棋',anchor:'永恒棋',temp:'留场棋'};
+  const defense={block:'挡住了你的连五',fork:'抢占了两条进攻路线的交点',
+    guard:'封住了一条成五路线',read:'提前拆掉了你的连攻机会',
+    counter:'放弃冲四，防你在它清线后借位得分'};
   const point=(i,w)=>String.fromCharCode(65+i%w)+(1+Math.floor(i/w));
   function record(move, width) {
     const {black:b,white:w}=move, r=move.beforeExpand || move.state;
     return {turn:r.turn,width,i:b.i,type:b.type,points:b.points,reply:r.reply,
-      aim:r.aim,at:r.replyAt,clear:!!w?.lines.length,cost:w?.cost||0,wind:!!w?.wind};
+      aim:r.aim,at:r.replyAt,clear:!!w?.lines.length,cost:w?.cost||0,wind:!!w?.wind,
+      ...(Object.hasOwn(defense,r.defense) ? {defense:r.defense} : {})};
   }
   function describe(t) {
     if(!t || !Number.isSafeInteger(t.turn) || !Number.isInteger(t.width) || t.width<7 || t.width>9 ||
@@ -28,8 +32,9 @@ const Turns = (() => {
     const place=pos(t.at);
     const cost=t.cost?'余子 −1':t.wind?'借东风免扣':'末子保护';
     const short=(reroute?'白棋改走 ':'白棋 ')+place+(t.clear?' · 连五'+(t.cost?' −1':''):'');
+    const reason=Object.hasOwn(defense,t.defense)?'，'+defense[t.defense]:'';
     const detail=(reroute?'预告点 '+pos(t.aim)+' 被占，白棋改走 '+place:'白棋落在 '+place)+
-      (t.clear?' 连五清线，'+cost+'。': '。');
+      (t.clear?' 连五清线，'+cost+'。':reason+'。');
     return {...base,short,detail,clear:t.clear};
   }
   function recent(states,limit=8) {

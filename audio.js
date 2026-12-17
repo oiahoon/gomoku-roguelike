@@ -74,16 +74,46 @@ const Sfx = (() => {
     clear:      [0.087, [62, 66, 69, 74]],
     fuse:       [0.055, [74, 69, 74, 81]],
     crossing:   [0.085, [57, 62, 66, 69, 74, 78, 81, 86]],
-    streak:     [0.061, [66, 69, 74, 81, 86, 93]],
     rare:       [0.075, [62, 69, 74, 78, 81, 86, 88, 90]],
     resonate:   [0.077, [62, 69, 74, 78, 81]],
-    borrow:     [0.068, [66, 69, 71, 74, 78, 81]],
     whiteClear: [0.080, [71, 69, 64]],
     reward:     [0.105, [69, 74, 78]],
     over:       [0.158, [69, 66, 64, 57, 62]]
   };
 
-  function play(name) {
+  function pluck(t, note, level, decay) {
+    const hz = 440 * 2 ** ((note - 69) / 12);
+    voice(t, hz, level, decay);
+    voice(t, hz * 2.004, level * 0.41, decay * 0.55);
+    voice(t, hz * 3.012, level * 0.22, decay * 0.22);
+    voice(t, hz * 4, level * 0.28, 0.03, true);
+  }
+
+  // The last pluck coincides with the final score at 46% of the animation.
+  // Cross alternates two registers, rescue turns a falling phrase upward.
+  const highlights = {
+    peak:   [[0,50],[95,62],[171,69],[238,74],[298,78],[345,81],[385,86],[575,86]],
+    cross:  [[0,62],[78,74],[174,66],[252,78],[346,69],[424,81],[575,86]],
+    rescue: [[0,66],[110,64],[211,59],[318,62],[412,69],[489,71],[575,74]],
+    borrow: [[0,66],[90,69],[182,71],[280,74],[398,78],[575,81]],
+    streak: [[0,66],[84,69],[198,74],[285,81],[395,86],[575,90]]
+  };
+  function highlight(t, name, speed) {
+    const notes = highlights[name];
+    notes.forEach(([ms,note],i) => {
+      const end = i === notes.length - 1;
+      const at = t + ms * .001 * speed;
+      const level = end ? .145 : .089 + .03 * i / notes.length;
+      pluck(at, note, level, (end ? .71 : .44) * speed);
+      if (end && name === 'peak') {
+        // The pause after the ascent makes room for a low D and a soft fifth.
+        voice(at,146.83,.18,.52 * speed);
+        voice(at,440,.08,.62 * speed);
+      }
+    });
+  }
+
+  function play(name, quick = false) {
     if (!enabled || !ctx || ctx.state === 'closed') return;
     try {
       if (!bus) {
@@ -95,21 +125,27 @@ const Sfx = (() => {
       if (name === 'pick') return stone(t, 1.56, 0.18);
       if (name === 'black') return stone(t, 0.93, 0.75);
       if (name === 'white') return stone(t, 1.22, 0.56);
-      if (name === 'interrupt') {
+      const speed = quick ? .5 : 1;
+      if (Object.hasOwn(highlights,name)) return highlight(t,name,speed);
+      if (name === 'interrupt' || name === 'chain') {
         // A damped low string cuts off the forecast. A rising fifth gives
         // the turn back to black, distinct from the longer scoring cues.
         voice(t, 1390, 0.22, 0.038, true);
-        voice(t, 146.83, 0.24, 0.18);
-        voice(t + 0.055, 587.33, 0.15, 0.34);
-        voice(t + 0.055, 1174.66, 0.049, 0.17);
-        voice(t + 0.146, 880, 0.13, 0.59);
-        voice(t + 0.146, 1760, 0.042, 0.22);
+        voice(t, 146.83, 0.24, 0.18 * speed);
+        voice(t + 0.055 * speed, 587.33, 0.15, 0.34 * speed);
+        voice(t + 0.055 * speed, 1174.66, 0.049, 0.17 * speed);
+        voice(t + 0.146 * speed, 880, 0.13, 0.59 * speed);
+        voice(t + 0.146 * speed, 1760, 0.042, 0.22 * speed);
+        if (name === 'chain') {
+          pluck(t + .225 * speed,83,.10,.35 * speed);
+          pluck(t + .322 * speed,86,.13,.52 * speed);
+        }
         return;
       }
       if (name === 'reroute') {
         // A quiet descending response, layered under the regular white click.
-        voice(t + 0.015, 739.99, 0.064, 0.16);
-        voice(t + 0.091, 493.88, 0.063, 0.22);
+        voice(t + 0.015 * speed, 739.99, 0.064, 0.16 * speed);
+        voice(t + 0.091 * speed, 493.88, 0.063, 0.22 * speed);
         return;
       }
       if (name === 'error') {
@@ -121,13 +157,9 @@ const Sfx = (() => {
       const [interval, notes] = melodies[name];
       const level = name === 'whiteClear' ? 0.095 : 0.155;
       notes.forEach((note, i) => {
-        const start = t + i * interval;
-        const hz = 440 * 2 ** ((note - 69) / 12);
+        const start = t + i * interval * speed;
         const decay = i === notes.length - 1 ? 0.98 : 0.59;
-        voice(start, hz, level, decay);
-        voice(start, hz * 2.004, level * 0.41, decay * 0.55);
-        voice(start, hz * 3.012, level * 0.22, decay * 0.22);
-        voice(start, hz * 4, level * 0.28, 0.03, true);
+        pluck(start,note,level,decay * speed);
       });
     } catch { /* Keep gameplay available if audio is interrupted. */ }
   }

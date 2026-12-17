@@ -49,7 +49,7 @@ const Game = (() => {
   function create(seed = Date.now(), level = 'standard') {
     const s = {
       level: levels.includes(level) ? level : 'standard',
-      seed: seed >>> 0, rng: seed >>> 0, w: 7, h: 7,
+      seed: seed >>> 0, rng: seed >>> 0, w: 7, h: 7, aiVersion:2,
       board: Array(49).fill(null), bans: Array(49).fill(null),
       bag: [...Array(18).fill('normal'), 'gold', 'gold', 'anchor', 'anchor', 'lock', 'lock'],
       turn: 0, score: 0, clears: 0, lines: 0, borrow: [],
@@ -260,7 +260,9 @@ const Game = (() => {
 
   function patterns(s, level, forecastOnly) {
     const n = s.board.length;
-    const search = !forecastOnly && level === 'expert';
+    // A run predating v1.2 keeps its original policy, including after undo.
+    const search = !forecastOnly && (level === 'expert' ||
+      (level === 'standard' && s.aiVersion === 2));
     const canWhite = s.board.map((_, i) => legal(s, i, 'white'));
     const score = new Int32Array(n), wins = new Int16Array(n), blocks = new Int16Array(n);
     const pairs = [], triples = [], seen = new Set();
@@ -283,7 +285,7 @@ const Game = (() => {
         for (const i of gaps) {
           if (white === 4) wins[i]++;
           else score[i] += attack[white];
-          if (white === 3 && search) {
+          if (white === 3 && !forecastOnly && level === 'expert') {
             (threats[i] ??= new Set()).add(i === gaps[0] ? gaps[1] : gaps[0]);
           }
         }
@@ -382,24 +384,52 @@ const Game = (() => {
     return forcedFork;
   }
 
-  // Compare white clears by the damage from a possible borrow counter.
-  function exposedPoints(s, move) {
-    const after = {...s, board:s.board.slice()};
-    const removed = [...new Set(scan(s, move, true).lines.flat())];
-    for (const i of removed) after.board[i] = null;
+  // If the clear is still a turn away, black can prepare a line through
+  // a newly released point. Only ordinary placements on public cells are
+  // simulated, not a guess about which special stones are in the hand.
+  function preparedCounter(before, after, removed) {
     let risk = 0;
-    for (const i of removed) risk = Math.max(risk, visibleGain(after, i, removed));
+    for (const line of windows(before)) {
+      let pivot = -1, setup = -1, black = 0;
+      for (const j of line) {
+        if (after.board[j] === 'white') break;
+        if (after.board[j]) black++;
+        else if (before.bans[j] === 'black') break;
+        else if (removed.includes(j)) pivot = j;
+        else setup = j;
+      }
+      // Exactly three stones and two legal gaps. One gap is available
+      // now, the other only after white clears. An earlier five would
+      // remove the setup stone, so skip it conservatively.
+      if (black !== 3 || pivot < 0 || setup < 0 || scan(before, setup, false).lines.length) continue;
+      after.board[setup] = 'normal';
+      after.lastBlack = setup;
+      risk = Math.max(risk, visibleGain(after, pivot, removed));
+      after.board[setup] = null;
+    }
     return risk;
   }
 
-  // If W1 makes a four, even its safest promised W2 clear might reopen a
-  // black five. The intervening black move is unknown: don't assume a
-  // strict borrow or that a particular piece is available to the player.
+  // Compare white clears by the damage from a possible borrow counter.
+  function exposedPoints(s, move, setup = false) {
+    const after = {...s, board:s.board.slice()};
+    const removed = [...new Set(scan(s, move, true).lines.flat())];
+    for (const i of removed) after.board[i] = null;
+    if (setup) after.lastBlack = null;
+    let risk = 0;
+    for (const i of removed) risk = Math.max(risk, visibleGain(after, i, removed));
+    // A counter that still needs a setup move is less certain than
+    // one ready on the board. Never collect both from the same clear.
+    return setup ? Math.max(risk, preparedCounter(s, after, removed) / 2) : risk;
+  }
+
+  // If W1 makes a four, even the safest promised W2 clear might give
+  // black a scoring move. Version 2 considers B1 before that W2 clear.
   function forecastRisk(s, move, ends) {
     const after = {...s, board:s.board.slice(), lastBlack:null};
     after.board[move] = 'white';
     let risk = Infinity;
-    for (const i of ends) risk = Math.min(risk, exposedPoints(after, i));
+    for (const i of ends) risk = Math.min(risk, exposedPoints(after, i, s.aiVersion === 2));
     return risk;
   }
 
@@ -413,7 +443,8 @@ const Game = (() => {
     const choices = [], n = s.board.length;
     const degree = new Uint8Array(n);
     let best = -Infinity;
-    const reads = expert && !winning ? readThreats(p, n) : [];
+    let attackWithoutBorrowRisk = -Infinity;
+    const reads = p.triples.length && !winning ? readThreats(p, n) : [];
     const mustBlock = !winning && level !== 'casual' && blocks.some((v,i) => v && canWhite[i]);
     for (let i = 0; i < n; i++) {
       if (!canWhite[i] || (winning && !wins[i]) || (mustBlock && !blocks[i])) continue;
@@ -422,7 +453,7 @@ const Game = (() => {
         value += wins[i] * (1e7 + 2400) + blocks[i] * 1e5;
       } else if (winning) {
         value += wins[i]*10000 + (s.bans[i] === 'black' ? 50000 : 0);
-        value -= exposedPoints(s, i)*1000;
+        value -= exposedPoints(s, i, expert && forecastOnly && s.aiVersion === 2)*1000;
       } else {
         degree.fill(0);
         let danger = 0, paths = 0;
@@ -434,18 +465,28 @@ const Game = (() => {
         }
         // Blocking a four outranks a future fork, which outranks quiet play.
         value += blocks[i] * 10000000 - danger * 50000;
+        let borrowPenalty = 0;
         if (expert) {
           // Making our own four commits the next white reply. This can
           // accidentally give black two uninterrupted moves on another line.
           const announced = p.threats[i];
-          if (announced) value -= Math.min(20000, forecastRisk(s, i, announced)*3);
+          if (announced) borrowPenalty = Math.min(20000, forecastRisk(s, i, announced)*3);
           if (announced && paths) value -= 6000;
-          let dangerLater = 0;
-          for (const line of reads) {
-            if (i === line.reply) continue;
-            dangerLater += continuation(line, canWhite, i, announced);
-          }
-          value -= Math.min(26000, dangerLater);
+        }
+        let dangerLater = 0;
+        for (const line of reads) {
+          if (i === line.reply) continue;
+          // Standard reacts only to forced forks. Expert also values
+          // threats that demand a specific reply, including promised moves.
+          const risk = continuation(line, canWhite, i, p.threats[i]);
+          if (expert || risk === forcedFork) dangerLater += risk;
+        }
+        value -= Math.min(26000, dangerLater);
+        // Explain an avoided four only when the counter alone made the
+        // difference. Do not sample the RNG to reconstruct an alternative.
+        if (borrowPenalty) {
+          attackWithoutBorrowRisk = Math.max(attackWithoutBorrowRisk, value);
+          value -= borrowPenalty;
         }
       }
       if (value < best) continue;
@@ -465,6 +506,8 @@ const Game = (() => {
         continuation(line, canWhite, -1, false) === forcedFork &&
         (line.reply === pick || continuation(line, canWhite, pick, false) !== forcedFork))) {
         s.defense = 'read';
+      } else if (s.aiVersion===2 && !p.threats[pick] && attackWithoutBorrowRisk > best) {
+        s.defense = 'counter';
       }
     }
     return pick;

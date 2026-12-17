@@ -24,7 +24,7 @@ const Impact = (() => {
     }
   }
 
-  function interrupt(root,canvas,{from,to,lines=[]},ms,still) {
+  function interrupt(root,canvas,{from,to,lines=[],chain},ms,still) {
     const [x,y]=to;
     if (!still) {
       for (const line of lines) fracture(canvas,line,from,ms);
@@ -32,15 +32,20 @@ const Impact = (() => {
     }
     // Echo the four arms of the lock stone. Leave its actual glyph visible.
     const seal=svg(canvas,'g',{transform:`translate(${x} ${y})`});
+    if (chain>1) {
+      // A second, gilded outline links the four tips of the jade seal.
+      svg(seal,'path',{class:'ward-knot',pathLength:1,d:'M0 -10 10 0 0 10 -10 0 Z'});
+    }
     svg(seal,'circle',{r:5.6,class:'ward-ring'});
     for (const a of [0,90,180,270]) {
       const arm=svg(seal,'g',{transform:`rotate(${a})`});
       svg(arm,'path',{class:'ward-ray',d:'M0 -5.1 L1.1 -7 0 -10 -1.1 -7 Z'});
     }
     const banner=document.createElement('div');
-    banner.className='ward-banner';
+    banner.className='ward-banner'+(chain>1?' ward-chain':'');
     banner.style.top=y<50?'76%':'24%';
-    banner.innerHTML='<strong>成功阻断</strong><i></i><span>再落一子</span>';
+    const title=chain>1 ? `连续阻断 <b>×${chain}</b>` : '成功阻断';
+    banner.innerHTML=`<strong>${title}</strong><i></i><span>再落一子</span>`;
     root.append(banner);
   }
 
@@ -56,21 +61,22 @@ const Impact = (() => {
     svg(canvas,'circle',{class:'reply-ring',cx:u,cy:v,r:5.8});
   }
 
-  function show({kind,from,to,lines,quick=false,reduce=false}) {
+  function show({kind,from,to,lines,quick=false,reduce=false,chain=1}) {
     const host=document.getElementById('effects');
     const lock=kind==='interrupted';
     if (!host || (!lock && kind!=='redirected') || !from || !to) return 0;
-    const ms=lock ? (quick?530:850) : (quick?270:450);
+    if (!Number.isSafeInteger(chain) || chain<1) chain=1;
+    const ms=reduce ? (lock?440:185) : lock ? (quick?530:850) : (quick?270:450);
     const root=document.createElement('div');
     root.className='reply-effect'+(reduce?' still':'');
     root.setAttribute('aria-hidden','true');
     root.style.setProperty('--cue',ms+'ms');
     const canvas=svg(root,'svg',{viewBox:'0 0 100 100',width:'100%',height:'100%'});
-    if (lock) interrupt(root,canvas,{from,to,lines},ms,reduce);
+    if (lock) interrupt(root,canvas,{from,to,lines,chain},ms,reduce);
     else redirect(canvas,from,to,reduce);
     host.append(root);
     setTimeout(()=>root.remove(),ms);
-    Sfx.play(lock?'interrupt':'reroute');
+    Sfx.play(!lock?'reroute':chain>1?'chain':'interrupt',quick || reduce);
     return ms;
   }
   return Object.freeze({show});
