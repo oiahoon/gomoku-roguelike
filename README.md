@@ -247,9 +247,13 @@ LEVELS=1 TACTICAL=1 node scripts/balance.cjs 500
 
 ### 部署
 
-GitHub Pages 从 `main` 分支根目录自动发布静态文件，`.nojekyll` 保留原始资源。单机游玩无需数据库。在线排行使用 Supabase Postgres 与 `ranking` Edge Function，前端和函数必须使用相同版本的规则。本地运行默认连接线上榜单，调试写入前请切换到测试项目。
+GitHub Pages 从 `main` 分支根目录自动发布静态文件，`.nojekyll` 保留原始资源。自定义域名 `gomoku.miaowu.org` 由 Vercel 项目 `gomoku-roguelike` 提供，沿用同一仓库。DNS 只需将 `gomoku` 的 CNAME 指向该项目 Domains 页面指定的值。保留原 Pages 地址，不添加 Pages 域名重定向。
 
-独立部署时，在 `rank.js` 中填写自己项目的函数地址和可公开的 publishable key，修改 `supabase/functions/ranking/handler.js` 的 `okOrigin` 和 `game.js` 的邀请站点地址。服务端密钥只在函数环境中使用。使用已登录的 Supabase CLI 连接目标项目，应用仓库内的数据库迁移，再生成并部署函数。
+两个入口共用榜单，邀请链接和战绩图会使用当前正式入口。浏览器按站点隔离存档、解锁和登榜凭据，原有对局和已提交的成绩仍需在原入口对应的浏览器中管理。
+
+单机游玩无需数据库。在线排行使用 Supabase Postgres 与 `ranking` Edge Function，前端和函数必须使用相同版本的规则。本地运行默认连接线上榜单，调试写入前请切换到测试项目。
+
+独立部署时，在 `rank.js` 中填写自己项目的函数地址和可公开的 publishable key，修改 `supabase/functions/ranking/handler.js` 的 `okOrigin` 和 `campaign.js` 的 `shareSite`。服务端密钥只在函数环境中使用。使用已登录的 Supabase CLI 连接目标项目，应用仓库内的数据库迁移，再生成并部署函数。
 
 ```bash
 supabase link --project-ref "$PROJECT_REF"

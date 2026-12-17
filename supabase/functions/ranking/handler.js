@@ -18,7 +18,8 @@ const rankingHandler = (() => {
     return res.json();
   }
   function okOrigin(origin) {
-    return origin==='https://oiahoon.github.io' || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+    return origin==='https://oiahoon.github.io' || origin==='https://gomoku.miaowu.org' ||
+      /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
   }
   return async function handle(req) {
     const origin = req.headers.get('origin') || '';

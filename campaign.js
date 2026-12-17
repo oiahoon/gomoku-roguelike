@@ -26,6 +26,12 @@ const Campaign = (() => {
     if (challenge && /^[1-9][0-9]{0,7}$/.test(n)) challenge.goal=Number(n);
     return challenge;
   }
+  // Keep existing Pages links usable, and never publish a local or preview
+  // hostname in invitations or the scorecard.
+  function shareSite(origin) {
+    return origin==='https://gomoku.miaowu.org'
+      ? 'gomoku.miaowu.org/' : 'oiahoon.github.io/gomoku-roguelike/';
+  }
   function invitation(state) {
     const goal=state.score;
     return query(state)+(Number.isSafeInteger(goal)&&goal>0&&goal<1e8?'&goal='+goal:'');
@@ -51,6 +57,6 @@ const Campaign = (() => {
   function recordId(s) {
     return s.daily ? 'daily.' + s.daily : s.adventure ? 'adventure' : s.level;
   }
-  return Object.freeze({starters,stage,day,isDay,daily,fromQuery,query,invitation,unlocked,recordId});
+  return Object.freeze({starters,stage,day,isDay,daily,fromQuery,query,shareSite,invitation,unlocked,recordId});
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Campaign;

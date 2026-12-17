@@ -4,6 +4,20 @@ const assert = require('node:assert/strict');
 const C = require('./campaign.js');
 const read = input => C.fromQuery(new URLSearchParams(input));
 
+test('invitations use the custom domain at its root and the Pages project subpath elsewhere', () => {
+  const state={seed:2,level:'expert',score:400};
+  for(const [origin,expected] of [
+    ['https://gomoku.miaowu.org','https://gomoku.miaowu.org/'],
+    ['https://oiahoon.github.io','https://oiahoon.github.io/gomoku-roguelike/'],
+    ['https://gomoku.miaowu.org.invalid','https://oiahoon.github.io/gomoku-roguelike/'],
+    ['http://localhost:8000','https://oiahoon.github.io/gomoku-roguelike/']
+  ]) {
+    const url='https://'+C.shareSite(origin)+C.invitation(state);
+    assert.equal(url,expected+'?seed=2&level=expert&goal=400');
+    assert.deepEqual(C.fromQuery(new URL(url).searchParams),{seed:2,level:'expert',goal:400});
+  }
+});
+
 test('the same daily board starts at midnight UTC+8 in all device time zones', () => {
   assert.equal(C.day(Date.parse('2024-02-29T15:59:59.999Z')), '2024-02-29');
   assert.equal(C.day(Date.parse('2024-02-29T16:00:00Z')), '2024-03-01');

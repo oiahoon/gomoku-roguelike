@@ -1104,7 +1104,7 @@
   function shareDialog() {
     if (busy || s.demo) return;
     const best=bestMove(Moments.list(states));
-    const site = 'oiahoon.github.io/gomoku-roguelike/';
+    const site = Campaign.shareSite(location.origin);
     const link = 'https://'+site + (s.intro ? '?tutorial=1' : Campaign.invitation(s));
     const label = s.adventure ? journeyName(s) : s.intro ? '教学局' : '自由对局';
     const title = '弈境 · ' + label;

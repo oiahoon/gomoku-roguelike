@@ -72,6 +72,29 @@ test('ranking preflight, origins, publishable keys and request limits fail close
   assert.equal(calls.length,0);
 });
 
+test('both game hosts can preflight and read the same rankings, with no wildcard origins', async () => {
+  const {request,calls}=fixture();
+  const data={op:'list',board:'journey',token};
+  for (const host of [origin,'https://gomoku.miaowu.org']) {
+    for(const method of ['OPTIONS','POST']) {
+      const res=await request(data,{origin:host},method);
+      assert.equal(res.status,method==='OPTIONS'?204:200);
+      assert.equal(res.headers.get('access-control-allow-origin'),host);
+      assert.equal(res.headers.get('vary'),'Origin');
+    }
+  }
+  for(const host of ['http://gomoku.miaowu.org','https://gomoku.miaowu.org.invalid',
+    'https://miaowu.org','https://other.miaowu.org','https://gomoku.miaowu.org:8443']) {
+    for(const method of ['OPTIONS','POST']) {
+      const res=await request(data,{origin:host},method);
+      assert.equal(res.status,403);
+      assert.equal(res.headers.has('access-control-allow-origin'),false);
+    }
+  }
+  assert.equal(calls.length,2);
+  assert.deepEqual(calls[0].args,calls[1].args);
+});
+
 test('reading a leaderboard uses a hashed guest ID, without a write or a quota call', async () => {
   for (const legacy of [false,true]) {
     const {request,calls} = fixture({legacy});
