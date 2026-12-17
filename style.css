@@ -343,3 +343,13 @@ summary{color:var(--gold);margin:16px 0;cursor:pointer;font-size:15px}
   .option.art,.option.craft{padding:12px;gap:12px}
   .skill-stat .sigil,.art .sigil{width:36px;height:36px}
 }
+
+.level-head{display:flex;align-items:center;justify-content:space-between;color:#f7e9c5}
+.level-head span{font-size:14px;color:var(--gold)}
+.level-head b{font-size:19px;margin-left:3px}
+#levels{display:flex;gap:8px;margin:11px 0 10px}
+#levels button{flex:1;border:1px solid #e3c98f52;color:#d4e4dc;background:#071e2038}
+#levels button[aria-pressed=true]{color:#ffe4a6;background:#e4b66920;border-color:#efcf8f;box-shadow:inset 0 0 0 3px #132a2799,0 0 10px #e7bd6617}
+#levelTip{color:#f3deaf;font-size:14px;min-height:3.3em;border-bottom:1px solid #e5cd9a40;padding-bottom:10px}
+dialog .new-note{font-size:14px;color:#c0d6d0}
+@media(max-width:390px){.dialog-actions{gap:7px}.dialog-actions button{padding-inline:8px;font-size:14px}}

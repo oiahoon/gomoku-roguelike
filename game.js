@@ -90,8 +90,19 @@
   function save(key, value) {
     try {localStorage.setItem('yijing.v1.' + key, JSON.stringify(value))} catch { /* still playable without storage */ }
   }
+  const levels = {
+    casual: ['休闲', '白棋偏好进攻，留出更多空间练习连五。'],
+    standard: ['标准', '白棋会拆活三、堵跳三，抢占两条线的交点。'],
+    expert: ['高手', '白棋会提前推演你的反击，也会防范借位得分。']
+  };
+  const levelName = state => state.demo ? '试炼' : state.intro ? '教学' : levels[state.level][0];
+  const recordKey = level => level === 'casual' ? 'record' : 'record.' + level;
+  const records = Object.fromEntries(Game.levels.map(id => [id, Number(load(recordKey(id),0)) || 0]));
+  const preferred = load('level','standard');
+  let preference = Game.levels.includes(preferred) ? preferred : 'standard';
+
   function intro() {
-    let start = Game.create(14793);
+    let start = Game.create(14793, 'casual');
     for (const [i, slot] of [[24,1],[18,0],[30,0],[12,0]]) start = Game.play(start, i, slot).state;
     start.intro = true;
     return start;
@@ -116,13 +127,14 @@
     const gain = state.score - (states[i-1]?.score ?? 0);
     runningPeak = Math.max(runningPeak,gain);
     state.peak = runningPeak;
+    // Old saves keep their original opponent and record, even after undo.
+    if (!Game.levels.includes(state.level)) state.level = 'casual';
     state.skills ??= [];
     state.triggers ??= {};
     state.fusions ??= 0;
     state.fused ??= false;
   });
   let s = states.at(-1), trialHistory = [], slot = 0, busy = false, mode = '', isMuted = load('mute',false);
-  let best = Number(load('record',0)) || 0;
   let lastNotice = null, hover = null, focusAt = 24, activePointer = null;
   const historyList = () => s.demo ? trialHistory : states;
   const persist = () => { if (!s.demo) save('history', states); };
@@ -160,19 +172,21 @@
     if (s.bag.length === 1) return phase('最后一手','本手连五并回收棋子才有机会继续。','hint',true);
     if (s.threat !== null) {
       const p = coord(s.threat);
+      if (s.bans[s.threat] === 'black') return phase('白棋即将在 ' + p + ' 连五','预告点禁黑。用封锁棋贴身拦截，或准备借位。','hint',true);
       return phase('白棋即将在 ' + p + ' 连五',s.intro && s.turn === 5 && p==='B1' && s.bag.includes('lock') && s.bag.indexOf('lock')<3 ? '试试将封锁棋放在 A1，让白棋停一手。' : s.borrow.length ? '金色借位点只留本手。也可封住下一条白线。' :
         '占住预告点可让白棋停一手。放行会扣 1 颗，也能借位。','hint',true);
     }
     if (s.borrow.length) return phase('借位机会 · 仅此一手',own('moon') ? '揽月生效，金点连五 ×2，连上上一手 ×3。' : '在金点连五，连上你上一手的黑棋，得分再翻倍。','spark');
     if (lastNotice) return phase(...lastNotice);
-    if (s.turn === 0) return phase('黑棋先行','从手中选一颗棋，点击棋盘交叉点落子。');
+    if (s.turn === 0) return phase(levelName(s)+'局 · 黑棋先行',levels[s.level][1]);
     if (s.bag.length < 6) return phase('余子告急','尽快连五补充棋子。白棋无法扣掉最后一颗。','hint',true);
     const goal = s.clears + 1;
     const next = Game.milestones.includes(goal) ? '选择一门棋诀' : '改造棋子或棋盘';
     const hint = s.clears < 5 ? `下次连五可${next}${goal === 5 ? '，再补 4 颗' : ''}。` :
       own('storm') && s.bag.length <= 8 ? '破釜已生效，本手连五得分翻倍。' :
       '留意白棋的下一步，借位和翻倍棋可以叠加。';
-    phase('轮到你了 · 执黑',hint);
+    const response = {block:'挡住了连五', fork:'抢占了双威胁点', guard:'封住了成五路线'}[s.defense];
+    phase(response && s.lastWhite !== null ? '白棋 ' + coord(s.lastWhite) + ' · ' + response : '轮到你了 · 执黑', hint);
   }
 
   // All rendering uses a single square coordinate system, including non-square expansions.
@@ -253,7 +267,8 @@
     $('stock').classList.toggle('low', s.bag.length <= 5);
     $('turn').textContent = s.turn + (s.over || trialDone() ? 0 : 1);
     $('clears').textContent = s.clears;
-    $('record').textContent = best.toLocaleString('en-US');
+    $('scoreLabel').textContent = levelName(s) + '得分';
+    $('record').textContent = records[s.level].toLocaleString('en-US');
     $('best').style.visibility = s.demo ? 'hidden' : '';
     $('hand').innerHTML = Array.from({length:3}, (_,idx) => {
       const type = s.bag[idx];
@@ -375,8 +390,8 @@
     busy = true;
     historyList().push(next);
     if (!s.demo) {
-      best = Math.max(best,next.score);
-      save('record',best);
+      records[s.level] = Math.max(records[s.level],next.score);
+      save(recordKey(s.level),records[s.level]);
       persist(); // atomic checkpoint before optional animation
     }
     lastNotice = null;
@@ -450,25 +465,58 @@
     slot = startGold();
     persist(); render(); Sfx.play('pick');
   }
-  function randomRun() {
-    const seed = window.crypto?.getRandomValues?.(new Uint32Array(1))[0] ?? Date.now();
-    newRun(Game.create(seed));
+  function startMatch(seed, level) {
+    preference = level;
+    save('level',level);
+    newRun(Game.create(seed, level));
   }
-  function restart() {
+  function randomRun(level = preference) {
+    const seed = window.crypto?.getRandomValues?.(new Uint32Array(1))[0] ?? Date.now();
+    startMatch(seed, level);
+  }
+  function restart(challenge = null) {
     if (busy) return;
-    modal('另开一局',`<p>随机开局有 24 颗黑棋。教学局从第 5 手开始。开新局会替换当前对局，最高分保留。</p>
-      <p>当前种子 <strong>${s.seed}</strong>　·　棋盘 ${s.w} × ${s.h}</p>`+
-      row(action('intro','教学局'),action('same','同局重试'),action('random','随机开局',true)),
-      {intro:()=>newRun(intro()),same:()=>newRun(s.demo ? Game.demo() : s.intro ? intro() : Game.create(s.seed)),random:randomRun});
+    let selected = challenge?.level ?? preference;
+    const buttons = Game.levels.map(id =>
+      `<button data-act="${id}" aria-pressed="${id === selected}">${levels[id][0]}</button>`).join('');
+    const select = id => {
+      selected = id;
+      for (const el of $('levels').children) el.setAttribute('aria-pressed',el.dataset.act === id);
+      $('levelTip').textContent = levels[id][1];
+      $('levelBest').textContent = records[id].toLocaleString('en-US');
+    };
+    const retry = () => {
+      if (s.demo) return newRun(Game.demo());
+      if (s.intro) return newRun(intro());
+      startMatch(s.seed, selected);
+    };
+    const actions = {intro:()=>newRun(intro()), same:retry, random:()=>randomRun(selected)};
+    for (const id of Game.levels) actions[id] = () => select(id);
+    const note = challenge
+      ? `<p class="new-note">从第 1 手开始，黑棋 24 颗。开局将替换当前进度，最高分保留。返回可继续原局。</p>`
+      : `<p class="new-note">随机开局从空盘开始，黑棋 24 颗。开启新局将替换当前进度，最高分保留。</p>
+        <p class="new-note">${levelName(s)}局 · 种子 ${s.seed} · ${s.w} × ${s.h}</p>`;
+    const controls = challenge
+      ? row(action('back','返回原局'),action('challenge','开始挑战',true))
+      : row(action('intro','教学局'),s.intro ? '' : action('same',s.demo ? '重试试炼' : '同盘重开'),action('random','随机开局',true));
+    if (challenge) {
+      actions.challenge = () => startMatch(challenge.seed, selected);
+      actions.back = () => {close();checkDialog()};
+    }
+    modal(challenge ? '同盘挑战 · ' + challenge.seed : '新一局',`<div class="level-head">白棋难度 <span>最高 <b id="levelBest"></b></span></div>
+      <div id="levels" role="group" aria-label="白棋难度">${buttons}</div>
+      <p id="levelTip" aria-live="polite"></p>` + note + controls, actions);
+    select(selected);
   }
   function rules() {
     if (busy) return;
-    modal('弈境 · 玩法 v0.2',`<p>你执黑棋，选一颗手中棋子，点击交叉点落子。横、竖、斜任意方向<strong>连成至少五子</strong>，每条线 100 分。连六也算一条，一手多线可叠加。</p>
+    modal('弈境 · 玩法 v0.2.1',`<p>你执黑棋，选一颗手中棋子，点击交叉点落子。横、竖、斜任意方向<strong>连成至少五子</strong>，每条线 100 分。连六也算一条，一手多线可叠加。</p>
     <p>成线后腾出位置，移走的黑棋按 60% 向下取整返还普通棋。普通五连返 3 颗。余子包括手中的棋，用尽且没能补充或无处可下时结束。</p>
     <div class="help">
     ${['normal','gold','anchor','lock','temp'].map(t => `<div>${stone(t)}<strong>${names[t]}</strong><span>${powers[t]}</span></div>`).join('')}
     <div><i class="ban black"></i>禁黑<i class="ban white"></i>禁白<i class="ward"></i>封锁禁白</div>
     </div>
+    <p><strong>白棋难度</strong>　新一局可选休闲、标准或高手。普通对局可切换难度后「同盘重开」，沿用相同棋子顺序和禁入点。教学局固定为休闲，与休闲共用纪录。试炼不计分。</p>
     <p><strong>白棋预告</strong>　白棋将连五时，红色虚线标示目标。占住或封锁目标能让白棋停一手。若你的棋结算后移走，白棋仍能落在此处。</p>
     <p><strong>借位反击</strong>　白棋连五会消失，扣你 1 颗棋，最后 1 颗受保护。下一手在腾出的金点连五，且你上一手的棋也在这些线上，得分再 ×2。同类倍率不重复。</p>
     <p><strong>棋诀</strong>　第 1、3、5 次连五各选一门，持续到本局结束。第 5 次选定后补 4 颗普通棋。点击棋诀栏查看触发次数和分数明细。</p>
@@ -582,9 +630,9 @@
         row(action('again','再试一次',!success),action('back','返回棋局',success)),{again:()=>newRun(Game.demo()),back:returnToRun});
     } else if (s.over) {
       Sfx.play('over');
-      modal(s.over === 'empty' ? '余子已尽' : '无处落子',`<b class="big">${s.score.toLocaleString('en-US')} 分</b><p>共下 ${s.turn} 手，连五 ${s.clears} 次，共 ${s.lines} 条线。</p>${pastChoices()}<p>最高分 ${best}　·　种子 ${s.seed}</p>`+
+      modal(s.over === 'empty' ? '余子已尽' : '无处落子',`<b class="big">${s.score.toLocaleString('en-US')} 分</b><p>共下 ${s.turn} 手，连五 ${s.clears} 次，共 ${s.lines} 条线。</p>${pastChoices()}<p>${levelName(s)}最高分 ${records[s.level]}　·　种子 ${s.seed}</p>`+
         row(action('same','同局重试'),action('new','再来一局',true)) + row(action('close','回看棋盘')),
-        {same:()=>newRun(s.intro?intro():Game.create(s.seed)),new:randomRun,close});
+        {same:()=>newRun(s.intro?intro():Game.create(s.seed, s.level)),new:()=>randomRun(),close});
     } else if(s.reward) { Sfx.play('reward'); reward() }
   }
   function undo() {
@@ -609,7 +657,7 @@
   $('fuse').onclick = fuseDialog;
   $('undo').onclick = undo;
   $('rules').onclick = rules;
-  $('restart').onclick = restart;
+  $('restart').onclick = () => restart();
   $('training').onclick = () => {
     if (s.reward) {mode='';render();reward()}
     else if(s.demo) returnToRun();
@@ -678,5 +726,16 @@
     cell(focusAt).tabIndex=-1;focusAt=j;cell(j).tabIndex=0;
     cell(j).focus({preventScroll:true});
   });
-  sound();render();checkDialog();
+  sound();render();
+  // A shared position only opens a prompt. Refresh should resume the run.
+  const params = new URLSearchParams(location.search);
+  const seed = params.get('seed'), level = params.get('level');
+  if (/^\d{1,10}$/.test(seed) && Number(seed) <= 0xffffffff) {
+    restart({seed:Number(seed), level:Game.levels.includes(level) ? level : 'standard'});
+    params.delete('seed');
+    params.delete('level');
+    try {
+      history.replaceState(null, '', location.pathname + (params.size ? '?' + params : '') + location.hash);
+    } catch { /* Local files can disallow History API changes. */ }
+  } else checkDialog();
 })();

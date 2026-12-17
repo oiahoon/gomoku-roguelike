@@ -272,7 +272,7 @@ test('complete runs: JSON restore replays identically, forecasts match, amounts 
 });
 
 test('curated opening: four legal moves leave a diagonal, gold in slot 1, and a block tutorial', () => {
-  let s = G.create(14793);
+  let s = G.create(14793, 'casual');
   for (const [point, slot] of [['D4', 1], ['E3', 0], ['C5', 0], ['F2', 0]]) {
     s = G.play(s, pos(point), slot).state;
   }
@@ -425,7 +425,7 @@ test('v0.1 JSON snapshots can continue, fuse and acquire new skills without back
 });
 
 test('the tutorial can reach all five choices, combine skills and replenish after fusion', () => {
-  let s = G.create(14793);
+  let s = G.create(14793, 'casual');
   const payouts = [];
   function move(cell, slot = 0) {
     const r = G.play(s, pos(cell), slot);

@@ -7,7 +7,7 @@
   <meta name="description" content="弈境 · 单人血战五子棋。连五得分，借白棋消失的空位反击，在同一张棋盘上不断成长。">
   <title>弈境 · 血战五子棋</title>
   <link rel="icon" type="image/svg+xml" href="seal.svg">
-  <link rel="stylesheet" href="style.css?v=0.2.0">
+  <link rel="stylesheet" href="style.css?v=0.2.1">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -53,7 +53,7 @@
     </section>
     <section id="panel" aria-label="本局信息">
       <div class="numbers">
-        <div class="points"><div class="score-label">本局得分</div><b id="score">0</b><small id="best"><svg><use href="#prize"/></svg>最高 <span id="record">0</span></small></div>
+        <div class="points"><div class="score-label" id="scoreLabel">教学得分</div><b id="score">0</b><small id="best"><svg><use href="#prize"/></svg>最高 <span id="record">0</span></small></div>
         <div class="counters">
           <div><span>余子</span><b id="stock">20</b></div>
           <div><span>连五</span><b id="clears">0</b></div>
@@ -89,8 +89,8 @@
     </div>
   </dialog>
   <noscript>请允许 JavaScript 运行以开始对弈。</noscript>
-  <script src="engine.js?v=0.2.0"></script>
-  <script src="audio.js?v=0.2.0"></script>
-  <script src="game.js?v=0.2.0"></script>
+  <script src="engine.js?v=0.2.1"></script>
+  <script src="audio.js?v=0.2.1"></script>
+  <script src="game.js?v=0.2.1"></script>
 </body>
 </html>

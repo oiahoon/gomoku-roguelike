@@ -29,8 +29,10 @@ const Game = (() => {
     return list;
   }
 
-  function create(seed = Date.now()) {
+  const levels = Object.freeze(['casual', 'standard', 'expert']);
+  function create(seed = Date.now(), level = 'standard') {
     const s = {
+      level: levels.includes(level) ? level : 'standard',
       seed: seed >>> 0, rng: seed >>> 0, w: 7, h: 7,
       board: Array(49).fill(null), bans: Array(49).fill(null),
       bag: [...Array(18).fill('normal'), 'gold', 'gold', 'anchor', 'anchor', 'lock', 'lock'],
@@ -48,7 +50,7 @@ const Game = (() => {
   // Training puzzle after the fourteenth white move. All replies and scoring
   // use the regular engine. No rewards interrupt either two-move route.
   function demo() {
-    const s = create(15);
+    const s = create(15, 'casual');
     Object.assign(s, {
       demo: true, turn: 14, score: 100, clears: 1, lines: 1,
       lastBlack: 39, lastWhite: 32, threat: 40,
@@ -157,49 +159,185 @@ const Game = (() => {
       borrow, strict, borrowFactor, stops, flat, effects };
   }
 
-  // Rate all available five-cell windows. White takes a win, then blocks
-  // an immediate loss, then builds its own lines. Windows closed by bans
-  // or placement locks never count as routes for the affected color.
-  function chooseWhite(s, forecastOnly) {
-    const n = s.board.length;
-    const scores = new Float64Array(n);
-    const weight = [1, 7, 38, 240, 2400];
-    const canWhite = s.board.map((_, i) => legal(s, i, 'white'));
-    const canBlack = s.board.map((_, i) => legal(s, i));
-    for (let i = 0; i < n; i++) {
+  // Each two-gap window is a pair of possible moves. After taking one gap
+  // black can score at the other. Two distinct finishes, or one protected
+  // by a ban/lock, mean white must intervene a turn earlier.
+  const layouts = new Map();
+  function windows(s) {
+    const key = s.w * 10 + s.h;
+    if (layouts.has(key)) return layouts.get(key);
+    const list = [];
+    for (let i = 0; i < s.board.length; i++) {
       for (const [dx, dy] of AXES) {
         if (!inside(s, i % s.w + dx * 4, Math.floor(i / s.w) + dy * 4)) continue;
-        const step = dx + dy * s.w;
-        let black = 0, white = 0, noBlack = false, noWhite = false;
-        for (let k = 0, j = i; k < 5; k++, j += step) {
-          if (s.board[j] === 'white') white++;
-          else if (s.board[j]) black++;
-          else {
-            if (!canBlack[j]) noBlack = true;
-            if (!canWhite[j]) noWhite = true;
-          }
-        }
-        const attack = !noWhite && !black && white < 5 ? weight[white] : 0;
-        const defend = !noBlack && black === 4 && white === 0;
-        if (!attack && !defend) continue;
-        for (let k = 0, j = i; k < 5; k++, j += step) {
-          if (!canWhite[j]) continue;
-          scores[j] += attack;
-          if (attack && white === 4) scores[j] += 1e7;
-          if (defend) scores[j] += 1e5;
-        }
+        list.push(Array.from({length:5}, (_, k) => i + k * (dx + s.w*dy)));
       }
     }
-    let best = forecastOnly ? 1e7 : 0;
-    const choices = [];
+    layouts.set(key, list);
+    return list;
+  }
+
+  // Restored v0.2 runs and the fixed teaching game use the original weights.
+  const styles = {
+    casual:   {attack:[1, 7, 38, 240], defend:[0, 0, 0, 0]},
+    standard: {attack:[1, 7, 45, 300], defend:[0, 1, 10, 70]},
+    expert:   {attack:[1, 7, 45, 300], defend:[0, 9, 75, 550]},
+  };
+
+  function patterns(s, level) {
+    const n = s.board.length;
+    const canWhite = s.board.map((_, i) => legal(s, i, 'white'));
+    const score = new Int32Array(n), wins = new Int16Array(n), blocks = new Int16Array(n);
+    const pairs = [], triples = [], seen = new Set();
+    const {attack, defend} = styles[level];
+    const threats = new Uint8Array(n);
+    for (const line of windows(s)) {
+      let black = 0, white = 0, gold = false, noBlack = false, noWhite = false;
+      const gaps = [];
+      for (const i of line) {
+        if (s.board[i] === 'white') white++;
+        else if (s.board[i]) {
+          black++;
+          if (s.board[i] === 'gold') gold = true;
+        } else {
+          gaps.push(i);
+          if (s.bans[i] === 'black') noBlack = true;
+          if (!canWhite[i]) noWhite = true;
+        }
+      }
+      if (!gaps.length || (white && black)) continue;
+      if (!black && !noWhite) {
+        for (const i of gaps) {
+          if (white === 4) wins[i]++;
+          else score[i] += attack[white];
+          if (white === 3) threats[i] = 1;
+        }
+      }
+      if (!white && !noBlack && black) {
+        if (black === 4) blocks[gaps[0]] += gold && level !== 'casual' ? 2 : 1;
+        else for (const i of gaps) score[i] += defend[black];
+        if (level !== 'casual' && black === 3) {
+          const key = gaps[0] * n + gaps[1];
+          if (!seen.has(key)) { seen.add(key); pairs.push(gaps); }
+        } else if (level === 'expert' && black === 2) triples.push(gaps);
+      }
+    }
+    return {canWhite, score, wins, blocks, pairs, triples, threats};
+  }
+
+  // Assess every black reply that could produce a new pair. Working on
+  // gaps instead of recursive play keeps draws, PRNG and rewards untouched.
+  // Multiple pairs converging at a point signal a future fork. The next
+  // white move may already be forced to answer a four elsewhere.
+  function replyRisk(p, move, announced) {
+    const {canWhite, triples, pairs} = p;
+    const replies = [];
+    for (const line of triples) {
+      if (line.includes(move)) continue;
+      for (let k = 0; k < 3; k++) {
+        const reply = line[k], a = line[(k+1)%3], b = line[(k+2)%3];
+        const r = replies[reply] ??= {targets:new Map(), value:0};
+        if (r.targets.get(a)?.has(b)) continue;
+        for (const [x,y] of [[a,b],[b,a]]) {
+          if (!r.targets.has(x)) r.targets.set(x, new Set());
+          r.targets.get(x).add(y);
+        }
+        r.value += !canWhite[a] || !canWhite[b] ? 90 : 14;
+      }
+    }
+    let worst = 0;
+    for (let i = 0; i < replies.length; i++) {
+      const r = replies[i];
+      if (!r) continue;
+      let forced = -1;
+      for (const [a,b] of pairs) {
+        if (a === move || b === move) continue;
+        if (a === i || b === i) forced = a === i ? b : a;
+      }
+      // After a four, only the mandatory defense can interrupt a new fork.
+      for (const [x, targets] of r.targets) {
+        if (x === forced || targets.has(forced)) continue;
+        if (targets.size >= 2) r.value += forced >= 0 || announced ? 520 : 115;
+        if (!canWhite[x] && [...targets].some(y => !canWhite[y])) r.value += 750;
+      }
+      worst = Math.max(worst, r.value);
+    }
+    return worst;
+  }
+
+  // A white clear can hand black an immediate scoring point. If several
+  // wins are possible, compare what each reopens, including borrow bonuses.
+  // Only use visible stones and learned skills. Never inspect black's bag.
+  function exposedPoints(s, move) {
+    const board = s.board.slice();
+    const removed = new Set(scan(s, move, true).lines.flat());
+    for (const i of removed) board[i] = null;
+    const after = {...s, board};
+    let risk = 0;
+    for (const i of removed) {
+      if (!legal(after, i)) continue;
+      const {lines} = scan(after, i, false);
+      if (!lines.length) continue;
+      const stones = lines.flat();
+      const borrow = Number(stones.includes(s.lastBlack)) + Number(s.skills?.includes('moon') ?? false);
+      risk = Math.max(risk, lines.length * (1+borrow) * (stones.some(j => board[j] === 'gold') ? 2 : 1));
+    }
+    return risk;
+  }
+
+  function chooseWhite(s, forecastOnly) {
+    const level = levels.includes(s.level) ? s.level : 'casual';
+    const expert = level === 'expert';
+    const p = patterns(s, level);
+    const {canWhite, score, wins, blocks, pairs} = p;
+    const winning = wins.some(Boolean);
+    if (forecastOnly && !winning) return null;
+    const choices = [], n = s.board.length;
+    const degree = new Uint8Array(n);
+    let best = -Infinity;
     for (let i = 0; i < n; i++) {
-      if (!canWhite[i] || scores[i] < best) continue;
-      if (scores[i] > best) choices.length = 0;
-      best = scores[i];
+      if (!canWhite[i] || (winning && !wins[i])) continue;
+      let value = score[i];
+      if (level === 'casual') {
+        value += wins[i] * (1e7 + 2400) + blocks[i] * 1e5;
+      } else if (winning) {
+        value += wins[i]*10000 + (s.bans[i] === 'black' ? 50000 : 0);
+        if (expert) value -= exposedPoints(s, i)*100000;
+      } else {
+        degree.fill(0);
+        let danger = 0, paths = 0;
+        for (const [a,b] of pairs) {
+          if (i === a || i === b) continue;
+          if (++degree[a] >= 2 || !canWhite[b]) danger++;
+          if (++degree[b] >= 2 || !canWhite[a]) danger++;
+          paths++;
+        }
+        // Blocking a four outranks a future fork, which outranks quiet play.
+        value += blocks[i] * 10000000 - danger * 50000;
+        if (expert) {
+          // Making our own four commits the next white reply. This can
+          // accidentally give black two uninterrupted moves on another line.
+          const announced = p.threats[i] === 1;
+          if (announced && paths) value -= 6000;
+          value -= replyRisk(p, i, announced);
+        }
+      }
+      if (value < best) continue;
+      if (value > best) { best = value; choices.length = 0; }
       choices.push(i);
     }
-    if (choices.length <= 1) return choices[0] ?? null;
-    return choices[Math.floor(random(s) * choices.length)];
+    const pick = choices.length > 1 ? choices[Math.floor(random(s) * choices.length)] : choices[0] ?? null;
+    if (!forecastOnly && !winning && pick !== null) {
+      if (blocks[pick]) s.defense = 'block';
+      else if (pairs.some(line => line.includes(pick))) {
+        const covered = pairs.filter(line => line.includes(pick));
+        const others = covered.map(([a,b]) => a === pick ? b : a);
+        const fork = others.length > 1 || pairs.some(([a,b]) =>
+          a !== pick && b !== pick && (others.includes(a) || others.includes(b)));
+        s.defense = fork ? 'fork' : 'guard';
+      }
+    }
+    return pick;
   }
 
   function whiteMove(s) {
@@ -226,7 +364,7 @@ const Game = (() => {
     const black = preview(state, i, slot);
     if (!black) return null;
     const s = { ...state, board: state.board.slice(), bag: state.bag.slice(),
-      borrow: [], lastWhite: null };
+      borrow: [], lastWhite: null, defense: null };
     s.turn++;
     s.bag.splice(slot, 1);
     s.board[i] = black.type;
@@ -335,7 +473,7 @@ const Game = (() => {
   }
 
   return Object.freeze({ create, demo, blocked, legal, threatLines, preview, play, upgrade,
-    milestones, skills, bonuses, offers, fuse });
+    levels, milestones, skills, bonuses, offers, fuse });
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Game;
