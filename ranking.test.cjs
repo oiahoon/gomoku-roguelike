@@ -1,0 +1,161 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const {webcrypto,createHash} = require('node:crypto');
+const build = require('./scripts/edge.cjs');
+
+// Exercise the actual edge bundle, including the production replay engine.
+// The environment, clock, RPC transport and credentials are test doubles.
+const script = new vm.Script(build(),{filename:'ranking-bundle.js'});
+const origin = 'https://oiahoon.github.io';
+const token = '01'.repeat(32);
+const hash = value => createHash('sha256').update(value).digest('hex');
+const player = hash('yijing.player.'+token);
+const journey = {op:'submit',board:'journey',token,name:'测试_棋手9',seed:24,
+  starter:'plain',moves:'1f1i202l0u096u000306090f0i0l0o0r0u101316191c1l1o1r',score:200};
+const daily = {...journey,board:'2026-12-17',seed:20261217,
+  moves:'202o231x261u6u000306090f0i0l0o0u0x101316191o1r1u1x'};
+const midnight = Date.parse('2026-12-16T16:00:00Z');
+
+function fixture({now=midnight,limit=0,unavailable=false,legacy=false}={}) {
+  const calls = [], logs = [];
+  const env = {SUPABASE_URL:'https://rpc.invalid',
+    SUPABASE_PUBLISHABLE_KEYS:JSON.stringify({default:'test-public'}),
+    ...(legacy ? {SUPABASE_SERVICE_ROLE_KEY:'test-role'} :
+      {SUPABASE_SECRET_KEYS:JSON.stringify({default:'sb_secret_' + 'test-only'})})};
+  let handle;
+  script.runInNewContext({
+    Deno:{env:{get:k=>env[k]},serve:fn=>{handle=fn}},
+    Date:class extends Date {static now(){return now}},
+    crypto:webcrypto,TextEncoder,Response,Blob,AbortSignal,
+    console:{error:(...args)=>logs.push(args.join(' '))},
+    async fetch(url,init) {
+      const args = JSON.parse(init.body);
+      calls.push({url,method:init.method,headers:init.headers,args});
+      if (unavailable) return new Response('internal error',{status:500});
+      if (url.endsWith('/yijing_allowed')) return Response.json(args.ceiling !== limit);
+      if (!url.endsWith('/yijing_rank')) throw Error('Unexpected RPC');
+      const row = args.entry && {...args.entry,rank:1};
+      return Response.json({leaders:row?[row]:[],board:args.b,mine:row,
+        changed:args.withdraw || !!args.entry});
+    }
+  });
+  assert.equal(typeof handle,'function');
+  async function request(body,headers={},method='POST') {
+    const res = await handle(new Request('https://edge.invalid/ranking',{method,
+      headers:{origin,apikey:'test-public','content-type':'application/json',
+        'x-forwarded-for':'192.0.2.1, 192.0.2.2',...headers},
+      body:typeof body==='string' ? body : JSON.stringify(body)}));
+    assert.equal(res.headers.get('cache-control'),'no-store');
+    return {status:res.status,headers:res.headers,body:res.status===204 ? null : await res.json()};
+  }
+  return {calls,request,logs};
+}
+
+test('ranking preflight, origins, publishable keys and request limits fail closed before RPC', async () => {
+  const {request,calls} = fixture();
+  const preflight = await request(undefined,{apikey:''},'OPTIONS');
+  assert.equal(preflight.status,204);
+  assert.equal(preflight.headers.get('access-control-allow-origin'),origin);
+  const denied = await request(journey,{origin:origin+'.invalid'});
+  assert.equal(denied.status,403);
+  assert.equal(denied.headers.has('access-control-allow-origin'),false);
+  assert.equal((await request(undefined,{},'GET')).status,405);
+  assert.equal((await request(journey,{apikey:'unexpected'})).status,401);
+  assert.equal((await request(journey,{'content-type':'text/plain'})).status,415);
+  assert.equal((await request('{')).status,400);
+  assert.equal((await request('棋'.repeat(1366))).status,413);
+  for (const bad of [null,{...journey,board:'expert'},{...daily,board:'2026-02-30'},
+    {...daily,board:'2026-12-18'},{...daily,token:'fake'},{...daily,op:'delete'}])
+    assert.equal((await request(bad)).status,400);
+  assert.equal(calls.length,0);
+});
+
+test('reading a leaderboard uses a hashed guest ID, without a write or a quota call', async () => {
+  for (const legacy of [false,true]) {
+    const {request,calls} = fixture({legacy});
+    const res = await request({op:'list',board:'journey',token});
+    assert.equal(res.status,200);
+    assert.deepEqual(res.body,{board:'journey',leaders:[],mine:null,changed:false});
+    assert.equal(calls.length,1);
+    const [call] = calls;
+    assert.equal(call.url,'https://rpc.invalid/rest/v1/rpc/yijing_rank');
+    assert.equal(call.method,'POST');
+    assert.deepEqual(call.args,{b:'journey',p:player,entry:null,withdraw:false});
+    assert.equal(call.headers.Authorization,legacy?'Bearer test-role':undefined);
+    assert.equal(call.headers.apikey,legacy?'test-role':'sb_secret_'+'test-only');
+  }
+});
+
+test('verified submissions derive score, turns and clears from game inputs, without persisting raw guest data', async () => {
+  const {request,calls} = fixture();
+  const res = await request({...journey,turn:1,clears:999,streak:999,p:'someone else',withdraw:true});
+  assert.equal(res.status,200);
+  assert.equal(res.body.mine.score,200);
+  assert.equal(res.body.mine.rank,1);
+  const entry = {name:journey.name,score:200,turn:24,clears:1,streak:1,seed:24,starter:'plain'};
+  assert.deepEqual(calls.map(c=>c.args),[
+    {k:hash('network.2026-12-17.192.0.2.1'),ceiling:30},
+    {k:player,ceiling:10},
+    {b:'journey',p:player,entry,withdraw:false},
+  ]);
+  for (const privateValue of [token, '192.0.2.1', journey.moves])
+    assert.equal(JSON.stringify(calls).includes(privateValue),false);
+});
+
+test('daily boards switch at UTC+8 midnight and accept only the matching plain opening', async () => {
+  assert.equal((await fixture({now:midnight-1}).request(daily)).status,400);
+  const {request,calls} = fixture();
+  const res = await request(daily);
+  assert.equal(res.status,200);
+  assert.deepEqual(calls.at(-1).args,{b:daily.board,p:player,withdraw:false,
+    entry:{name:daily.name,score:200,turn:24,clears:1,streak:1,seed:20261217,starter:'plain'}});
+  for (const bad of [{...daily,seed:24},{...daily,starter:'gold'},{...daily,board:'2026-12-16'}]) {
+    const result = await request(bad);
+    assert.equal(result.status,400);
+    assert.deepEqual(result.body,{error:'day'});
+  }
+  assert.equal(calls.filter(c=>c.url.endsWith('/yijing_rank')).length,1);
+});
+
+test('older daily boards remain readable and guests can withdraw only their own result', async () => {
+  const {request,calls} = fixture({now:midnight+86400000});
+  const read = await request({op:'list',board:daily.board,token});
+  assert.equal(read.status,200);
+  const res = await request({...daily,op:'withdraw',p:'someone else',entry:{score:1}});
+  assert.equal(res.status,200);
+  assert.deepEqual(res.body,{board:daily.board,leaders:[],mine:null,changed:true});
+  assert.deepEqual(calls.at(-1).args,{b:daily.board,p:player,entry:null,withdraw:true});
+});
+
+test('unsupported nicknames, unfinished runs and forged scores cannot reach the ranking RPC', async () => {
+  const {request,calls} = fixture();
+  for (const name of ['','字'.repeat(13),'<p>'])
+    assert.equal((await request({...journey,name})).status,400);
+  for (const bad of [{score:0},{score:'200'},{score:201},{seed:-1},{starter:'custom'},
+    {moves:journey.moves.slice(0,-2)},{moves:'zz'},{moves:'00'.repeat(401)}]) {
+    const result = await request({...journey,...bad});
+    assert.equal(result.status,422);
+    assert.deepEqual(result.body,{error:'replay'});
+  }
+  assert.ok(calls.every(c=>c.url.endsWith('/yijing_allowed')));
+});
+
+test('network and player quotas block writes, database errors expose no implementation details', async () => {
+  for (const limit of [30,10]) {
+    for (const op of ['submit','withdraw']) {
+      const {request,calls} = fixture({limit});
+      const result = await request({...journey,op});
+      assert.equal(result.status,429);
+      assert.deepEqual(result.body,{error:'rate'});
+      assert.equal(calls.length,limit===30 ? 1 : 2);
+      assert.ok(calls.every(c=>c.url.endsWith('/yijing_allowed')));
+    }
+  }
+  const {request,logs} = fixture({unavailable:true});
+  const failed = await request(journey);
+  assert.equal(failed.status,503);
+  assert.deepEqual(failed.body,{error:'unavailable'});
+  assert.equal(logs.join('').includes(token),false);
+});

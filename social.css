@@ -1,0 +1,38 @@
+/* Public scores and personal challenges */
+#ranking{min-height:140px;color:#cfe0d8;font-size:15px}
+.ranktabs{background:#061e22;border:1px solid #adc7c336;padding:4px;display:flex;border-radius:9px;margin-bottom:13px}
+.ranktabs button{flex:1;color:#c3d9cf;font-size:15px}
+.ranktabs button[aria-pressed=true]{background:linear-gradient(140deg,#345953,#204541);color:#ffdda2;box-shadow:inset 0 0 0 1px #ffdb8f5c;font-weight:600}
+#dialog .note,#feedback,#removal{font-size:13px;color:var(--dim);line-height:1.6;margin-top:10px}
+#dialog #feedback{color:#f9d392}
+.nickname{display:block;color:#f6e4c1;margin:18px 0 7px;font-size:15px}
+#nickname{display:block;width:100%;color:#ffefd6;background:#061c1f;border:1px solid #c1ddc98a;border-radius:7px;padding:11px 13px;font-size:16px}
+#nickname:focus{outline:2px solid var(--gold)}
+.vacant,.loading{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;min-height:182px;text-align:center}
+.vacant svg{width:41px;height:41px;stroke:#f4ca7c;fill:none;stroke-width:1.2;margin-bottom:3px}
+.vacant strong{font:600 20px var(--serif)}
+.vacant span{font-size:14px}
+.leaders{max-height:42svh;overflow-y:auto;overscroll-behavior:contain;margin-top:6px;scrollbar-width:thin;scrollbar-color:#668479 transparent}
+.rankitem{display:grid;grid-template-columns:26px 1fr auto 10px;gap:10px;color:#f7f1d9;border-bottom:1px solid #b3dacb22;border-radius:0;padding:11px 4px;width:100%;text-align:left}
+.rankitem b{font-size:19px}
+.rankitem b:first-child{text-align:center;font-size:17px;color:#d2ded7}
+.rankitem:nth-child(-n+3) b:first-child{color:#f7c678;font-size:21px}
+.rankitem span{min-width:0}
+.rankitem strong,.rankitem small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rankitem strong{font-size:15px;color:#fff3df}
+.rankitem small{font-size:12px;margin-top:4px;color:var(--dim)}
+.rankitem:hover,.mine{background:#cee8b315}
+.personal{display:flex;align-items:center;justify-content:space-between;color:#d6f4e6;padding:0 8px;background:#4f9c8424;margin-top:8px;border-radius:6px;font-size:14px}
+.personal button,.textbtn{font-size:13px;color:var(--gold);padding:4px 6px}
+#rank{color:#fbd99c}
+@media(max-width:600px){
+  header nav{gap:2px}
+  header #rank,header #rules,header nav .sound{padding:3px;width:38px}
+  header #rank span,header #rules span{display:none}
+  header #restart{margin-left:2px}
+}
+@media(max-width:380px){
+  .brand img{display:none}
+  .rankitem{gap:5px}
+  .rankitem b{font-size:17px}
+}

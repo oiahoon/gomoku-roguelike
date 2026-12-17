@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
+  const fmt = v => Number(v).toLocaleString('en-US');
   const icon = id => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;
   const coord = (i, w = s.w) => String.fromCharCode(65 + i % w) + (1 + Math.floor(i / w));
   const glyph = {
@@ -422,7 +423,7 @@
     $('undo').disabled = busy || (!mode && historyList().length<2);
     $('undo').innerHTML = icon('back') + (mode ? '返回' : '悔棋');
     loadout();
-    for (const id of ['restart','rules','training']) $(id).disabled = busy;
+    for (const id of ['restart','rules','training','rank']) $(id).disabled = busy;
   }
   function render() {
     hover = null;
@@ -734,6 +735,79 @@
       <p>每次过境都会补充金脉与泉眼。连五经过金脉，基础分加 100，经过泉眼多拿 1 颗。每处用一次，白棋不消耗。</p>`+
       row(action('share','分享战绩'),action('back','继续本局',true)),{share:shareDialog,back:close});
   }
+  function rankBoard() {return s.daily || 'journey'}
+  function eligible() {return !!(s.adventure && s.over && s.score>0 && (!s.daily || s.daily===Campaign.day()))}
+  const backToPlay = () => {close();checkDialog()};
+  function postScore() {
+    if (!eligible()) return leaderboard();
+    const prior = load('nickname','');
+    modal('提交成绩',`<p>${s.daily ? s.daily+' · 每日榜' : '山海行 · 冒险总榜'}</p>
+      <b class="big">${fmt(s.score)} 分</b><p>${s.turn} 手　连五 ${s.clears} 次　最长 ${Number(s.bestStreak||1)} 连击</p>
+      <label class="nickname" for="nickname">公开昵称</label><input id="nickname" autocomplete="off" maxlength="12" placeholder="给自己取个棋名">
+      <p id="feedback" role="status">1–12 个汉字、字母、数字、短横线或下划线。请勿填写个人联系方式。</p>
+      <p class="note">提交即公开昵称、成绩和开局。棋谱仅供服务器复算。每台设备按浏览器保存身份，每榜保留最佳成绩，可在榜单撤下。清除网站数据后将无法管理原纪录。</p>`+
+      row(action('back','取消'),action('post','确认登榜',true)),{back:backToPlay,post:async()=>{
+        const input=$('nickname'), feedback=$('feedback'), name=input.value.trim();
+        if(!Rank.validName(name)) {feedback.textContent=Rank.message(Error('name'));input.focus();return}
+        const btn=$('body').querySelector('[data-act=post]');
+        btn.disabled=true;
+        feedback.textContent='正在复盘核对成绩…';
+        try {
+          const results = await Rank.submit(states,name);
+          save('nickname',name);
+          if(feedback.isConnected && dlg.open) leaderboard(results.board,results,results.changed?'成绩已入榜':'已保留你的最佳成绩');
+        } catch(err) {feedback.textContent=Rank.message(err);btn.disabled=false}
+      }});
+    $('nickname').value=Rank.validName(prior)?prior:'';
+    $('nickname').onkeydown=e=>{if(e.key==='Enter' && !e.isComposing) $('body').querySelector('[data-act=post]').click()};
+  }
+  async function leaderboard(board=s.daily===Campaign.day()?s.daily:'journey',cached=null,message='') {
+    if(busy) return;
+    const daily = board!=='journey', today=Campaign.day();
+    const tabs = `<div class="ranktabs"><button data-act="all" aria-pressed="${!daily}">冒险总榜</button>
+      <button data-act="day" aria-pressed="${daily}">每日榜${daily && board!==today?' · '+board.slice(5):''}</button></div>`;
+    const controls={back:backToPlay,all:()=>leaderboard('journey'),day:()=>leaderboard(Campaign.day()),
+      refresh:()=>leaderboard(board),post:postScore,start:()=>journeyMenu(daily?Campaign.daily():null),
+      withdraw:()=>modal('撤下我的成绩',`<p>将从${daily?board+' 每日榜':'冒险总榜'}移除本机的成绩。保留当前棋局、解锁和本机纪录。</p>`+
+        row(action('no','取消'),action('yes','确认撤下',true))+'<p id="removal" role="status"></p>',
+        {no:()=>leaderboard(board),yes:async()=>{
+          const status=$('removal'), btn=$('body').querySelector('[data-act=yes]');
+          btn.disabled=true;status.textContent='正在撤下…';
+          try {const r=await Rank.withdraw(board); if(status.isConnected&&dlg.open) leaderboard(board,r,'成绩已撤下')}
+          catch(err){status.textContent=Rank.message(err);btn.disabled=false}
+        }})
+    };
+    const post = eligible() && rankBoard()===board;
+    modal('在线排行',tabs+`<div id="ranking" aria-live="polite"><p class="loading">载入榜单中…</p></div>`+
+      row(action('back','返回'),action('refresh','刷新'),post?action('post','提交成绩',true):action('start',daily?'挑战今日':'开始冒险',true)),controls);
+    const area=$('ranking');
+    try {
+      const result=cached||await Rank.list(board);
+      if(!area.isConnected || !dlg.open) return;
+      const mine=result.mine;
+      const leaders=result.leaders.filter(r=>Rank.validName(r.name) && [r.rank,r.score,r.turn,r.clears,r.seed].every(Number.isSafeInteger)
+        && Object.hasOwn(Campaign.starters,r.starter));
+      const entries=leaders.map(r=>{
+        const act='duel'+r.rank;
+        controls[act]=()=>journeyMenu({...(daily?Campaign.daily(board):{adventure:true,seed:r.seed,starter:r.starter}),goal:r.score});
+        return `<button class="rankitem ${mine?.rank===r.rank?'mine':''}" data-act="${act}" aria-label="挑战第 ${r.rank} 名 ${r.name} 的 ${r.score} 分">
+          <b>${r.rank}</b><span><strong>${r.name}${mine?.rank===r.rank?' · 我':''}</strong><small>${Campaign.starters[r.starter].name}　${r.turn} 手 · 连五 ${r.clears} 次</small></span>
+          <b>${fmt(r.score)}</b><i class="inspect"></i></button>`;
+      }).join('');
+      area.innerHTML=(message?'<p class="unlock">'+message+'</p>':'')+
+        `<p class="note">${daily?board+' · 北京时间零点换盘':'所有山海行终局'}　·　前 30 名</p>`+
+        (mine?`<div class="personal"><span>我的排名　<strong>第 ${Number(mine.rank)} 名</strong>　${fmt(mine.score)} 分</span><button data-act="withdraw">撤下</button></div>`:'')+
+        (entries?`<div class="leaders">${entries}</div>`:`<div class="vacant">${icon('prize')}<strong>等你来拿第一名</strong>
+          <span>${daily?'完成今天的每日挑战':'完成一局山海行'}，终局后提交成绩。</span></div>`)+
+        `<p class="note">${entries?'点一位棋手，挑战相同开局。':''}每人每榜保留最佳成绩。同分时手数少者在前，再按达成时间排序。</p>`+
+        (s.daily && s.daily!==today && board!==s.daily?'<button data-act="previous" class="textbtn">查看本局每日榜 '+s.daily+'</button>':'');
+      controls.previous=()=>leaderboard(s.daily);
+    } catch(err) {
+      if(area.isConnected) area.textContent=Rank.message(err);
+    }
+  }
+
+
   function shareDialog() {
     const target = location.protocol.startsWith('http') ? location.origin+location.pathname : 'https://oiahoon.github.io/gomoku-roguelike/';
     const link = target + (s.intro ? '?tutorial=1' : Campaign.query(s));
@@ -795,7 +869,7 @@
   }
   function rules() {
     if (busy) return;
-    modal('弈境 · 玩法 v0.7.0',`<p>你执黑棋，选一颗手中棋子，点击交叉点落子。横、竖、斜任意方向<strong>连成至少五子</strong>，每条线 100 分。连六也算一条，一手多线可叠加。</p>
+    modal('弈境 · 玩法 v0.8.0',`<p>你执黑棋，选一颗手中棋子，点击交叉点落子。横、竖、斜任意方向<strong>连成至少五子</strong>，每条线 100 分。连六也算一条，一手多线可叠加。</p>
     <p>成线后腾出位置，移走的黑棋按 60% 向下取整返还普通棋。普通五连返 3 颗。余子包括手中的棋，用尽且没能补充或无处可下时结束。</p>
     <div class="help">
     ${['normal','gold','anchor','lock','temp'].map(t => `<div>${stone(t)}<strong>${names[t]}</strong><span>${powers[t]}</span></div>`).join('')}
@@ -806,6 +880,7 @@
     <p><strong>金脉与泉眼</strong>　黑棋连五经过金脉，每处加 100 基础分，经过泉眼，每处多回收 1 颗。触发后消失，过境会补充。白棋不消耗地形。</p>
     <p><strong>回收衰减</strong>　冒险到达 15、21、28 次连五后，从下一手起回收分别减少 1、2、3 颗，最低为零。连五 28 次后，每手回收还会限制在实际移除数减一以内。过境补给不受影响。</p>
     <p><strong>棋袋</strong>　冒险单局连五 1、3、6 次，分别解锁流光、守势和长青。每日挑战固定平衡棋袋，按北京时间换盘，纪录保存在本机。</p>
+    <p><strong>在线排行</strong>　山海行或当日挑战结束后，点「提交成绩」公开战绩。排行榜按最佳得分排序，同分手数少者在前。可悔棋，服务器复盘最终走法。自由、教学、试炼只记本机。超出 320 手或 400 个操作的棋局只在本地结算。</p>
     <p><strong>白棋难度</strong>　自由对局可选休闲、标准或高手。普通对局可切换难度后「同盘重开」，沿用相同棋子顺序和禁入点。教学局固定为休闲，与休闲共用纪录。试炼不计分。</p>
     <p><strong>白棋预告</strong>　白棋将连五时，红色虚线标示目标。占住或封锁目标能让白棋停一手。若你的棋结算后移走，白棋仍能落在此处。</p>
     <p><strong>借位反击</strong>　白棋连五会消失，扣你 1 颗棋，最后 1 颗受保护。下一手在腾出的金点连五，且你上一手的棋也在这些线上，得分再 ×2。同类倍率不重复。</p>
@@ -928,9 +1003,10 @@
       modal(s.over === 'empty' ? '余子已尽' : '无处落子',
         `<b class="big">${s.score.toLocaleString('en-US')} 分</b><p>${summary}</p>
         <p>${levelName(s)}最高分 ${high(s)}　·　种子 ${s.seed}</p>`+
-        row(action('same','同局重试'),action('share','分享战绩'),action('new','新一局',true))+
+        (s.adventure ? row(eligible() ? action('post','提交成绩',true) : '',action('rank','在线排行')) : '')+
+        row(action('same','同局重试'),action('share','分享战绩'),action('new','新一局',!eligible()))+
         pastChoices() + (s.adventure ? collection() : '') + row(action('close','回看棋盘')),
-        {same:retryRun,new:restart,share:shareDialog,close});
+        {same:retryRun,new:restart,post:postScore,rank:()=>leaderboard(rankBoard()),share:shareDialog,close});
     } else if(s.reward) { Sfx.play('reward'); reward() }
   }
   function undo() {
@@ -956,6 +1032,7 @@
   $('fuse').onclick = fuseDialog;
   $('undo').onclick = undo;
   $('rules').onclick = rules;
+  $('rank').onclick = () => leaderboard();
   $('restart').onclick = () => restart();
   $('training').onclick = () => {
     if (s.reward) {mode='';render();reward()}

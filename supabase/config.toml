@@ -1,0 +1,3 @@
+[functions.ranking]
+# The function checks the project's publishable apikey, plus the guest token.
+verify_jwt = false

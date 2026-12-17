@@ -6,3 +6,4 @@ node_modules/
 dist/
 .tmp/
 .codex/
+supabase/functions/ranking/index.ts

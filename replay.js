@@ -1,0 +1,111 @@
+/* Both the client and the leaderboard run the same rules. Two base-36
+   digits encode one input. White, the bag, rewards and score are derived. */
+const Replay = (() => {
+  'use strict';
+  const G = typeof Game !== 'undefined' ? Game : require('./engine.js');
+  const starters = ['plain','gold','lock','anchor'];
+  const fusions = ['gold','lock','temp'], edges = ['N','E','S','W'];
+  const FUSE = 243, SKILL = 246, GOLD = 249, EDGE = 250, TEMP = 254;
+  const maxTurns = 320, maxActions = 400;
+  const token = n => n.toString(36).padStart(2,'0');
+  function initial({seed, starter}) {
+    if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff || !starters.includes(starter))
+      throw Error('Invalid opening');
+    return G.adventure(seed, starter);
+  }
+  function step(s, code) {
+    if (s.over || !Number.isInteger(code) || code < 0) return null;
+    if (code < FUSE) {
+      const slot = code % 3;
+      // Consecutive identical stones have only one canonical input.
+      if (s.turn >= maxTurns || (slot && s.bag[slot] === s.bag[slot-1])) return null;
+      return G.play(s, Math.floor(code / 3), slot)?.state;
+    }
+    if (code < SKILL) return G.fuse(s, fusions[code - FUSE]);
+    if (!s.reward) return null;
+    if (code < GOLD) return G.upgrade(s, G.offers(s)[code - SKILL]);
+    if (code === GOLD) return G.upgrade(s, 'gold');
+    if (code < TEMP) return G.upgrade(s, 'edge', edges[code - EDGE]);
+    return G.upgrade(s, 'temp', code - TEMP);
+  }
+  function verify(input) {
+    const moves = input?.moves;
+    if (typeof moves !== 'string' || !moves.length || moves.length > maxActions*2 ||
+        moves.length % 2 || /[^a-z0-9]/.test(moves)) throw Error('Invalid replay');
+    let s = initial(input);
+    for (let j = 0; j < moves.length; j += 2) {
+      s = step(s, parseInt(moves.slice(j,j+2),36));
+      if (!s) throw Error('Illegal action');
+    }
+    if (!s.over || s.score <= 0) throw Error('Expected a completed scoring run');
+    if (input.score !== undefined && input.score !== s.score) throw Error('Score mismatch');
+    return s;
+  }
+
+  // A saved history contains the final undo branch. Fusion gets a separate
+  // entry, while an upgrade replaces the just-played entry in the UI.
+  const fields = ['seed','starter','turn','score','clears','lines','w','h','level',
+    'stage','over','reward','rng','threat','lastBlack','lastWhite','fusions','fused'];
+  const arrays = ['board','bag','skills','upgrades','terrain','bans','borrow'];
+  function matches(s, saved) {
+    return s && saved?.adventure && fields.every(k => s[k] === saved[k]) &&
+      arrays.every(k => s[k].length === saved[k]?.length && s[k].every((v,i) => v === saved[k][i]));
+  }
+  function rewardCode(s, saved) {
+    const index = G.offers(s).indexOf(saved.skills.at(-1));
+    if (index >= 0) return SKILL + index;
+    const kind = saved.upgrades.at(-1);
+    if (kind === 'gold') return GOLD;
+    if (kind === 'edge' && edges.includes(saved.event?.edge)) return EDGE + edges.indexOf(saved.event.edge);
+    if (kind === 'temp') {
+      const i = saved.board.findIndex((v,j) => v === 'temp' && s.board[j] === 'normal');
+      if (i >= 0) return TEMP + i;
+    }
+    return -1;
+  }
+  function transition(s, saved) {
+    if (saved.turn === s.turn) {
+      const index = fusions.indexOf(saved.bag[0]);
+      if (index >= 0) {
+        const next = step(s,FUSE+index);
+        if (matches(next,saved)) return {next,text:token(FUSE+index)};
+      }
+      return null;
+    }
+    if (saved.turn !== s.turn+1) return null;
+    // A clear may remove the played stone, then shift the grid. Its receipt
+    // uses the original coordinate. Older snapshots may lack this receipt.
+    const point = saved.score === s.score ? saved.lastBlack : saved.receipt?.i;
+    const points = Number.isInteger(point) ? [point] : s.board.keys();
+    for (const i of points) for (let slot = 0; slot < 3; slot++) {
+      const code = i*3 + slot;
+      if (code < 0 || code >= FUSE || G.preview(s,i,slot)?.points !== saved.score-s.score) continue;
+      let next = step(s,code);
+      let text = token(code);
+      if (next?.reward && !saved.reward) {
+        const action = rewardCode(next,saved);
+        next = step(next,action);
+        text += token(action);
+      }
+      if (matches(next,saved)) return {next,text};
+    }
+    return null;
+  }
+  function encode(states) {
+    if (!Array.isArray(states) || states.length < 2 || states.length > maxActions+1)
+      throw Error('Invalid history');
+    let current = initial(states[0]);
+    if (!matches(current,states[0])) throw Error('Invalid opening');
+    let moves = '';
+    for (let j=1; j<states.length; j++) {
+      const action = transition(current,states[j]);
+      if (!action) throw Error('Incompatible history');
+      current = action.next;
+      moves += action.text;
+    }
+    if (moves.length > 2*maxActions) throw Error('Replay too long');
+    return moves;
+  }
+  return Object.freeze({encode,verify,maxTurns,maxActions});
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = Replay;
