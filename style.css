@@ -480,3 +480,15 @@ dialog .unlock{color:#ffdc95;margin:4px 0;font-weight:600}
   .intersection.fresh:before{content:"";position:absolute;inset:18%;border-radius:50%;background:radial-gradient(#fff9c6 6%,#ffe08079 40%,transparent 70%);animation:edge-light .8s ease-out var(--delay) both;pointer-events:none}
   @keyframes edge-light{0%{opacity:0;transform:scale(.15)}35%{opacity:1}100%{opacity:0;transform:scale(1.7)}}
 }
+
+/* Three black placements, regardless of how long the player thinks. */
+.journey #stageDifficulty{gap:13px;min-height:22px;align-items:center;justify-content:center;letter-spacing:.04em}
+.pulse,.pulse i{display:flex;align-items:center;gap:6px}
+.pulse{font-size:13px;font-family:inherit;letter-spacing:0;color:#ffe3a1;font-weight:600;text-shadow:0 1px 4px #000}
+.pulse i{gap:3px}
+.pulse u{height:12px;width:6px;background:#73908a62;transform:skew(-18deg);border-radius:1px}
+.pulse u.lit{background:linear-gradient(#ffe59f,#e79332);box-shadow:0 0 5px #efa64788;border:0}
+@media(max-width:860px){
+  .journey #stageDifficulty{min-height:17px;gap:7px}
+  .pulse{font-size:12px;gap:4px}
+}

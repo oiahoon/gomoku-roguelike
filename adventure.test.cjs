@@ -445,15 +445,15 @@ test('sustain combinations resolve without runaway inventory and replay after ea
   }
 });
 
-test('published seed 24 walkthrough reaches the first automatic expansion with an 800-point borrow', () => {
+test('published seed 24 walkthrough reaches the first automatic expansion with an 800-point borrow plus 100 streak points', () => {
   let s = G.adventure(24);
   for (const [coords, points, choice] of [
     ['D3 E3 D4 D5 D2 D1', 200, 'echo'],
     ['D2 C1 F4 F2 F3 F5 F6', 300, 'gold'],
-    ['F3 F4', 400, 'heal'],
-    ['F3 F1', 200, 'gold'],
-    ['C2 E2 B2', 300, 'greed'],
-    ['C5 D4 G1', 800, null],
+    ['F3 F4', 425, 'heal'],
+    ['F3 F1', 250, 'gold'],
+    ['C2 E2 B2', 375, 'greed'],
+    ['C5 D4 G1', 900, null],
   ]) {
     const before = s.score;
     for (const coord of coords.split(' ')) s = move(s, coord).state;
@@ -461,5 +461,6 @@ test('published seed 24 walkthrough reaches the first automatic expansion with a
     if (choice) s = G.upgrade(copy(s), choice);
   }
   assert.deepEqual([s.turn,s.score,s.peak,s.clears,s.bag.length,s.w,s.h,s.level],
-    [23,2200,800,6,16,8,7,'standard']);
+    [23,2450,900,6,16,8,7,'standard']);
+  assert.equal(s.bestStreak, 5);
 });

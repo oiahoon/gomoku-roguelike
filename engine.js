@@ -12,6 +12,13 @@ const Game = (() => {
   const target = s => goals[s.stage] ?? (21 + (s.stage - goals.length + 1) * 7);
   const supply = s => s.stage < goals.length ? s.stage + 3 : Math.max(1, 11 - s.stage);
   const decay = s => s.adventure ? Math.min(3, Math.max(0, s.stage - 3)) : 0;
+  // Only black placements advance the three-move window. Old saves start
+  // their first chain on the next clear, without awarding retroactive points.
+  function streakLeft(s) {
+    return s.adventure && Number.isSafeInteger(s.streak) && s.streak > 0 &&
+      Number.isInteger(s.dry) && s.dry >= 0 ? Math.max(0, 3 - s.dry) : 0;
+  }
+  const streakBonus = s => streakLeft(s) ? Math.min(4, s.streak) * 25 : 0;
   const milestonesFor = s => s.adventure ? journeyMilestones : milestones;
   const canExpand = (s, side) => EDGES.includes(side) &&
     ((side === 'E' || side === 'W') ? s.w : s.h) < 9;
@@ -80,6 +87,7 @@ const Game = (() => {
       if (starter !== 'anchor') s.bag[s.bag.indexOf('normal', 9)] = starter;
     }
     Object.assign(s, {adventure:true, starter, stage:0, terrain:Array(49).fill(null),
+      streak:0, bestStreak:0,
       dry:0, windCount:0, revived:false, event:event()});
     replenish(s);
     return s;
@@ -207,15 +215,20 @@ const Game = (() => {
         effects.push(id);
       }
     }
+    // Award once per scoring move, after every multiplier, even on a cross.
+    const left = streakLeft(s);
+    const streak = s.adventure && hits.length ? (left ? s.streak + 1 : 1) : left > 1 ? s.streak : 0;
+    const extra = hits.length ? streakBonus(s) : 0;
     const points = (lines.length * 100 + flat) * (gold ? 2 : 1) * borrowFactor * (greed ? 2 : 1) *
-      (effects.includes('storm') ? 2 : 1);
+      (effects.includes('storm') ? 2 : 1) + extra;
     // A black five can immediately reopen the promised white point.
     const next = s.threat;
     const adjacent = next !== null &&
       Math.abs(next % s.w - i % s.w) + Math.abs(Math.floor(next / s.w) - Math.floor(i / s.w)) === 1;
     const stops = !removed.includes(i) && (next === i || (type === 'lock' && adjacent));
     return { i, type, lines, length, removed, returned, net: returned - 1, points, gold,
-      borrow, strict, borrowFactor, stops, flat, effects, tiles, decay:gross - returned };
+      borrow, strict, borrowFactor, stops, flat, effects, tiles, decay:gross - returned,
+      streak, streakBonus:extra };
   }
 
   // Each two-gap window is a pair of possible moves. After taking one gap
@@ -424,7 +437,9 @@ const Game = (() => {
   }
 
   function stageReward(s, black) {
-    s.dry = black.lines.length ? 0 : s.dry + 1;
+    s.dry = black.lines.length ? 0 : (s.dry ?? 0) + 1;
+    s.streak = black.streak;
+    s.bestStreak = Math.max(s.bestStreak ?? 0, s.streak);
     for (const line of black.lines) for (const j of line) s.terrain[j] = null;
     if (black.lines.length && s.clears === target(s)) {
       s.event.stage = supply(s);
@@ -594,7 +609,8 @@ const Game = (() => {
   }
 
   return Object.freeze({ create, demo, adventure, blocked, legal, threatLines, preview, play, upgrade,
-    levels, milestones, skills, bonuses, offers, fuse, target, supply, decay, canExpand, resources, journeyMilestones });
+    levels, milestones, skills, bonuses, offers, fuse, target, supply, decay, streakLeft, streakBonus,
+    canExpand, resources, journeyMilestones });
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Game;

@@ -94,7 +94,11 @@
       <span class="progress"><span style="width:${100*fraction}%"></span></span>
       <span class="pace">${s.clears}/${target} · 补 ${Game.supply(s)} 颗</span><i class="inspect"></i>`;
     $('route').setAttribute('aria-label',`${Campaign.stage(s.stage)}，连五 ${s.clears} / ${target} 次，补给 ${Game.supply(s)} 颗，查看历程`);
-    $('stageDifficulty').textContent = '白棋 · ' + levels[s.level][0] + (decay ? '　回收 −'+decay : '');
+    const left = !s.over && Game.streakLeft(s);
+    $('stageDifficulty').innerHTML = '<span>白棋 · ' + levels[s.level][0] + (decay ? '　回收 −'+decay : '') + '</span>' +
+      (left ? `<span class="pulse" title="剩余 ${left} 手内再次连五，可延续连击">${s.streak>1?Number(s.streak)+' 连击':'连击机会'}
+       <i aria-hidden="true">${[1,2,3].map(i=>'<u class="'+(left>=i?'lit':'')+'"></u>').join('')}</i>
+       ${left} 手内 +${Game.streakBonus(s)}</span>` : '');
   }
   function nextGoal() {
     const n = s.clears+1;
@@ -160,7 +164,7 @@
   function breakdown(p) {
     const lineScore = (p.count ?? p.lines.length) * 100;
     const base = p.flat ? `(${lineScore} + ${p.flat})` : String(lineScore);
-    return [base, p.gold && '×2 翻倍', p.borrowFactor > 1 && '×'+p.borrowFactor+' 借位',p.effects.includes('storm') && '×2 破釜',p.effects.includes('greed') && '×2 贪狼'].filter(Boolean).join(' ');
+    return [base, p.gold && '×2 翻倍', p.borrowFactor > 1 && '×'+p.borrowFactor+' 借位',p.effects.includes('storm') && '×2 破釜',p.effects.includes('greed') && '×2 贪狼', p.streakBonus && '+ '+Number(p.streakBonus)+' 连击'].filter(Boolean).join(' ');
   }
   function describeSkill(id) {
     if (id==='patience') return codex[id][1]+` 已积 ${Math.min(6,s.dry)} / 6 手。`;
@@ -492,17 +496,17 @@
     const rare = !white && s.adventure ? findCombos(result) : [];
     const ribbon = rare.map(id=>combos[id][0]).join(' · ');
     const tiles = gains(result.tiles);
-    const enhanced = !white && (!!tiles || result.effects.length>0 || rare.length>0);
-    Sfx.play(white ? 'whiteClear' : ribbon ? 'rare' : borrow || lines.length > 1 ? 'borrow' : enhanced ? 'resonate' : 'clear');
+    const enhanced = !white && (result.streakBonus || !!tiles || result.effects.length>0 || rare.length>0);
+    Sfx.play(white ? 'whiteClear' : ribbon ? 'rare' : result.streakBonus ? 'streak' : borrow || lines.length > 1 ? 'borrow' : enhanced ? 'resonate' : 'clear');
     rays.innerHTML = trace(lines,white ? '#fffbed' : '#fff7aa','sweep');
     for (const j of new Set(lines.flat())) cell(j).querySelector('.stone').classList.add('hit');
     await wait(220);
     burst(lines.flat());
-    const label = white ? '白棋连五' : enhanced ? [ribbon,combo(result)].filter(Boolean).join(' · ') || '五子连珠' :
+    const label = white ? '白棋连五' : enhanced ? [result.streakBonus && result.streak+' 连击',ribbon,combo(result)].filter(Boolean).join(' · ') || '五子连珠' :
       [lines.length > 1 ? `${lines.length} 线齐发` : '五子连珠',gold && '翻倍 ×2',borrow && '借位 ×2'].filter(Boolean).join(' · ');
     const msg = white ? (result.cost ? '余子 −1' : own('wind') ? '借东风' : '末子保护') : '+' + points;
     const extra = white ? '下一手可借位' : `${tiles ? tiles+'<br>' : ''}${enhanced ? breakdown(result)+'<br>' : ''}回收 ${returned} 颗棋子${result.decay?' · 已减 '+result.decay+' 颗':''}`;
-    if (ribbon && !reduce.matches) $('effects').insertAdjacentHTML('beforeend','<div class="ripple"></div>');
+    if ((ribbon || result.streakBonus) && !reduce.matches) $('effects').insertAdjacentHTML('beforeend','<div class="ripple"></div>');
     $('effects').insertAdjacentHTML('beforeend',`<div class="popup${enhanced?' surge':''}${ribbon?' exceptional':''}">${label}<b>${msg}</b><small>${extra}</small></div>`);
     await wait(115);
     for(const j of removed) cell(j).querySelector('.stone').classList.add('leave');
@@ -539,7 +543,7 @@
     const {state:next,black:b,white:w} = move;
     if (b.points) {
       next.receipt = {turn:next.turn, i, w:s.w, count:b.lines.length, flat:b.flat, points:b.points,
-        gold:b.gold, borrowFactor:b.borrowFactor, effects:b.effects, returned:b.returned,tiles:b.tiles,decay:b.decay};
+        gold:b.gold, borrowFactor:b.borrowFactor, effects:b.effects, streakBonus:b.streakBonus,returned:b.returned,tiles:b.tiles,decay:b.decay};
     } else delete next.receipt;
     const before = s;
     focusAt = i;
@@ -560,7 +564,8 @@
       if (b.points) {
         lastNotice = [b.borrow ? '借位反击 · +' + b.points : '五子连珠 · +' + b.points,
           `移走 ${b.removed.length} 颗，回收 ${b.returned} 颗。${b.lines.flat().some(j => placed.board[j] === 'anchor') ? '永恒棋仍在场。' : '轮到你继续布局。'}`,'spark'];
-        if (b.effects.length) lastNotice = [`${combo(b)} · +${b.points}`,breakdown(b)+`，返 ${b.returned} 颗。`,'spark'];
+        if (b.streakBonus) lastNotice = [b.streak+' 连击 · +'+b.points,'连击加分 +'+b.streakBonus+'，3 手内再连五可延续。','spark'];
+        else if (b.effects.length) lastNotice = [`${combo(b)} · +${b.points}`,breakdown(b)+`，返 ${b.returned} 颗。`,'spark'];
         phase(...lastNotice);
         await wait(100);
         await settle(b);
@@ -782,13 +787,14 @@
   }
   function rules() {
     if (busy) return;
-    modal('弈境 · 玩法 v0.5.0',`<p>你执黑棋，选一颗手中棋子，点击交叉点落子。横、竖、斜任意方向<strong>连成至少五子</strong>，每条线 100 分。连六也算一条，一手多线可叠加。</p>
+    modal('弈境 · 玩法 v0.6.0',`<p>你执黑棋，选一颗手中棋子，点击交叉点落子。横、竖、斜任意方向<strong>连成至少五子</strong>，每条线 100 分。连六也算一条，一手多线可叠加。</p>
     <p>成线后腾出位置，移走的黑棋按 60% 向下取整返还普通棋。普通五连返 3 颗。余子包括手中的棋，用尽且没能补充或无处可下时结束。</p>
     <div class="help">
     ${['normal','gold','anchor','lock','temp'].map(t => `<div>${stone(t)}<strong>${names[t]}</strong><span>${powers[t]}</span></div>`).join('')}
     <div><i class="ban black"></i>禁黑<i class="ban white"></i>禁白<i class="ward"></i>封锁禁白</div>
     </div>
     <p><strong>山海行</strong>　冒险从休闲开始，第 3 次连五后升至标准，第 10 次后升至高手。第 3、6、10、15、21 次连五会补给，第 6、10 次还会自动扩盘。满 21 次进入无尽。</p>
+    <p><strong>连击</strong>　冒险和每日挑战中，连五后 3 手内再连五，额外加 25 分。保持连击，加分升为 50、75、100，此后每次加 100。最后计入，不参与翻倍。炼棋、选诀、白棋应手不消耗连击机会。</p>
     <p><strong>金脉与泉眼</strong>　黑棋连五经过金脉，每处加 100 基础分，经过泉眼，每处多回收 1 颗。触发后消失，过境会补充。白棋不消耗地形。</p>
     <p><strong>回收衰减</strong>　冒险到达 15、21、28 次连五后，从下一手起回收分别减少 1、2、3 颗，最低为零。连五 28 次后，每手回收还会限制在实际移除数减一以内。过境补给不受影响。</p>
     <p><strong>棋袋</strong>　冒险单局连五 1、3、6 次，分别解锁流光、守势和长青。每日挑战固定平衡棋袋，按北京时间换盘，纪录保存在本机。</p>
@@ -861,7 +867,7 @@
       return `<div class="receipt"><strong>第 ${r.turn} 手　${coord(r.i,r.w)} <b>+${r.points}</b></strong>
         <div>${breakdown(r)}</div>${gains(r.tiles) ? `<div>${gains(r.tiles)}</div>` : ''}<div>${r.effects.map(skillName).join(' · ')}${r.effects.length?' · ':''}返 ${r.returned} 颗${r.decay ? ' · 已减 '+Number(r.decay)+' 颗':''}</div></div>`;
     }).join('');
-    return `<div class="summary"><span>单手最高 <b>${s.peak || 0}</b></span><span>炼棋 <b>${Number(s.fusions)||0}</b></span><span>改造 <b>${s.upgrades.length}</b></span></div>` +
+    return `<div class="summary"><span>单手最高 <b>${s.peak || 0}</b></span><span>炼棋 <b>${Number(s.fusions)||0}</b></span>${s.adventure ? '<span>最长连击 <b>'+Number(s.bestStreak||0)+'</b></span>' : '<span>改造 <b>'+s.upgrades.length+'</b></span>'}</div>` +
       (statuses || `<p>第 ${(s.adventure ? Game.journeyMilestones : Game.milestones).join('、')} 次连五各领悟一门棋诀。第 2、4 次可以改造棋子或棋盘。</p>`) +
       (items ? `<details><summary>连五明细 · ${seen.size} 手</summary>${items}</details>` : '');
   }
@@ -910,7 +916,7 @@
     } else if (s.over) {
       Sfx.play('over');
       const summary = [s.adventure && journeyName(s),s.adventure && Campaign.stage(s.stage),
-        s.daily,`${s.turn} 手`, `连五 ${s.clears} 次`, `${s.lines} 条线`].filter(Boolean).join(' · ');
+        s.daily,s.bestStreak > 1 && `最长 ${Number(s.bestStreak)} 连击`,`${s.turn} 手`, `连五 ${s.clears} 次`, `${s.lines} 条线`].filter(Boolean).join(' · ');
       modal(s.over === 'empty' ? '余子已尽' : '无处落子',
         `<b class="big">${s.score.toLocaleString('en-US')} 分</b><p>${summary}</p>
         <p>${levelName(s)}最高分 ${high(s)}　·　种子 ${s.seed}</p>`+
