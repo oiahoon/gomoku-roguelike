@@ -7,8 +7,8 @@
   <meta name="description" content="弈境 · 单人血战五子棋。连五得分，借白棋消失的空位反击，在同一张棋盘上不断成长。">
   <title>弈境 · 血战五子棋</title>
   <link rel="icon" type="image/svg+xml" href="seal.svg">
-  <link rel="stylesheet" href="style.css?v=0.8.0">
-  <link rel="stylesheet" href="social.css?v=0.8.0">
+  <link rel="stylesheet" href="style.css?v=0.9.0">
+  <link rel="stylesheet" href="social.css?v=0.9.0">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -24,6 +24,7 @@
       <symbol id="new" viewBox="0 0 24 24"><path d="M4 10a8.5 8.5 0 1 1 .5 6M4 4v6h6"/></symbol>
       <symbol id="back" viewBox="0 0 24 24"><path d="M9 5 3 11l6 6M3 11h12q6 0 6 7"/></symbol>
       <symbol id="attempt" viewBox="0 0 24 24"><path d="M2 12 12 2l10 10-10 10zM7 12l5-5 5 5-5 5zM12 2v5m0 10v5M2 12h5m10 0h5"/></symbol>
+      <symbol id="inviteIcon" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><circle cx="6" cy="12" r="3"/><path d="m8.5 10.5 7-4m-7 7 7 4"/></symbol>
       <symbol id="prize" viewBox="0 0 24 24"><path d="M6.5 4h11v4q0 7-5.5 7T6.5 8zM6 6H2q0 6 5 6m11-6h4q0 6-5 6m-5 3v5m-4 0h8"/></symbol>
       <symbol id="cancel" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
       <symbol id="spark" viewBox="0 0 24 24"><path d="M11 3Q10 12 2 13q8 1 9 9 1-8 9-9-8-1-9-10ZM19 2v6m-3-3h6"/></symbol>
@@ -39,6 +40,7 @@
     </div>
     <nav aria-label="游戏菜单">
       <button id="sound" class="sound" aria-label="关闭音效" title="关闭音效"><svg><use href="#speaker"/></svg></button>
+      <button id="invite" aria-label="邀请好友" title="邀请好友"><svg><use href="#inviteIcon"/></svg><span>邀请</span></button>
       <button id="rank" aria-label="在线排行" title="在线排行"><svg><use href="#prize"/></svg><span>排行</span></button>
       <button id="rules" aria-label="玩法说明"><svg><use href="#book"/></svg><span>玩法</span></button>
       <button id="restart"><svg><use href="#new"/></svg>新一局</button>
@@ -66,6 +68,7 @@
           <div><span>回合</span><b id="turn">1</b></div>
         </div>
       </div>
+      <div id="duel" role="status" hidden></div>
       <button id="route" hidden></button>
       <button id="build" aria-label="本局棋诀与得分明细">
         <span class="build-label">棋诀</span>
@@ -96,11 +99,12 @@
     </div>
   </dialog>
   <noscript>请允许 JavaScript 运行以开始对弈。</noscript>
-  <script src="engine.js?v=0.8.0"></script>
-  <script src="campaign.js?v=0.8.0"></script>
-  <script src="audio.js?v=0.8.0"></script>
-  <script src="replay.js?v=0.8.0"></script>
-  <script src="rank.js?v=0.8.0"></script>
-  <script src="game.js?v=0.8.0"></script>
+  <script src="engine.js?v=0.9.0"></script>
+  <script src="campaign.js?v=0.9.0"></script>
+  <script src="audio.js?v=0.9.0"></script>
+  <script src="replay.js?v=0.9.0"></script>
+  <script src="rank.js?v=0.9.0"></script>
+  <script src="invite-card.js?v=0.9.0"></script>
+  <script src="game.js?v=0.9.0"></script>
 </body>
 </html>

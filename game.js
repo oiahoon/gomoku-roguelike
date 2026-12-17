@@ -180,6 +180,7 @@
   function loadout() {
     const skills = s.skills || [];
     $('build').hidden = s.demo;
+    $('invite').disabled=busy || s.demo;
     $('build').disabled = busy;
     $('build').classList.toggle('await',skillPending());
     $('inscriptions').classList.toggle('compact',skills.length>3);
@@ -235,6 +236,7 @@
   }
   function valid(state) {
     return state && !state.demo && [state.w,state.h].every(n => Number.isInteger(n) && n >= 7 && n <= 9)
+      && (!state.goal || (Number.isSafeInteger(state.goal) && state.goal>0 && state.goal<1e8))
       && Number.isInteger(state.turn) && Number.isInteger(state.score) && Number.isInteger(state.seed)
       && Array.isArray(state.bag) && state.bag.every(t => Object.hasOwn(powers,t))
       && Array.isArray(state.board) && state.board.length === state.w * state.h
@@ -410,6 +412,10 @@
     $('turn').textContent = s.turn + (s.over || trialDone() ? 0 : 1);
     $('clears').textContent = s.clears;
     $('scoreLabel').textContent = levelName(s) + '得分';
+    $('duel').hidden = !s.goal;
+    $('duel').textContent = !s.goal ? '' : s.score>s.goal ? '已超越 '+fmt(s.goal)+' 分' :
+      s.score===s.goal ? '已追平 '+fmt(s.goal)+' 分' : '目标 '+fmt(s.goal)+' 分　还差 '+fmt(s.goal-s.score)+' 分';
+    $('duel').classList.toggle('passed',s.score>s.goal);
     $('record').textContent = high(s).toLocaleString('en-US');
     stageUI();
     $('best').style.visibility = s.demo ? 'hidden' : '';
@@ -643,10 +649,12 @@
     slot = startGold();
     persist(); render(); Sfx.play('pick');
   }
-  function startMatch(seed, level) {
+  function startMatch(seed, level, goal) {
     preference = level;
     save('level',level);
-    newRun(Game.create(seed, level));
+    const match = Game.create(seed,level);
+    if (goal) match.goal=goal;
+    newRun(match);
   }
   function randomRun(level = preference) {
     const seed = window.crypto?.getRandomValues?.(new Uint32Array(1))[0] ?? Date.now();
@@ -656,16 +664,17 @@
   const starterName = state => Campaign.starters[state.starter]?.name || '平衡';
   const journeyName = state => state.daily ? '每日挑战' : '山海行';
   const high = state => records[Campaign.recordId(state)] || 0;
-  function startJourney({seed = randomSeed(), starter = 'plain', daily}) {
+  function startJourney({seed = randomSeed(), starter = 'plain', daily, goal}) {
     const state = Game.adventure(seed, starter);
     if (daily) state.daily = daily;
+    if (goal) state.goal=goal;
     newRun(state);
   }
   function retryRun() {
     if (s.adventure) return startJourney(s);
     if (s.demo) return newRun(Game.demo());
     if (s.intro) return newRun(intro());
-    startMatch(s.seed, s.level);
+    startMatch(s.seed, s.level, s.goal);
   }
   function journeyMenu(request) {
     readProgress();
@@ -673,7 +682,7 @@
     const chosen = request?.starter ?? 'plain';
     const daily = request?.daily;
     let starter = chosen;
-    const locked = id => Campaign.starters[id].need > progress && id !== chosen;
+    const locked = id => id!==chosen && (request?.goal || Campaign.starters[id].need>progress);
     const switchTo = id => {
       starter = id;
       for (const el of $('origins').children) el.setAttribute('aria-pressed',el.dataset.act === id);
@@ -683,7 +692,7 @@
     const origins = Object.entries(Campaign.starters).map(([id,entry]) => {
       actions[id] = () => switchTo(id);
       return `<button data-act="${id}" ${locked(id)?'disabled':''}>${stone(entry.piece)}
-        ${entry.name}<small>${locked(id)?'连五 '+entry.need+' 次':'已开放'}</small></button>`;
+        ${entry.name}<small>${locked(id)?(request?.goal?'同盘限定':'连五 '+entry.need+' 次'):'已开放'}</small></button>`;
     }).join('');
     const hint = daily ? `<p>${daily} · 同一棋袋、棋盘和白棋策略。不限重试次数，每天北京时间零点换盘。</p>
       <p>当日最高 <strong>${high(request).toLocaleString('en-US')}</strong>　·　平衡棋袋</p>` :
@@ -691,7 +700,8 @@
       <div class="level-head origin-title">选择棋袋 <span>单局最多连五 ${progress} 次</span></div>
       <div id="origins">${origins}</div><p id="originTip"></p>
       ${Campaign.starters[chosen].need > progress ? '<p>本次可借用好友的棋袋，不会永久解锁。</p>':''}`;
-    modal(daily ? '每日挑战' : request ? '同盘挑战 · '+request.seed : '山海行',hint+
+    const versus = request?.goal ? `<div class="goal-intro">同盘目标 <b>${fmt(request.goal)}</b> 分</div>` : '';
+    modal(daily ? '每日挑战' : request ? '同盘挑战 · '+request.seed : '山海行',versus+hint+
       `<p class="new-note">开始后替换当前对局，保留纪录与已解锁棋袋。</p>`+
       row(action('back',request?'返回原局':'返回'),action('begin',request?'开始挑战':'开始冒险',true)), actions);
     if (!daily) switchTo(starter);
@@ -809,33 +819,72 @@
 
 
   function shareDialog() {
-    const target = location.protocol.startsWith('http') ? location.origin+location.pathname : 'https://oiahoon.github.io/gomoku-roguelike/';
-    const link = target + (s.intro ? '?tutorial=1' : Campaign.query(s));
-    const result = [`弈境 · ${s.adventure ? journeyName(s)+' · '+Campaign.stage(s.stage) : levelName(s)+'局'}${s.daily?' '+s.daily:''}`,
-      `${s.score.toLocaleString('en-US')} 分　连五 ${s.clears} 次　单手最高 ${s.peak || 0} 分`,
-      (s.skills || []).map(skillName).join(' · '), '来试试这盘棋', link].filter(Boolean).join('\n');
-    const copy = async () => {
-      const area = $('report');
-      const feedback = $('copied');
-      area.focus(); area.select();
+    if (busy || s.demo) return;
+    const site = 'oiahoon.github.io/gomoku-roguelike/';
+    const link = 'https://'+site + (s.intro ? '?tutorial=1' : Campaign.invitation(s));
+    const label = s.adventure ? journeyName(s) : s.intro ? '教学局' : '自由对局';
+    const title = '弈境 · ' + label;
+    const body = [title+(s.daily?' '+s.daily:''),
+      fmt(s.score)+' 分　连五 '+s.clears+' 次　单手最高 '+fmt(s.peak||0)+' 分',
+      s.bestStreak>1 && '最长 '+Number(s.bestStreak)+' 连击',
+      (s.skills || []).map(skillName).join(' · '),
+      s.score && !s.intro ? '同一盘棋，试试能不能超过我？' : '一起来下这盘棋吧！'].filter(Boolean).join('\n');
+    const result=body+'\n'+link;
+    const copy = async (justLink=false) => {
+      const area = $('report'), feedback = $('copied');
       try {
-        await navigator.clipboard.writeText(result);
-        feedback.textContent = '已复制战绩和同盘链接。';
+        await navigator.clipboard.writeText(justLink?link:result);
+        feedback.textContent = justLink?'同盘邀请链接已复制。':'已复制战绩和同盘链接。';
       } catch {
-        feedback.textContent = '文字已选中，可长按或用快捷键复制。';
+        $('manual').open=true;
+        area.focus();
+        area.setSelectionRange(justLink?result.length-link.length:0,result.length);
+        feedback.textContent = '已选中文字，可长按或用快捷键复制。';
       }
     };
-    modal('分享战绩',`<p id="copied" aria-live="polite">好友可从相同开局挑战。链接只带开局信息。</p>
-      <textarea aria-label="战绩和同盘链接" id="report" rows="6" readonly></textarea>` +
-      row(action('back','返回'),action('copy','复制战绩',true)),{copy,back:()=>{close();checkDialog()}});
-    $('report').value = result;
+    const send = async () => {
+      const message=$('copied');
+      try {
+        await navigator.share({title,text:body,url:link});
+        message.textContent='分享完成。';
+      } catch(err) {if(err.name!=='AbortError') message.textContent='此浏览器无法分享，请复制邀请链接。'}
+    };
+    const download=async()=>{
+      const note=$('copied');
+      try {
+        const file=await imageReady;
+        if(!file) throw Error();
+        const a=document.createElement('a');
+        a.download='yijing-'+s.seed+'-'+s.score+'.png';a.href=URL.createObjectURL(file);
+        a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+        note.textContent='已生成战绩图。复制同盘链接，好友就能直接挑战。';
+      } catch {note.textContent='图片生成失败，可复制文字邀请。'}
+    };
+    modal('邀请好友',`<div class="postcard" id="postcard"></div>
+      <p id="copied" role="status">${s.score&&!s.intro?'好友将从相同开局挑战 '+fmt(s.score)+' 分。':'好友打开链接，即可从相同开局挑战。'}</p>
+      <div class="card-buttons">${action('link','复制链接')}${action('pic','保存战绩图')}${action('copy','复制战绩')}</div>
+      <details id="manual"><summary>查看邀请文字</summary><textarea aria-label="战绩和同盘链接" id="report" rows="5" readonly></textarea></details>` +
+      row(action('back','返回'),navigator.share?action('send','分享邀请',true):''),{link:()=>copy(true),pic:download,copy,back:backToPlay,send});
+    $('report').value=result;
+    let imageReady;
+    try {
+      const canvas=InviteCard.draw({...s,mode:label,stage:s.daily || (s.adventure?Campaign.stage(s.stage)+' · '+starterName(s):levels[s.level][0]),
+        site,skills:s.skills.map(skillName)});
+      canvas.setAttribute('aria-label','战绩图，'+fmt(s.score)+' 分，连五 '+s.clears+' 次');
+      canvas.setAttribute('role','img');
+      $('postcard').append(canvas);
+      imageReady=InviteCard.blob(canvas).catch(()=>null);
+    } catch {
+      $('body').querySelector('[data-act=pic]').disabled=true;
+      $('manual').open=true;
+    }
   }
 
   function classicMenu(challenge = null) {
     if (busy) return;
     let selected = challenge?.level ?? (s.adventure || s.intro || s.demo ? preference : s.level);
     const buttons = Game.levels.map(id =>
-      `<button data-act="${id}" aria-pressed="${id === selected}">${levels[id][0]}</button>`).join('');
+      `<button data-act="${id}" ${challenge?.goal && id!==selected?'disabled':''} aria-pressed="${id === selected}">${levels[id][0]}</button>`).join('');
     const select = id => {
       selected = id;
       readHigh(id);
@@ -846,7 +895,7 @@
     const retry = () => {
       if (s.demo) return newRun(Game.demo());
       if (s.intro) return newRun(intro());
-      startMatch(s.seed, selected);
+      startMatch(s.seed, selected, selected===s.level?s.goal:undefined);
     };
     const actions = {same:retry, random:()=>randomRun(selected)};
     for (const id of Game.levels) actions[id] = () => select(id);
@@ -859,17 +908,17 @@
       : row(action('menu','返回'),s.intro || s.adventure || s.demo ? '' : action('same','同盘重开'),action('random','随机开局',true));
     actions.menu = restart;
     if (challenge) {
-      actions.challenge = () => startMatch(challenge.seed, selected);
+      actions.challenge = () => startMatch(challenge.seed, selected, challenge.goal);
       actions.back = () => {close();checkDialog()};
     }
-    modal(challenge ? '同盘挑战 · ' + challenge.seed : '自由对局',`<div class="level-head">白棋难度 <span>最高 <b id="levelBest"></b></span></div>
+    modal(challenge ? '同盘挑战 · ' + challenge.seed : '自由对局',(challenge?.goal?`<div class="goal-intro">同盘目标 <b>${fmt(challenge.goal)}</b> 分</div>`:'')+`<div class="level-head">白棋难度 <span>最高 <b id="levelBest"></b></span></div>
       <div id="levels" role="group" aria-label="白棋难度">${buttons}</div>
       <p id="levelTip" aria-live="polite"></p>` + note + controls, actions);
     select(selected);
   }
   function rules() {
     if (busy) return;
-    modal('弈境 · 玩法 v0.8.0',`<p>你执黑棋，选一颗手中棋子，点击交叉点落子。横、竖、斜任意方向<strong>连成至少五子</strong>，每条线 100 分。连六也算一条，一手多线可叠加。</p>
+    modal('弈境 · 玩法 v0.9.0',`<p>你执黑棋，选一颗手中棋子，点击交叉点落子。横、竖、斜任意方向<strong>连成至少五子</strong>，每条线 100 分。连六也算一条，一手多线可叠加。</p>
     <p>成线后腾出位置，移走的黑棋按 60% 向下取整返还普通棋。普通五连返 3 颗。余子包括手中的棋，用尽且没能补充或无处可下时结束。</p>
     <div class="help">
     ${['normal','gold','anchor','lock','temp'].map(t => `<div>${stone(t)}<strong>${names[t]}</strong><span>${powers[t]}</span></div>`).join('')}
@@ -998,7 +1047,7 @@
         row(action('again','再试一次',!success),action('back','返回棋局',success)),{again:()=>newRun(Game.demo()),back:returnToRun});
     } else if (s.over) {
       Sfx.play('over');
-      const summary = [s.adventure && journeyName(s),s.adventure && Campaign.stage(s.stage),
+      const summary = [s.goal && (s.score>s.goal?'超越目标 '+fmt(s.score-s.goal)+' 分':s.score===s.goal?'与目标同分':'距目标还差 '+fmt(s.goal-s.score)+' 分'),s.adventure && journeyName(s),s.adventure && Campaign.stage(s.stage),
         s.daily,s.bestStreak > 1 && `最长 ${Number(s.bestStreak)} 连击`,`${s.turn} 手`, `连五 ${s.clears} 次`, `${s.lines} 条线`].filter(Boolean).join(' · ');
       modal(s.over === 'empty' ? '余子已尽' : '无处落子',
         `<b class="big">${s.score.toLocaleString('en-US')} 分</b><p>${summary}</p>
@@ -1032,6 +1081,7 @@
   $('fuse').onclick = fuseDialog;
   $('undo').onclick = undo;
   $('rules').onclick = rules;
+  $('invite').onclick=shareDialog;
   $('rank').onclick = () => leaderboard();
   $('restart').onclick = () => restart();
   $('training').onclick = () => {
@@ -1113,7 +1163,7 @@
     else if (request) classicMenu(request);
     else if (demoLink) tutorialMenu();
     else journeyMenu();
-    for (const key of ['seed','level','mode','daily','starter','tutorial']) params.delete(key);
+    for (const key of ['seed','level','mode','daily','starter','tutorial','goal']) params.delete(key);
     try {
       history.replaceState(null, '', location.pathname + (params.size ? '?' + params : '') + location.hash);
     } catch { /* Local files can disallow History API changes. */ }

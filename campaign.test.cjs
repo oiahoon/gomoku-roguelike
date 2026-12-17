@@ -34,3 +34,13 @@ test('the same personal best never grants another unlock and records remain sepa
   assert.equal(C.stage(5), '无尽 1');
   assert.equal(C.stage(9), '无尽 5');
 });
+
+test('invitations reproduce the chosen opening and only carry a bounded target', () => {
+  for (const opening of [C.daily('2026-01-02'),{seed:24,starter:'lock',adventure:true},{seed:2,level:'expert'}]) {
+    const link=C.invitation({...opening,score:2450,board:['private'],nickname:'hidden'});
+    assert.deepEqual(read(link),{...opening,goal:2450});
+    assert.ok(!link.includes('private') && !link.includes('hidden'));
+    for (const bad of ['0','-2','1.2','NaN','<img>','999999999','1e5'])
+      assert.deepEqual(read(C.query(opening)+'&goal='+bad),opening);
+  }
+});

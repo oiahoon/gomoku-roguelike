@@ -21,6 +21,16 @@ const Campaign = (() => {
     return {adventure:true, seed:seedFor(date), starter:'plain', daily:date};
   }
   function fromQuery(params) {
+    const challenge = parseOpening(params);
+    const n = params.get('goal');
+    if (challenge && /^[1-9][0-9]{0,7}$/.test(n)) challenge.goal=Number(n);
+    return challenge;
+  }
+  function invitation(state) {
+    const goal=state.score;
+    return query(state)+(Number.isSafeInteger(goal)&&goal>0&&goal<1e8?'&goal='+goal:'');
+  }
+  function parseOpening(params) {
     if (params.get('daily') === 'today') return daily();
     if (params.has('daily')) return isDay(params.get('daily')) && params.get('daily') <= day()
       ? daily(params.get('daily')) : null;
@@ -41,6 +51,6 @@ const Campaign = (() => {
   function recordId(s) {
     return s.daily ? 'daily.' + s.daily : s.adventure ? 'adventure' : s.level;
   }
-  return Object.freeze({starters,stage,day,isDay,daily,fromQuery,query,unlocked,recordId});
+  return Object.freeze({starters,stage,day,isDay,daily,fromQuery,query,invitation,unlocked,recordId});
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Campaign;

@@ -36,3 +36,33 @@
   .rankitem{gap:5px}
   .rankitem b{font-size:17px}
 }
+
+#duel{color:#ffda9a;text-align:center;padding:5px 7px;margin-top:10px;font-size:14px;background:linear-gradient(90deg,transparent,#95591d42,transparent)}
+#duel.passed{color:#9dedce;background:linear-gradient(90deg,transparent,#4ebd9340,transparent)}
+.goal-intro{border-block:1px solid #edc58341;padding:10px 0;margin-bottom:12px;color:#eed399;text-align:center;font:16px var(--serif)}
+.goal-intro b{font-size:29px;color:#ffe3ab;margin-inline:6px}
+.postcard canvas{display:block;box-shadow:0 4px 18px #00141599;max-width:100%;width:auto;height:auto;max-height:min(45svh,450px);margin:auto;border-radius:6px}
+.card-buttons{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:6px;margin:11px 0}
+.card-buttons button{font-size:14px;padding-inline:3px}
+#copied{font-size:14px;text-align:center;margin-top:13px;color:#e9d6a6}
+#manual summary{font-size:14px}
+@media(max-width:860px){
+  #duel{grid-area:duel;margin:0;line-height:1.4;padding:0 0 3px;font-size:13px;width:100%}
+  body:has(#duel:not([hidden])) main{grid-template-areas:"points" "duel" "skills" "arena" "notice" "hand" "actions";grid-template-rows:repeat(7,auto)}
+  body.journey:has(#duel:not([hidden])) main{grid-template-areas:"points" "duel" "route" "skills" "arena" "notice" "hand" "actions";grid-template-rows:repeat(8,auto)}
+  body.journey:has(#duel:not([hidden])){--size:min(92vw,clamp(266px,calc(100svh - 461px),510px))}
+}
+@media(max-width:600px){
+  header #invite{padding:3px;width:38px}
+  header #invite span{display:none}
+}
+@media(max-width:431px){
+  header .brand img{display:none}
+  header nav{gap:0}
+  header #restart{margin-left:1px}
+}
+@media(max-width:365px){
+  header #rank,header #rules,header nav .sound,header #invite{width:34px}
+  header h1{font-size:24px}
+  header #restart svg{display:none}
+}
