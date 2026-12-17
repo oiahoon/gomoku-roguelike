@@ -6,6 +6,15 @@ const Game = (() => {
   const AXES = [[1, 0], [0, 1], [1, 1], [1, -1]];
   const EDGES = ['N', 'E', 'S', 'W'];
   const milestones = Object.freeze([1, 3, 5]);
+  const journeyMilestones = Object.freeze([1, 3, 5, 8, 12, 18]);
+  const resources = Object.freeze(['heal', 'spring', 'revive', 'wind', 'land', 'patience', 'greed', 'cross']);
+  const goals = [3, 6, 10, 15, 21];
+  const target = s => goals[s.stage] ?? (21 + (s.stage - goals.length + 1) * 7);
+  const supply = s => s.stage < goals.length ? s.stage + 3 : Math.max(1, 11 - s.stage);
+  const decay = s => s.adventure ? Math.min(3, Math.max(0, s.stage - 3)) : 0;
+  const milestonesFor = s => s.adventure ? journeyMilestones : milestones;
+  const canExpand = (s, side) => EDGES.includes(side) &&
+    ((side === 'E' || side === 'W') ? s.w : s.h) < 9;
   const bonuses = Object.freeze({ root: 100, echo: 100, slant: 120, seal: 140, edgewise: 80 });
   // Offer a mix of positional play, line shapes and special-piece synergies.
   const pools = [['echo', 'moon'], ['slant', 'edgewise', 'storm'], ['forge', 'root', 'seal']];
@@ -44,6 +53,35 @@ const Game = (() => {
     shuffle(s, s.bag);
     const positions = shuffle(s, s.board.map((_, i) => i).filter(i => i !== 24));
     for (let i = 0; i < 4; i++) s.bans[positions[i]] = i < 2 ? 'black' : 'white';
+    return s;
+  }
+
+  const event = () => ({stage:0, edge:null, land:0, revive:0});
+
+  // Terrain has an independent stream. A stage replenishes spent sites
+  // without moving sites underneath stones, including the opponent's.
+  function replenish(s) {
+    const draft = {rng: s.seed ^ Math.imul(s.stage + 1, 0x85ebca6b)};
+    const free = shuffle(draft, s.board.flatMap((v,i) =>
+      !v && !s.bans[i] && !s.terrain[i] ? [i] : []));
+    for (const type of ['spring', 'gold']) {
+      const count = s.terrain.filter(t => t === type).length;
+      for (let k = count; k < 2 && free.length; k++) s.terrain[free.pop()] = type;
+    }
+  }
+
+  function adventure(seed, starter = 'plain') {
+    const s = create(seed, 'casual');
+    if (!['gold', 'lock', 'anchor'].includes(starter)) starter = 'plain';
+    if (starter !== 'plain') {
+      // A permanent pivot is reusable. Grant only one extra anchor.
+      s.bag.splice(s.bag.indexOf('normal'), 1);
+      s.bag.unshift(starter);
+      if (starter !== 'anchor') s.bag[s.bag.indexOf('normal', 9)] = starter;
+    }
+    Object.assign(s, {adventure:true, starter, stage:0, terrain:Array(49).fill(null),
+      dry:0, windCount:0, revived:false, event:event()});
+    replenish(s);
     return s;
   }
 
@@ -123,14 +161,34 @@ const Game = (() => {
     // on a later clear, so a chain of pivots never creates permanent stones.
     const echo = type === 'normal' && owned.includes('echo');
     const removed = hits.filter(j => !retained(j) && !(echo && j === i));
-    const returned = Math.floor(removed.length * 3 / 5);
+    const tiles = {gold:0, spring:0};
+    if (s.adventure) {
+      for (const j of hits) {
+        const tile = s.terrain[j];
+        if (tile) tiles[tile]++;
+      }
+    }
+    const ordinary = Math.floor(removed.length * 3 / 5);
+    const healed = owned.includes('heal') ? Math.floor(removed.length * 3 / 4) : ordinary;
+    const spring = owned.includes('spring') && (s.clears + 1) % 3 === 0;
+    const patience = owned.includes('patience') && s.dry >= 6;
+    const cross = owned.includes('cross') && lines.length >= 2;
+    const greed = owned.includes('greed');
+    const gross = hits.length ? Math.max(0, healed + tiles.spring +
+      (spring ? 1 : 0) + (patience ? 2 : 0) + (cross ? 3 : 0) - Number(greed)) : 0;
+    // Deep endless play must eventually spend stones even with all economic
+    // skills stacked. A clear that removes stones always costs at least one
+    // after clear 28. Retained pieces consume board space and yield nothing.
+    const penalty = decay(s);
+    const limit = penalty === 3 ? Math.max(0, removed.length - 1) : gross;
+    const returned = Math.min(limit, Math.max(0, gross - penalty));
     const gold = hits.some(j => piece(j) === 'gold');
     const opened = hits.length > 0 && s.borrow.includes(i);
     const strict = opened && hits.includes(s.lastBlack);
     const moon = opened && owned.includes('moon');
     const borrow = strict || moon;
     const borrowFactor = 1 + Number(strict) + Number(moon);
-    let flat = 0;
+    let flat = tiles.gold * 100;
     const effects = [];
     // Each skill fires at most once for the whole move, even on a cross.
     if (hits.length && owned.length) {
@@ -139,6 +197,7 @@ const Game = (() => {
       const diagonal = line => Math.abs(Math.abs(line[1] - line[0]) - s.w) === 1;
       const active = {
         echo, moon, storm: s.bag.length <= 8, forge: returned > 0,
+        heal: healed > ordinary, spring, patience, cross, greed,
         root: hits.some(retained), slant: lines.some(diagonal),
         seal: hits.some(j => piece(j) === 'lock'), edgewise: hits.some(onEdge),
       };
@@ -148,7 +207,7 @@ const Game = (() => {
         effects.push(id);
       }
     }
-    const points = (lines.length * 100 + flat) * (gold ? 2 : 1) * borrowFactor *
+    const points = (lines.length * 100 + flat) * (gold ? 2 : 1) * borrowFactor * (greed ? 2 : 1) *
       (effects.includes('storm') ? 2 : 1);
     // A black five can immediately reopen the promised white point.
     const next = s.threat;
@@ -156,7 +215,7 @@ const Game = (() => {
       Math.abs(next % s.w - i % s.w) + Math.abs(Math.floor(next / s.w) - Math.floor(i / s.w)) === 1;
     const stops = !removed.includes(i) && (next === i || (type === 'lock' && adjacent));
     return { i, type, lines, length, removed, returned, net: returned - 1, points, gold,
-      borrow, strict, borrowFactor, stops, flat, effects };
+      borrow, strict, borrowFactor, stops, flat, effects, tiles, decay:gross - returned };
   }
 
   // Each two-gap window is a pair of possible moves. After taking one gap
@@ -351,13 +410,34 @@ const Game = (() => {
     s.borrow = removed.slice();
     s.lastWhite = lines.length ? null : i;
     let cost = 0;
-    if (lines.length && s.bag.length > 1) {
+    const wind = !!(lines.length && s.adventure && s.skills.includes('wind'));
+    if (wind) {
+      s.windCount++;
+      s.triggers.wind = (s.triggers.wind ?? 0) + 1;
+    } else if (lines.length && s.bag.length > 1) {
       // Protect the player's last move. Prefer an ordinary stone near the tail.
       const ordinary = s.bag.lastIndexOf('normal');
       s.bag.splice(ordinary, 1); // -1 removes the last special if no ordinary remains
       cost = 1;
     }
-    return { i, lines, removed, cost };
+    return { i, lines, removed, cost, wind, bonus:0 };
+  }
+
+  function stageReward(s, black) {
+    s.dry = black.lines.length ? 0 : s.dry + 1;
+    for (const line of black.lines) for (const j of line) s.terrain[j] = null;
+    if (black.lines.length && s.clears === target(s)) {
+      s.event.stage = supply(s);
+      s.bag.push(...Array(s.event.stage).fill('normal'));
+      s.stage++;
+    }
+    // A stage gift saves the final move before even consuming a revival.
+    if (!s.bag.length && !s.revived && s.skills.includes('revive')) {
+      s.revived = true;
+      s.triggers.revive = 1;
+      s.event.revive = 4;
+      s.bag.push(...Array(s.event.revive).fill('normal'));
+    }
   }
 
   function play(state, i, slot = 0) {
@@ -365,6 +445,11 @@ const Game = (() => {
     if (!black) return null;
     const s = { ...state, board: state.board.slice(), bag: state.bag.slice(),
       borrow: [], lastWhite: null, defense: null };
+    if (s.adventure) {
+      s.event = event();
+      s.terrain = state.terrain.slice();
+    }
+    if (s.adventure || black.lines.length) s.triggers = {...state.triggers};
     s.turn++;
     s.bag.splice(slot, 1);
     s.board[i] = black.type;
@@ -374,7 +459,6 @@ const Game = (() => {
       s.score += black.points;
       s.peak = Math.max(s.peak ?? 0, black.points);
       s.fused = false;
-      s.triggers = { ...state.triggers };
       for (const id of black.effects) s.triggers[id] = (s.triggers[id] ?? 0) + 1;
       for (const j of black.lines.flat()) if (s.board[j] === 'temp') s.board[j] = 'normal';
       for (const j of black.removed) s.board[j] = null;
@@ -384,14 +468,31 @@ const Game = (() => {
       if (forge) s.bag.splice(3, 0, 'gold');
       for (let k = forge ? 1 : 0; k < black.returned; k++) s.bag.push('normal');
     }
+    if (s.adventure) stageReward(s, black);
     s.lastBlack = s.board[i] ? i : null;
     if (!s.bag.length) s.over = 'empty';
     const white = s.over ? null : whiteMove(s);
+    let beforeExpand;
+    // Resolve the existing forecast on the old board. Then grow the board,
+    // even if it would otherwise be full, and only then forecast a new move.
+    s.threat = null;
+    if (s.adventure && s.event.stage) {
+      s.level = s.stage < 1 ? 'casual' : s.stage < 3 ? 'standard' : 'expert';
+      if (s.stage === 2 || s.stage === 3) {
+        const edge = s.w <= s.h ? 'E' : 'S';
+        if (canExpand(s, edge)) {
+          beforeExpand = {...s, event:{...s.event}};
+          expand(s, edge);
+        }
+      }
+      replenish(s);
+    }
     if (!s.over && !s.board.some((_, j) => legal(s, j))) s.over = 'stuck';
-    s.threat = s.over ? null : chooseWhite(s, true);
+    s.threat = s.over ? null : s.threat ?? chooseWhite(s, true);
+    const choices = milestonesFor(s);
     s.reward = !s.over && !s.demo && black.lines.length > 0 &&
-      (s.clears === 2 || s.clears === 4 || (milestones.includes(s.clears) && (s.skills?.length ?? 0) < 3));
-    return { state: s, black, white };
+      (s.clears === 2 || s.clears === 4 || (choices.includes(s.clears) && (s.skills?.length ?? 0) < choices.length));
+    return beforeExpand ? { state:s, black, white, beforeExpand } : { state:s, black, white };
   }
 
   function expand(s, side) {
@@ -400,7 +501,7 @@ const Game = (() => {
     else s.h++;
     const shift = side === 'N' ? s.w : side === 'W' ? 1 : 0;
     const remap = i => i === null ? null : shift + Math.floor(i / oldWidth) * s.w + i % oldWidth;
-    for (const key of ['board', 'bans']) {
+    for (const key of (s.adventure ? ['board', 'bans', 'terrain'] : ['board', 'bans'])) {
       const grid = Array(s.w * s.h).fill(null);
       s[key].forEach((v, i) => { grid[remap(i)] = v; });
       s[key] = grid;
@@ -408,19 +509,39 @@ const Game = (() => {
     s.lastWhite = remap(s.lastWhite);
     s.lastBlack = remap(s.lastBlack);
     s.borrow = s.borrow.map(remap);
+    if (s.adventure) {
+      s.event = {...s.event, edge:side};
+      if (s.skills.includes('land')) {
+        s.event.land = 2;
+        s.bag = s.bag.concat(Array(s.event.land).fill('normal'));
+        s.triggers = {...s.triggers, land:(s.triggers.land ?? 0) + 1};
+      }
+    }
     // Preserve an announced target, or detect a new win on the open border.
     s.threat = s.threat === null ? chooseWhite(s, true) : remap(s.threat);
   }
 
   function offers(s) {
     const owned = s.skills ?? [];
-    if (!s.reward || s.over || s.demo || !milestones.includes(s.clears) || owned.length >= 3) return [];
+    const picks = milestonesFor(s);
+    if (!s.reward || s.over || s.demo || !picks.includes(s.clears) || owned.length >= picks.length) return [];
     // The fixed opening teaches the same three choices on every replay.
-    if (s.seed === 14793 && s.clears === 1 && !owned.length) return ['echo', 'slant', 'forge'];
+    if (!s.adventure && s.seed === 14793 && s.clears === 1 && !owned.length) return ['echo', 'slant', 'forge'];
     // Selection has its own random stream. Inspecting, saving or reopening
     // this prompt cannot alter white's next move or the bag.
     const draft = { rng: s.seed ^ Math.imul(s.clears, 0x9e3779b9) };
     const available = id => !owned.includes(id);
+    if (s.adventure) {
+      // Keep a sustain option for every milestone. Land cannot pay out once
+      // both automatic expansions have already occurred.
+      const sustain = ['heal', 'spring', 'revive', 'wind', 'land', 'patience', 'cross'];
+      const eligible = sustain.filter(id => available(id) && (id !== 'land' || s.clears < 10)
+        && (s.clears > 1 || ['heal','land','spring','revive'].includes(id)));
+      const choices = shuffle(draft, eligible).slice(0, 1);
+      const scoring = [...skills, 'greed'].filter(available);
+      choices.push(...shuffle(draft, scoring).slice(0, 3 - choices.length));
+      return shuffle(draft, choices);
+    }
     const choices = pools.flatMap(pool => shuffle(draft, pool.filter(available)).slice(0, 1));
     if (choices.length < 3) {
       const rest = skills.filter(id => available(id) && !choices.includes(id));
@@ -445,10 +566,10 @@ const Game = (() => {
 
   function upgrade(state, kind, target) {
     if (!state.reward || state.over) return null;
-    if (milestones.includes(state.clears) && !state.demo) {
+    if (milestonesFor(state).includes(state.clears) && !state.demo) {
       if (!offers(state).includes(kind)) return null;
       const next = { ...state, skills: [...(state.skills ?? []), kind], reward: false };
-      if (state.clears === 5) next.bag = state.bag.concat(Array(4).fill('normal'));
+      if (!state.adventure && state.clears === 5) next.bag = state.bag.concat(Array(4).fill('normal'));
       return next;
     }
     const s = { ...state, upgrades: [...state.upgrades, kind], reward: false };
@@ -466,14 +587,14 @@ const Game = (() => {
     } else if (kind === 'temp' && valid(s, target) && s.board[target] === 'normal') {
       s.board = state.board.slice();
       s.board[target] = 'temp';
-    } else if (kind === 'edge' && EDGES.includes(target)) {
+    } else if (kind === 'edge' && canExpand(s, target)) {
       expand(s, target);
     } else return null;
     return s;
   }
 
-  return Object.freeze({ create, demo, blocked, legal, threatLines, preview, play, upgrade,
-    levels, milestones, skills, bonuses, offers, fuse });
+  return Object.freeze({ create, demo, adventure, blocked, legal, threatLines, preview, play, upgrade,
+    levels, milestones, skills, bonuses, offers, fuse, target, supply, decay, canExpand, resources, journeyMilestones });
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Game;

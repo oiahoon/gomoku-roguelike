@@ -8,7 +8,6 @@ const { resolve } = require('node:path');
 const assert = require('node:assert/strict');
 const current = require('../engine.js');
 const count = Number(process.argv[2] ?? 500);
-assert(Number.isSafeInteger(count) && count > 0, 'Expected a positive integer seed count');
 
 // Sum every still-open five-point window passing through each legal move.
 // Longer, unblocked lines matter most. Intersections and open ends break ties.
@@ -39,7 +38,7 @@ function potential(s, plan) {
   return scores;
 }
 
-function choose(G, s, only, tactical = false) {
+function choose(G, s, only, tactical = false, evaluate) {
   const plan = tactical ? [] : null;
   const scores = potential(s, plan);
   const hand = s.bag.slice(0, only ? 1 : 3);
@@ -71,6 +70,7 @@ function choose(G, s, only, tactical = false) {
         if (p.type === 'lock') v -= 12;
         if (!G.legal(s, i, 'white')) v -= 150;
       }
+      if (evaluate) v = evaluate(p, v);
       if (v > value) { value = v; best = {i, slot, points:p.points, forced}; }
     }
   }
@@ -173,36 +173,41 @@ function summarize(runs, prefer) {
   };
 }
 
-const results = {};
-if (process.argv[3]) results.baseline = summarize(simulate(require(resolve(process.argv[3]))));
-const levels = process.env.LEVELS === '1' ? ['casual', 'standard', 'expert'] : [undefined];
-let control;
-for (const level of levels) {
-  const key = level ?? 'current';
-  const greedy = simulate(current, {level});
-  if (!level || level === 'standard') control = greedy;
-  results[key] = summarize(greedy);
-  if (process.env.TACTICAL === '1') results[key + '+tactics'] = summarize(simulate(current, {level, tactical:true}));
+module.exports = {choose};
+
+if (require.main === module) {
+  assert(Number.isSafeInteger(count) && count > 0, 'Expected a positive integer seed count');
+  const results = {};
+  if (process.argv[3]) results.baseline = summarize(simulate(require(resolve(process.argv[3]))));
+  const levels = process.env.LEVELS === '1' ? ['casual', 'standard', 'expert'] : [undefined];
+  let control;
+  for (const level of levels) {
+    const key = level ?? 'current';
+    const greedy = simulate(current, {level});
+    if (!level || level === 'standard') control = greedy;
+    results[key] = summarize(greedy);
+    if (process.env.TACTICAL === '1') results[key + '+tactics'] = summarize(simulate(current, {level, tactical:true}));
+  }
+  if (process.env.FUSE) {
+    assert.equal(process.env.FUSE, 'gold', 'Unknown FUSE strategy');
+    const variant = simulate(current, {fuseGold:true});
+    results.fuseGold = summarize(variant);
+    const paired = { higher: 0, same: 0, lower: 0 };
+    variant.forEach((r, i) => {
+      const diff = r.score - control[i].score;
+      paired[diff > 0 ? 'higher' : diff < 0 ? 'lower' : 'same']++;
+    });
+    console.log('Final scores by seed, fuseGold vs default:', paired);
+  }
+  const prefer = process.env.PREFER_SKILL;
+  const skills = current.skills;
+  if (prefer) {
+    assert(prefer === 'all' || skills.includes(prefer), 'Unknown PREFER_SKILL');
+    for (const id of prefer === 'all' ? skills : [prefer]) results[id] = summarize(simulate(current, {prefer:id}), id);
+  }
+  console.log('Seeds 1..' + count + '. Skill columns show runs reaching at least N choices. Multi-effect = 2+ activations in one move.');
+  console.log('First offered skill unless preferred. Upgrade gold first. medianFirst excludes runs with no black clears. meanWhite counts white scoring turns per run.');
+  if (process.env.TACTICAL === '1') console.log('+tactics looks for forks, protected finishes and forecast blocks. It crafts locks only for a forced finish.');
+  if (prefer) console.log('PREFER_SKILL rows show outcomes across all seeds. Trigger rates and counts use only runs that picked the skill.');
+  console.table(results);
 }
-if (process.env.FUSE) {
-  assert.equal(process.env.FUSE, 'gold', 'Unknown FUSE strategy');
-  const variant = simulate(current, {fuseGold:true});
-  results.fuseGold = summarize(variant);
-  const paired = { higher: 0, same: 0, lower: 0 };
-  variant.forEach((r, i) => {
-    const diff = r.score - control[i].score;
-    paired[diff > 0 ? 'higher' : diff < 0 ? 'lower' : 'same']++;
-  });
-  console.log('Final scores by seed, fuseGold vs default:', paired);
-}
-const prefer = process.env.PREFER_SKILL;
-const skills = current.skills;
-if (prefer) {
-  assert(prefer === 'all' || skills.includes(prefer), 'Unknown PREFER_SKILL');
-  for (const id of prefer === 'all' ? skills : [prefer]) results[id] = summarize(simulate(current, {prefer:id}), id);
-}
-console.log('Seeds 1..' + count + '. Skill columns show runs reaching at least N choices. Multi-effect = 2+ activations in one move.');
-console.log('First offered skill unless preferred. Upgrade gold first. medianFirst excludes runs with no black clears. meanWhite counts white scoring turns per run.');
-if (process.env.TACTICAL === '1') console.log('+tactics looks for forks, protected finishes and forecast blocks. It crafts locks only for a forced finish.');
-if (prefer) console.log('PREFER_SKILL rows show outcomes across all seeds. Trigger rates and counts use only runs that picked the skill.');
-console.table(results);

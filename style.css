@@ -353,3 +353,130 @@ summary{color:var(--gold);margin:16px 0;cursor:pointer;font-size:15px}
 #levelTip{color:#f3deaf;font-size:14px;min-height:3.3em;border-bottom:1px solid #e5cd9a40;padding-bottom:10px}
 dialog .new-note{font-size:14px;color:#c0d6d0}
 @media(max-width:390px){.dialog-actions{gap:7px}.dialog-actions button{padding-inline:8px;font-size:14px}}
+
+/* Mountain journey. Terrain badges stay on the intersection until a black clear. */
+.legend .sites,#stageDifficulty{display:none}
+.journey .legend .sites,.journey #stageDifficulty{display:flex}
+.journey .legend{gap:clamp(10px,1.5vw,22px)}
+.journey .legend span{white-space:nowrap;gap:6px}
+#stageDifficulty{color:#d5e1d2;font:14px var(--serif);letter-spacing:.12em;margin-top:9px;text-shadow:0 1px 4px #000}
+.site{display:inline-grid;place-items:center;pointer-events:none;aspect-ratio:1;flex:none}
+.site.gold{color:#ffed9e;background:radial-gradient(circle,#c68a22,#9e5115 74%);border:1px solid #fcda7d;border-radius:24%;transform:rotate(45deg);box-shadow:0 0 0 1px #7e3b1c,0 0 9px #ffef87}
+.site.spring{border-radius:50%;border:1px solid #ace9ce;background:#176b64;color:#c6fff5;box-shadow:0 0 0 1px #074a46,0 0 10px #5ff4dc90}
+.site svg{width:82%;height:82%;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.site.gold svg{transform:rotate(-45deg);width:98%;height:98%}
+.intersection .site{position:absolute;width:38%;z-index:1}
+.intersection .site.gold{width:33%}
+.intersection.occupied .site,.intersection .ward+.site,.intersection .forecast+.site,.intersection .lit+.site{right:6%;bottom:6%;width:28%;z-index:3}
+.intersection.occupied .site.gold{width:23%}
+.intersection:has(.site).project-lock:before{left:6%;top:6%}
+#route{display:flex;align-items:center;width:100%;gap:12px;padding:5px 0;margin:10px 0 0;color:#f8e4b8;min-height:35px}
+#route .summit{display:inline-flex;align-items:center;gap:6px;font:600 16px var(--serif);letter-spacing:.08em}
+#route .summit svg{color:#ffda92;width:22px;height:22px}
+.progress{flex:1;background:#57787663;height:4px;text-align:left;border-radius:6px}
+.progress span{position:relative;display:block;background:linear-gradient(90deg,#75dab8,#f7d899);border-radius:6px;height:100%;box-shadow:0 0 7px #efda8961}
+.progress span:after{content:"";width:7px;height:7px;background:#ffe3a5;position:absolute;right:-4px;top:-1.5px;transform:rotate(45deg)}
+#route .pace{font-size:13px;color:#e1e6d7}
+#route:hover .pace{color:var(--gold)}
+.journey #build{margin-top:5px}
+#inscriptions.compact{gap:6px;justify-content:space-evenly}
+#inscriptions.compact .charm span{display:none}
+#inscriptions:not(.compact) .charm:has(span:nth-child(2)){min-width:0;justify-content:center}
+#inscriptions:not(.compact) .charm span{font-size:13px;line-height:1.2;text-align:center;text-wrap:balance;max-width:4em}
+#inscriptions.compact .sigil{width:23px;height:23px}
+#build .charm{flex-shrink:1}
+.route{min-height:73px}
+.route strong{letter-spacing:.08em;margin-bottom:3px}
+.route.journey{background:linear-gradient(105deg,#d9aa6529,#cebc8510),url('mountains.webp') center 54%/cover;background-blend-mode:screen,normal;border-color:#dfbf7e;position:relative;isolation:isolate;overflow:hidden}
+.route.journey:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(95deg,#091e20ed,#0a2526da 50%,#0c201b77)}
+.route.journey strong{color:#ffe1a5}
+.route.daily svg{color:#8fe2cb}
+.route.classic svg{color:#c9d7cb}
+.route span{line-height:1.5}
+dialog .seed-note{font-size:14px;color:#c5d6cd;margin-top:17px}
+.origin-title{margin:17px 0 9px}
+#origins{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#origins button{flex-direction:column;gap:6px;min-width:0;padding:12px 2px 9px;border:1px solid #9bbeb35c;background:#b5ffef07;font-size:15px}
+#origins button[aria-pressed=true]{color:var(--gold);border-color:#ffd273;background:linear-gradient(150deg,#c3994726,#ffcc7515)}
+#origins button:disabled{opacity:.63}
+#origins small{white-space:nowrap;font-size:12px;color:var(--dim)}
+#origins .stone{width:clamp(30px,11vw,46px)}
+#originTip{color:#efe0bc;min-height:3.6em;font-size:14px;padding-top:8px}
+.route-list,.trophies{margin:12px 0 16px;padding:0;list-style:none}
+.route-list li{display:grid;grid-template-columns:1fr .85fr 1.6fr .6fr;padding:9px 6px;color:#d4dfd6;border-bottom:1px solid #bbd1c42e;font-size:14px}
+.route-list li:first-child{font-size:13px;color:#a6bfb6}
+.route-list .here{color:#ffdb92;background:linear-gradient(100deg,#ffde791a,#e7b7770a);font-weight:600;border-radius:5px}
+.route-list .past{color:#7cd8ba}
+.trophies li{display:flex;align-items:center;gap:12px;font-size:14px;color:#b1c5be;border-bottom:1px solid #bbd1c42e;padding:9px 0}
+.trophies .earned{color:#f6d493}
+.trophies b{min-width:2em;font-family:var(--serif)}
+.trophies svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7}
+#report{color:#d8e7dc;width:100%;resize:none;border-radius:7px;border:1px solid #cab78382;background:#042020b0;padding:12px;margin:12px 0 0;overflow-wrap:anywhere;font-family:inherit;font-size:15px;line-height:1.55}
+dialog .unlock{color:#ffdc95;margin:4px 0;font-weight:600}
+.crossing{position:absolute;inset:0;background:radial-gradient(ellipse at center,#001419e8,#06272c99 60%,#0000);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:9px;color:#ffe2a2;text-shadow:0 1px 7px #0b1d15;animation:arrive 1s ease both}
+.crossing b{font:700 clamp(26px,calc(var(--size)*.07),42px) var(--serif);letter-spacing:.12em}
+.crossing small{color:#fff9df;text-align:center;padding:0 12px;text-wrap:balance;font-size:14px}
+.crossing svg{width:16%;height:16%;stroke:currentColor;fill:none;stroke-width:1.15;stroke-linejoin:round;filter:drop-shadow(0 0 10px #ffd17761)}
+.ripple{position:absolute;left:50%;top:50%;width:65%;aspect-ratio:1;border-radius:50%;border:2px solid #fff8b3;box-shadow:0 0 40px #ffe179,inset 0 0 25px #ffe98f;animation:spread .72s ease-out both}
+.popup.exceptional{background:radial-gradient(ellipse at bottom,#6a3f1a,#1e2822 90%);box-shadow:0 0 0 3px #3b2312,0 0 0 4px #ffc470,0 0 38px #ffe281}
+.popup.exceptional b{animation:shine .56s ease-out}
+@keyframes arrive{0%,100%{opacity:0;transform:scale(.96)}16%,83%{opacity:1;transform:scale(1)}}
+@keyframes spread{from{transform:translate(-50%,-50%) scale(.13);opacity:1}to{transform:translate(-50%,-50%) scale(1.55);opacity:0}}
+@keyframes shine{0%{transform:scale(.65)}40%{transform:scale(1.21);color:white}}
+@media(min-width:861px){
+  .journey #panel{margin-bottom:56px}
+  .journey #score{font-size:clamp(43px,6.6vh,61px)}
+  .journey .subhead{display:none}
+  .journey #tray{margin-top:17px}
+  .journey .notice{min-height:88px}
+}
+@media(min-width:861px) and (max-height:795px){
+  .journey #panel{margin-bottom:37px}
+  .journey #tray{margin-top:12px}
+  .journey #score{font-size:43px}
+  .journey .notice{min-height:77px}
+  .journey .legend{margin-top:20px}
+  #stageDifficulty{margin-top:4px}
+}
+@media(max-width:860px){
+  .journey main{grid-template-areas:"points" "route" "skills" "arena" "notice" "hand" "actions";grid-template-rows:repeat(7,auto)}
+  body.journey{--size:min(92vw,clamp(286px,calc(100svh - 437px),510px))}
+  #route{grid-area:route;margin:0;padding:2px 5px;min-height:30px}
+  #route .summit{font-size:15px}
+  .journey .numbers{margin-bottom:4px}
+  .journey .legend{width:100%;justify-content:space-between;gap:0;font-size:clamp(10px,2.85vw,13px)}
+  .journey .legend span{gap:3px}
+  .journey .legend i{width:11px}
+  .journey .legend i.gold{width:9px}
+  .journey #stageDifficulty{font:12px sans-serif;margin-top:5px;color:#cae2dc}
+  .journey .notice{min-height:59px;padding-block:2px}
+  .journey #build{margin-bottom:10px;min-height:34px;padding:4px 6px}
+  .journey #inscriptions{gap:8px}
+  .journey #build .charm{gap:3px}
+  .journey #build .sigil{width:22px;height:22px}
+  .journey #score{font-size:clamp(20px,6.8vw,33px)}
+  .journey #power{margin:4px auto 7px}
+}
+@media(max-width:860px) and (max-height:764px){
+  body.journey{--size:min(92vw,clamp(274px,calc(100svh - 429px),445px))}
+  .journey #stageDifficulty{margin-top:2px}
+  .journey .legend{margin-top:13px}
+  .journey .notice{min-height:54px}
+  .journey #build{margin-top:1px}
+  .journey main{padding-bottom:6px;padding-top:1px}
+}
+@media(max-width:370px){
+  #origins{gap:5px}
+  #origins small{font-size:11px}
+  .route-list li{font-size:13px;padding-inline:2px}
+  .journey #inscriptions{gap:5px}
+  .journey #build .sigil{width:20px;height:20px}
+  .route{padding-inline:12px;gap:11px}
+  .route span{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){.crossing{animation:none!important}.ripple{display:none}}
+@media(prefers-reduced-motion:no-preference){
+  .crossing{animation-duration:1.15s}
+  .intersection.fresh:before{content:"";position:absolute;inset:18%;border-radius:50%;background:radial-gradient(#fff9c6 6%,#ffe08079 40%,transparent 70%);animation:edge-light .8s ease-out var(--delay) both;pointer-events:none}
+  @keyframes edge-light{0%{opacity:0;transform:scale(.15)}35%{opacity:1}100%{opacity:0;transform:scale(1.7)}}
+}
