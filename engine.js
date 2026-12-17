@@ -256,22 +256,21 @@ const Game = (() => {
     expert:   {attack:[1, 7, 45, 300], defend:[0, 9, 75, 550]},
   };
 
-  function patterns(s, level) {
+  function patterns(s, level, forecastOnly) {
     const n = s.board.length;
+    const search = !forecastOnly && level === 'expert';
     const canWhite = s.board.map((_, i) => legal(s, i, 'white'));
     const score = new Int32Array(n), wins = new Int16Array(n), blocks = new Int16Array(n);
     const pairs = [], triples = [], seen = new Set();
     const {attack, defend} = styles[level];
-    const threats = new Uint8Array(n);
+    const threats = [];
     for (const line of windows(s)) {
-      let black = 0, white = 0, gold = false, noBlack = false, noWhite = false;
+      let black = 0, white = 0, noBlack = false, noWhite = false;
       const gaps = [];
       for (const i of line) {
         if (s.board[i] === 'white') white++;
-        else if (s.board[i]) {
-          black++;
-          if (s.board[i] === 'gold') gold = true;
-        } else {
+        else if (s.board[i]) black++;
+        else {
           gaps.push(i);
           if (s.bans[i] === 'black') noBlack = true;
           if (!canWhite[i]) noWhite = true;
@@ -282,99 +281,146 @@ const Game = (() => {
         for (const i of gaps) {
           if (white === 4) wins[i]++;
           else score[i] += attack[white];
-          if (white === 3) threats[i] = 1;
+          if (white === 3 && search) {
+            (threats[i] ??= new Set()).add(i === gaps[0] ? gaps[1] : gaps[0]);
+          }
         }
       }
       if (!white && !noBlack && black) {
-        if (black === 4) blocks[gaps[0]] += gold && level !== 'casual' ? 2 : 1;
+        if (black === 4) blocks[gaps[0]]++;
         else for (const i of gaps) score[i] += defend[black];
-        if (level !== 'casual' && black === 3) {
+        if (!forecastOnly && level !== 'casual' && black === 3) {
           const key = gaps[0] * n + gaps[1];
           if (!seen.has(key)) { seen.add(key); pairs.push(gaps); }
-        } else if (level === 'expert' && black === 2) triples.push(gaps);
+        } else if (search && black === 2) triples.push(gaps);
+      }
+    }
+    // For competing blocks, compare real lines through the gap. Overlapping
+    // windows on a six count once. Never inspect black's hand or draw order.
+    if (!forecastOnly && level !== 'casual' && !wins.some(Boolean)) {
+      for (let i = 0; i < n; i++) if (blocks[i]) blocks[i] = visibleGain(s, i);
+      for (const [a,b] of pairs) {
+        // A lock on one adjacent gap can make the other unblockable.
+        if (sideBySide(s, a, b)) {
+          const bonus = level === 'expert' ? 900 : 300;
+          score[a] += bonus;
+          score[b] += bonus;
+        }
       }
     }
     return {canWhite, score, wins, blocks, pairs, triples, threats};
   }
 
-  // Assess every black reply that could produce a new pair. Working on
-  // gaps instead of recursive play keeps draws, PRNG and rewards untouched.
-  // Multiple pairs converging at a point signal a future fork. The next
-  // white move may already be forced to answer a four elsewhere.
-  function replyRisk(p, move, announced) {
-    const {canWhite, triples, pairs} = p;
-    const replies = [];
-    for (const line of triples) {
-      if (line.includes(move)) continue;
-      for (let k = 0; k < 3; k++) {
-        const reply = line[k], a = line[(k+1)%3], b = line[(k+2)%3];
-        const r = replies[reply] ??= {targets:new Map(), value:0};
-        if (r.targets.get(a)?.has(b)) continue;
-        for (const [x,y] of [[a,b],[b,a]]) {
-          if (!r.targets.has(x)) r.targets.set(x, new Set());
-          r.targets.get(x).add(y);
-        }
-        r.value += !canWhite[a] || !canWhite[b] ? 90 : 14;
-      }
-    }
-    let worst = 0;
-    for (let i = 0; i < replies.length; i++) {
-      const r = replies[i];
-      if (!r) continue;
-      let forced = -1;
-      for (const [a,b] of pairs) {
-        if (a === move || b === move) continue;
-        if (a === i || b === i) forced = a === i ? b : a;
-      }
-      // After a four, only the mandatory defense can interrupt a new fork.
-      for (const [x, targets] of r.targets) {
-        if (x === forced || targets.has(forced)) continue;
-        if (targets.size >= 2) r.value += forced >= 0 || announced ? 520 : 115;
-        if (!canWhite[x] && [...targets].some(y => !canWhite[y])) r.value += 750;
-      }
-      worst = Math.max(worst, r.value);
-    }
-    return worst;
+  const sideBySide = (s, a, b) => Math.abs(a % s.w - b % s.w) +
+    Math.abs(Math.floor(a / s.w) - Math.floor(b / s.w)) === 1;
+
+  // Evaluate what a *normal* black stone would earn on a visible line.
+  // Neutralize inventory effects and chain bonuses. Only the board and
+  // public skills matter for choosing one gap over another.
+  const neutralBag = Object.freeze(Array(9).fill('normal'));
+  function visibleGain({board,bans,w,h,skills,terrain,adventure,lastBlack}, i, borrow = []) {
+    const result = preview({board,bans,w,h,skills,terrain,adventure,lastBlack,borrow,
+      threat:null, bag:neutralBag, clears:0, stage:0, dry:0}, i);
+    return result?.points ? result.points + 25 * result.tiles.spring : 0;
   }
 
-  // A white clear can hand black an immediate scoring point. If several
-  // wins are possible, compare what each reopens, including borrow bonuses.
-  // Only use visible stones and learned skills. Never inspect black's bag.
-  function exposedPoints(s, move) {
-    const board = s.board.slice();
-    const removed = new Set(scan(s, move, true).lines.flat());
-    for (const i of removed) board[i] = null;
-    const after = {...s, board};
-    let risk = 0;
-    for (const i of removed) {
-      if (!legal(after, i)) continue;
-      const {lines} = scan(after, i, false);
-      if (!lines.length) continue;
-      const stones = lines.flat();
-      const borrow = Number(stones.includes(s.lastBlack)) + Number(s.skills?.includes('moon') ?? false);
-      risk = Math.max(risk, lines.length * (1+borrow) * (stones.some(j => board[j] === 'gold') ? 2 : 1));
+  // Search alternating threats, up to W1 B1 W2 B2 W3 B3. A pair denotes
+  // two missing cells in a five. A black first reply turns a three-gap
+  // window into another pair. Build these branches once for all W1 moves.
+  function readThreats({pairs, triples, blocks}, n) {
+    const replyMap = [], seen = new Set(), reusable = new Int16Array(n);
+    for (const line of triples) {
+      const id = (line[0]*n+line[1])*n+line[2];
+      if (seen.has(id)) continue;
+      seen.add(id);
+      for (let k=0;k<3;k++) {
+        const reply = line[k];
+        if (blocks[reply]) continue; // B1 scores and clears, handle immediately.
+        const r = replyMap[reply] ??= {reply, edges:[], must:[]};
+        r.edges.push([line[(k+1)%3],line[(k+2)%3]]);
+      }
     }
+    const replies = replyMap.filter(Boolean);
+    for (const r of replies) {
+      for (const [a,b] of pairs) {
+        if (a === r.reply || b === r.reply) r.must.push(a === r.reply ? b : a);
+        else if (!r.edges.some(([u,v]) => a===u && b===v || a===v && b===u)) r.edges.push([a,b]);
+      }
+      r.first = reusable; // scratch for one branch at a time
+    }
+    return replies;
+  }
+
+  // B2 sets up B3 if it attacks two different vacant ends or one
+  // protected end. To refute it W2 must take one of the exact cells in
+  // that threat. Check each viable cut against all other B2 threats.
+  function forkCells({edges, first}, canWhite, w1, w2) {
+    first.fill(-1);
+    for (const [a,b] of edges) {
+      if (a===w1 || b===w1 || a===w2 || b===w2) continue;
+      if (!canWhite[a] || !canWhite[b]) return [a,b];
+      if (first[a] >= 0) return [a,b,first[a]];
+      if (first[b] >= 0) return [a,b,first[b]];
+      first[a]=b; first[b]=a;
+    }
+    return null;
+  }
+
+  const forcedFork = 9000;
+  function continuation(line, canWhite, w1, announced) {
+    const forced = line.must.find(i => i!==w1);
+    if (forced !== undefined && !canWhite[forced]) return 0; // already counted
+    const risk = forkCells(line, canWhite, w1, forced ?? -1);
+    if (!risk) return 0;
+    if (forced === undefined && !announced) {
+      for (const w2 of risk) {
+        if (canWhite[w2] && !forkCells(line, canWhite, w1, w2)) return 65;
+      }
+    }
+    return forcedFork;
+  }
+
+  // Compare white clears by the damage from a possible borrow counter.
+  function exposedPoints(s, move) {
+    const after = {...s, board:s.board.slice()};
+    const removed = [...new Set(scan(s, move, true).lines.flat())];
+    for (const i of removed) after.board[i] = null;
+    let risk = 0;
+    for (const i of removed) risk = Math.max(risk, visibleGain(after, i, removed));
+    return risk;
+  }
+
+  // If W1 makes a four, even its safest promised W2 clear might reopen a
+  // black five. The intervening black move is unknown: don't assume a
+  // strict borrow or that a particular piece is available to the player.
+  function forecastRisk(s, move, ends) {
+    const after = {...s, board:s.board.slice(), lastBlack:null};
+    after.board[move] = 'white';
+    let risk = Infinity;
+    for (const i of ends) risk = Math.min(risk, exposedPoints(after, i));
     return risk;
   }
 
   function chooseWhite(s, forecastOnly) {
     const level = levels.includes(s.level) ? s.level : 'casual';
     const expert = level === 'expert';
-    const p = patterns(s, level);
+    const p = patterns(s, level, forecastOnly);
     const {canWhite, score, wins, blocks, pairs} = p;
     const winning = wins.some(Boolean);
     if (forecastOnly && !winning) return null;
     const choices = [], n = s.board.length;
     const degree = new Uint8Array(n);
     let best = -Infinity;
+    const reads = expert && !winning ? readThreats(p, n) : [];
+    const mustBlock = !winning && level !== 'casual' && blocks.some((v,i) => v && canWhite[i]);
     for (let i = 0; i < n; i++) {
-      if (!canWhite[i] || (winning && !wins[i])) continue;
+      if (!canWhite[i] || (winning && !wins[i]) || (mustBlock && !blocks[i])) continue;
       let value = score[i];
       if (level === 'casual') {
         value += wins[i] * (1e7 + 2400) + blocks[i] * 1e5;
       } else if (winning) {
         value += wins[i]*10000 + (s.bans[i] === 'black' ? 50000 : 0);
-        if (expert) value -= exposedPoints(s, i)*100000;
+        value -= exposedPoints(s, i)*1000;
       } else {
         degree.fill(0);
         let danger = 0, paths = 0;
@@ -389,9 +435,15 @@ const Game = (() => {
         if (expert) {
           // Making our own four commits the next white reply. This can
           // accidentally give black two uninterrupted moves on another line.
-          const announced = p.threats[i] === 1;
+          const announced = p.threats[i];
+          if (announced) value -= Math.min(20000, forecastRisk(s, i, announced)*3);
           if (announced && paths) value -= 6000;
-          value -= replyRisk(p, i, announced);
+          let dangerLater = 0;
+          for (const line of reads) {
+            if (i === line.reply) continue;
+            dangerLater += continuation(line, canWhite, i, announced);
+          }
+          value -= Math.min(26000, dangerLater);
         }
       }
       if (value < best) continue;
@@ -407,6 +459,10 @@ const Game = (() => {
         const fork = others.length > 1 || pairs.some(([a,b]) =>
           a !== pick && b !== pick && (others.includes(a) || others.includes(b)));
         s.defense = fork ? 'fork' : 'guard';
+      } else if (reads.some(line =>
+        continuation(line, canWhite, -1, false) === forcedFork &&
+        (line.reply === pick || continuation(line, canWhite, pick, false) !== forcedFork))) {
+        s.defense = 'read';
       }
     }
     return pick;

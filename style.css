@@ -492,3 +492,8 @@ dialog .unlock{color:#ffdc95;margin:4px 0;font-weight:600}
   .journey #stageDifficulty{min-height:17px;gap:7px}
   .pulse{font-size:12px;gap:4px}
 }
+
+@media(prefers-reduced-motion:no-preference){
+  .intersection.counter .recent:before{content:"";position:absolute;inset:-7%;border:2px solid #96341a;border-radius:50%;pointer-events:none;animation:counter-mark 1s ease-out forwards}
+  @keyframes counter-mark{0%{transform:scale(.7);opacity:0}22%{opacity:1}100%{transform:scale(1.22);opacity:0}}
+}

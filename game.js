@@ -206,7 +206,7 @@
   const levels = {
     casual: ['休闲', '白棋偏好进攻，留出更多空间练习连五。'],
     standard: ['标准', '白棋会拆活三、堵跳三，抢占两条线的交点。'],
-    expert: ['高手', '白棋会提前推演你的反击，也会防范借位得分。']
+    expert: ['高手', '白棋会推演你的连续进攻，比较堵点的分值，也会防范借位反击。']
   };
   const levelName = state => state.demo ? '试炼' : state.intro ? '教学' : state.adventure ? state.daily ? '每日' : '冒险' : levels[state.level][0];
   const recordKey = level => level === 'casual' ? 'record' : 'record.' + level;
@@ -316,12 +316,14 @@
     if (s.turn === 0 && s.adventure) return phase('你执黑棋 · 连五得分','连五经过金脉加 100 分，经过泉眼补 1 颗。');
     if (s.turn === 0) return phase(levelName(s)+'局 · 黑棋先行',levels[s.level][1]);
     if (s.bag.length < 6) return phase('余子告急','尽快连五补充棋子。白棋无法扣掉最后一颗。','hint',true);
+    const danger = s.defense && s.lastWhite !== null;
+    if (danger && s.defense==='read') return phase('白棋 '+coord(s.lastWhite)+' · 提前拆解了连攻','试试从禁白点或封锁棋附近突破。','hint');
     const goal = s.clears + 1;
     const next = Game.milestones.includes(goal) ? '选择一门棋诀' : '改造棋子或棋盘';
     const hint = s.adventure ? nextGoal() : s.clears < 5 ? `下次连五可${next}${goal === 5 ? '，再补 4 颗' : ''}。` :
       own('storm') && s.bag.length <= 8 ? '破釜已生效，本手连五得分翻倍。' :
       '留意白棋的下一步，借位和翻倍棋可以叠加。';
-    const response = {block:'挡住了连五', fork:'抢占了双威胁点', guard:'封住了成五路线'}[s.defense];
+    const response = {block:'挡住了连五', fork:'抢占了双威胁点', guard:'封住了成五路线',read:'提前拆解了连攻'}[s.defense];
     phase(response && s.lastWhite !== null ? '白棋 ' + coord(s.lastWhite) + ' · ' + response : '轮到你了 · 执黑', hint);
   }
 
@@ -586,6 +588,11 @@
         const response = {...resolved, board:resolved.board.slice(),borrow:[],lastWhite:w.i,threat:null};
         for(const j of w.removed) response.board[j] = 'white';
         paint(response,w.i,true);
+        if (next.defense && !reduce.matches) {
+          cell(w.i).classList.add('counter');
+          if (!b.points) phase('白棋应手 · '+coord(w.i),
+            ({guard:'封住了一条成五路线。',block:'挡住了你的连五。',fork:'抢到了双威胁交点。',read:'预判你的下一轮进攻。'})[next.defense],'hint');
+        }
         Sfx.play('white');
         if (w.lines.length) {
           phase('白棋连五','留意腾出的金色落点。','spark');
@@ -601,6 +608,7 @@
       busy = false;
       render();
       if (move.beforeExpand) lightNewEdge(next.event.edge);
+      if (next.defense && next.lastWhite!==null && !reduce.matches) cell(next.lastWhite)?.classList.add('counter');
       checkDialog();
       if (keyboard && !dlg.open) cell(focusAt)?.focus({preventScroll:true});
     }
@@ -787,7 +795,7 @@
   }
   function rules() {
     if (busy) return;
-    modal('弈境 · 玩法 v0.6.0',`<p>你执黑棋，选一颗手中棋子，点击交叉点落子。横、竖、斜任意方向<strong>连成至少五子</strong>，每条线 100 分。连六也算一条，一手多线可叠加。</p>
+    modal('弈境 · 玩法 v0.7.0',`<p>你执黑棋，选一颗手中棋子，点击交叉点落子。横、竖、斜任意方向<strong>连成至少五子</strong>，每条线 100 分。连六也算一条，一手多线可叠加。</p>
     <p>成线后腾出位置，移走的黑棋按 60% 向下取整返还普通棋。普通五连返 3 颗。余子包括手中的棋，用尽且没能补充或无处可下时结束。</p>
     <div class="help">
     ${['normal','gold','anchor','lock','temp'].map(t => `<div>${stone(t)}<strong>${names[t]}</strong><span>${powers[t]}</span></div>`).join('')}
