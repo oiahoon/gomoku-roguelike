@@ -49,7 +49,7 @@ const Game = (() => {
   const aiVersion = 3;
   // Saves before 1.4 lack this field. Keep the entire branch, including
   // undo and pending rewards, on its original economy.
-  const rulesVersion = 16;
+  const rulesVersion = 17;
   const current = s => s.adventure && s.rulesVersion >= 2;
   function create(seed = Date.now(), level = 'standard') {
     const s = {
@@ -229,6 +229,14 @@ const Game = (() => {
         effects.push(id);
       }
     }
+    // A sustain skill can power a tactical finish. Wind already activated
+    // on white's previous clear, so never credit a second skill trigger.
+    const link = s.adventure && s.rulesVersion>=17 && (!s.demo || s.drill==='link') &&
+      (borrow || lines.length>=2) && returned>0 ?
+      (effects.find(id=>['heal','spring','cross','patience'].includes(id)) ||
+        (borrow && owned.includes('wind') && s.windCount>0 ? 'wind' : null)) : null;
+    const linkBonus=link ? 150 : 0;
+    flat+=linkBonus;
     // Award once per scoring move, after every multiplier, even on a cross.
     const left = streakLeft(s);
     const streak = s.adventure && hits.length ? (left ? s.streak + 1 : 1) : left > 1 ? s.streak : 0;
@@ -242,7 +250,7 @@ const Game = (() => {
     const stops = canDisrupt && type === 'lock' && (next === i || sideBySide(s, i, next));
     const diverts = canDisrupt && type !== 'lock' && next === i;
     return { i, type, lines, length, removed, returned, net: returned - 1, points, gold,
-      borrow, strict, borrowFactor, stops, diverts, flat, pivotBonus, effects, tiles, decay:gross - returned,
+      borrow, strict, borrowFactor, stops, diverts, flat, pivotBonus, link, linkBonus, effects, tiles, decay:gross - returned,
       streak, streakBonus:extra, crossBonus, healBonus:healed - ordinary };
   }
 

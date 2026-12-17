@@ -4,6 +4,7 @@ const Moments = (() => {
   'use strict';
   const G = typeof Game !== 'undefined' ? Game : require('./engine.js');
   const drills = {
+    link:{name:'借势回春',seed:90,start:17,goal:'靠生生不息和借位反击，单手拿到 1,000 分'},
     tide:{name:'顺水推舟',seed:11,start:5,path:[24,23,25,22,15],goal:'借白棋清线，单手拿到 800 分'},
     skills:{name:'棋诀共鸣',start:14,goal:'让翻倍棋、留影、揽月和回天同时生效'},
     peak:{name:'一手千钧',seed:15,path:[2,10,26,24],goal:'单手拿到 1,000 分'},
@@ -11,6 +12,17 @@ const Moments = (() => {
   };
   function trial(key) {
     if (!Object.hasOwn(drills,key)) return null;
+    if (key==='link') {
+      // Freeze the puzzle's opening at v1.7, including its skill choices.
+      let s={...G.adventure(90),rulesVersion:17};
+      const path=[[18,0],[17,0],[24,2],[31,2],[10,2],[38,1,'heal'],[30,0],[12,0],[6,0,'gold'],
+        [17,0],[31,0],[3,1,'spring'],[17,0],[18,1],[16,2],[15,1],[30,1]];
+      for(const [i,slot,choice] of path) {
+        s=G.play(s,i,slot).state;
+        if(choice) s=G.upgrade(s,choice);
+      }
+      return {...s,demo:true,drill:key,score:0,peak:0};
+    }
     if (key==='skills') {
       // Reuse the crossing puzzle with a fixed loadout. No hidden tile bonus.
       const s={...G.adventure(15),...G.demo(),drill:key,score:0,clears:0,lines:0,skills:['echo','moon','cross']};
@@ -48,12 +60,13 @@ const Moments = (() => {
     const tone=b.points>=1000?'peak':rescued?'rescue':cross?'cross':b.borrow?'borrow':b.streakBonus?'streak':null;
     const title=({peak:'一手千钧',rescue:'绝境续局',cross:['','','双线齐发','三线齐发','四线齐发'][b.lines.length],
       borrow:'借位反击',streak:b.streak+' 连击'})[tone] || '五子连珠';
-    const marks=[rescued && tone!=='rescue' && '末子续局',cross && tone!=='cross' && b.lines.length+' 线齐发',
+    const marks=[b.linkBonus && '联动 +'+b.linkBonus, b.pivotBonus && '生根 +'+b.pivotBonus,
+      rescued && tone!=='rescue' && '末子续局',cross && tone!=='cross' && b.lines.length+' 线齐发',
       b.tiles.gold && '金脉 +'+100*b.tiles.gold, ...sources,
       b.streakBonus && tone!=='streak' && b.streak+' 连击'].filter(Boolean);
     // Keep the banner short. The review contains the full breakdown.
     const subtitle=marks.length<=3 ? marks.join(' · ') :
-      [cross && b.lines.length+' 线齐发',b.borrow && '借位 ×'+b.borrowFactor,'总倍率 ×'+multiplier,
+      [b.linkBonus && '联动 +'+b.linkBonus,cross && b.lines.length+' 线齐发',b.borrow && '借位 ×'+b.borrowFactor,'总倍率 ×'+multiplier,
         bonus && '连击 +'+bonus].filter(Boolean).join(' · ');
     return {base,bonus,multiplier,total:b.points,title,subtitle,tone,sources,rescued};
   }
