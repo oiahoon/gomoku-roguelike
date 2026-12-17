@@ -6,6 +6,7 @@ const Replay = (() => {
   const starters = ['plain','gold','lock','anchor'];
   const fusions = ['gold','lock','temp'], edges = ['N','E','S','W'];
   const FUSE = 243, SKILL = 246, GOLD = 249, EDGE = 250, TEMP = 254;
+  const TEMP_DRAW = TEMP + 81; // Beyond the largest legal board index.
   const maxTurns = 320, maxActions = 400;
   const token = n => n.toString(36).padStart(2,'0');
   function initial({seed, starter}) {
@@ -26,6 +27,7 @@ const Replay = (() => {
     if (code < GOLD) return G.upgrade(s, G.offers(s)[code - SKILL]);
     if (code === GOLD) return G.upgrade(s, 'gold');
     if (code < TEMP) return G.upgrade(s, 'edge', edges[code - EDGE]);
+    if (code === TEMP_DRAW) return G.upgrade(s, 'temp');
     return G.upgrade(s, 'temp', code - TEMP);
   }
   function verify(input) {
@@ -60,6 +62,7 @@ const Replay = (() => {
     if (kind === 'temp') {
       const i = saved.board.findIndex((v,j) => v === 'temp' && s.board[j] === 'normal');
       if (i >= 0) return TEMP + i;
+      if (!s.board.includes('normal')) return TEMP_DRAW;
     }
     return -1;
   }

@@ -166,7 +166,7 @@
     const axes=Array.from({length:m.w},(_,i)=>`<text x="${xy(i,m)[0]}" y="${y-size*.56}">${String.fromCharCode(i+65)}</text>`).join('')+
       Array.from({length:m.h},(_,i)=>`<text x="${x-size*.62}" y="${xy(i*m.w,m)[1]}">${i+1}</text>`).join('');
     const pos=coord(m.i,m.w);
-    const base=[b.lines.length+' 线 '+100*b.lines.length,b.tiles.gold && '金脉 +'+100*b.tiles.gold,
+    const base=[b.pivotBonus && '落地生根 +'+b.pivotBonus,b.lines.length+' 线 '+100*b.lines.length,b.tiles.gold && '金脉 +'+100*b.tiles.gold,
       ...b.effects.filter(k=>Game.bonuses[k]).map(k=>skillName(k)+' +'+Game.bonuses[k])].filter(Boolean);
     const sum=[a.base,a.multiplier>1 && '× '+a.multiplier,a.bonus && '+ '+a.bonus].filter(Boolean).join(' ');
     const factors=[...a.sources.map(x=>b.effects.includes('moon') && x.startsWith('借位')?'揽月'+x:x),a.bonus && '连击 +'+a.bonus].filter(Boolean);
@@ -256,16 +256,20 @@
     return `<div class="gain"><span>${label}</span><strong>+${fmt(r.points)} 分</strong></div>`;
   }
 
-  const updatedRun = () => s.adventure && s.rulesVersion===Game.rulesVersion;
-  const oldEconomy = () => !s.demo && s.adventure && !updatedRun();
+  const updatedRun = () => s.adventure && s.rulesVersion>=2;
+  const branches = () => s.adventure && s.rulesVersion>=16 && !s.demo;
+  const oldEconomy = () => !s.demo && s.adventure && s.rulesVersion!==Game.rulesVersion;
   const infusionName = state => Object.hasOwn(powers,state.event?.infused) ? names[state.event.infused] : '';
   function supplyPlan() {
     if (!updatedRun() || s.demo) return '';
     const n=Math.max(6,2*Math.ceil((s.clears+1)/2));
     const next=Game.infusion(s,n);
+    const focus=branches() ? s.upgrades[1]==='temp' ? '落地生根 · 留场棋参与连五，每手加 90 基础分。' :
+      s.upgrades[1]==='edge' ? '开疆拓土 · 改造当手可转化一颗封锁棋。' :
+      s.upgrades[1]==='gold' ? '点石成金 · 两次补给都转化翻倍棋。' : '' : '';
     const branch=s.upgrades.length<2 ? '第 4 次连五时的改造决定另一种棋。点石成金对应翻倍棋，落地生根对应留场棋，扩盘对应封锁棋。' :
       '本局第 8、12、16…次转成'+names[Game.infusion(s,8)]+'。';
-    return '<p><strong>棋袋改造</strong>　从第 6 次连五起，每两次连五就转化一颗普通棋。第 6、10、14…次转成翻倍棋。'+branch+
+    return (focus?'<p><strong>'+focus+'</strong></p>':'')+'<p><strong>棋袋改造</strong>　从第 6 次连五起，每两次连五就转化一颗普通棋。第 6、10、14…次转成翻倍棋。'+branch+
       ' 优先改造手牌后的第一颗普通棋，没有普通棋则跳过。下次在第 '+n+' 次转成'+names[next]+'。</p>';
   }
   const known = id => allSkills.includes(id);
@@ -274,6 +278,9 @@
   const fuseReady = () => !s.demo && !s.fused && !s.over && !s.reward && s.bag.slice(0,3).filter(t=>t==='normal').length>=2;
   const rewardName = () => skillPending() ? '选择棋诀' : '选择改造';
   const combo = p => p.effects.map(skillName).join(' · ');
+  function rewardsText(p) {
+    return [p.pivotBonus===90 && '生根 +90',gains(p.tiles)].filter(Boolean).join(' · ');
+  }
   function breakdown(p) {
     const lineScore = (p.count ?? p.lines.length) * 100;
     const base = p.flat ? `(${lineScore} + ${p.flat})` : String(lineScore);
@@ -725,7 +732,7 @@
       p.length === 4 ? '已连四子，留意两端的空位。' : powers[p.type];
     if (p.points) {
       slotGlow(p.effects);
-      info = [gains(p.tiles),breakdown(p),p.effects.includes('echo')?'留子':''].filter(Boolean).join(' · ');
+      info = [rewardsText(p),breakdown(p),p.effects.includes('echo')?'留子':''].filter(Boolean).join(' · ');
     } else if (s.terrain?.[i]) info = tileName(s.terrain[i])+' · '+tileEffect(s.terrain[i]);
     if (s.threat !== null) {
       const target=coord(s.threat);
@@ -796,7 +803,7 @@
     skillCue({result});
     const rare = !white && s.adventure ? findCombos(result) : [];
     const ribbon = rare.map(id=>combos[id][0]).join(' · ');
-    const tiles = gains(result.tiles);
+    const tiles = rewardsText(result);
     const enhanced = !white && (result.streakBonus || !!tiles || result.effects.length>0 || rare.length>0);
     Sfx.play(white ? 'whiteClear' : award?.tone || (ribbon ? 'rare' : enhanced ? 'resonate' : 'clear'),quick || reduce.matches);
     rays.innerHTML = trace(lines,white ? '#fffbed' : '#fff7aa','sweep');
@@ -853,7 +860,7 @@
     }
     const {state:next,black:b,white:w} = move;
     if (b.points) {
-      next.receipt = {turn:next.turn, i, w:s.w, count:b.lines.length, flat:b.flat, points:b.points,
+      next.receipt = {turn:next.turn, i, w:s.w, count:b.lines.length, flat:b.flat, pivotBonus:b.pivotBonus, points:b.points,
         gold:b.gold, borrowFactor:b.borrowFactor, effects:b.effects, streakBonus:b.streakBonus,returned:b.returned,tiles:b.tiles,decay:b.decay};
     } else delete next.receipt;
     next.action = Turns.record(move,s.w);
@@ -886,7 +893,7 @@
         else if (b.effects.length) lastNotice = [`${combo(b)} · +${b.points}`,breakdown(b)+`，返 ${b.returned} 颗。`,'spark'];
         const award=Moments.explain(b,before,next);
         if (award.tone) {
-          const cause=[gains(b.tiles),...award.sources,b.streakBonus && '连击 +'+b.streakBonus].filter(Boolean).join(' · ');
+          const cause=[rewardsText(b),...award.sources,b.streakBonus && '连击 +'+b.streakBonus].filter(Boolean).join(' · ');
           lastNotice=[award.title+' · +'+fmt(b.points),cause || '回收 '+b.returned+' 颗棋子。','spark'];
         }
         phase(...lastNotice);
@@ -1436,7 +1443,7 @@
     <p><strong>手记</strong>　点棋盘下方的应手记录，查看最近 8 手。白棋没有合法位置时会自动跳过。</p>
     <p><strong>借位反击</strong>　白棋连五会消失，扣你 1 颗棋，最后 1 颗受保护。下一手在腾出的空位连五，且你上一手的棋也在这些线上，得分再 ×2。同类倍率不重复。</p>
     <p><strong>棋诀</strong>　第 1、3、5 次连五各选一门，持续到本局结束。冒险在第 8、12、18 次还能再选。自由对局与教学局在第 5 次选定后补 4 颗。点击棋诀栏查看触发次数和分数明细。</p>
-    <p><strong>改造</strong>　第 2、4 次连五可强化棋子或定向扩盘。单手多线只算一次结算。</p>
+    <p><strong>改造</strong>　第 2、4 次连五可强化棋子或定向扩盘。单手多线只算一次结算。新冒险第 4 次选择落地生根后，留场棋参与连五，每手加 90 基础分。若选扩盘，会尝试把一颗普通棋转为封锁棋。</p>
     <p><strong>破局提示</strong>　冒险中余子不超过 8 颗或连续 5 手未得分时，若有两手必成的路线，点「破局提示」查看。需要炼棋时会标明代价。点境界进度仍可查看历程。</p>
     <p><strong>炼棋</strong>　可用手中两颗普通棋合成一颗特殊棋，不占回合，连五后恢复机会。试炼局使用固定棋谱，暂停成长和炼棋。</p>
     <p>默认轻点落子，长按可滑动预览，松开不落子。开启落子确认后，点别处可换预览位置。键盘用 1–3 选棋、方向键移动、回车直接落子。设置和进度保存在当前浏览器。</p>`+
@@ -1466,6 +1473,8 @@
     lastNotice = {gold:['翻倍棋已备好','下一次补棋时留意手中的金色棋子。','spark'],
       edge:['棋盘已扩张',`当前为 ${s.w} × ${s.h} 棋盘。新边可接长原有棋形。`,'expand'],
       temp:['留场棋已生效','银环棋子参与下一次结算后仍会留在原地。','spark']}[kind];
+    if (kind==='temp' && target===undefined) lastNotice=['留场棋已备好','棋袋中一颗普通棋转为留场棋。参与连五加 90 基础分。','spark'];
+    if (kind==='edge' && u.event?.prepared==='lock') lastNotice[1]='棋盘扩至 '+s.w+' × '+s.h+'，一颗普通棋转为封锁棋。';
     if (kind==='edge' && u.event?.land) lastNotice[0] += ' · 开源 +2 颗';
     if (learned) lastNotice = [`习得${skillName(kind)}${!s.adventure && s.clears===5?' · 补 4 颗':''}`,describeSkill(kind),'spark'];
     slot = 0;persist();render();Sfx.play('reward');
@@ -1479,15 +1488,17 @@
     if (skillPending()) return skillChoice();
     const gold = s.bag.includes('normal'), temp = s.board.includes('normal');
     const branch = updatedRun() && s.clears===4;
+    const paths=branch && branches();
+    const inBag=paths && !temp && gold;
     const later = type => branch ? ' 第 8、12、16…次连五时，可将普通棋转为'+names[type]+'。' : '';
     const option = (id,symbol,title,desc,enabled=true) => `<button class="option" data-act="${id}" ${enabled?'':'disabled'}>${icon(symbol)}<span><strong>${title}</strong>${desc}</span></button>`;
     modal('选择一次改造',`${rewardReceipt()}<p>第 ${s.clears} 次连五，选择一项强化。${branch?'这次也决定后续普通棋的转化方向。':''}</p>`+
       option('gold','spark','点石成金',gold ? '将一颗普通棋升为翻倍棋，优先补入手中。'+later('gold') : '库存中已没有普通棋。',gold)+
-      option('temp','attempt','落地生根',temp ? '选一颗在场普通黑棋，让它在下次连五后留下。'+later('temp') : '场上没有可改造的普通黑棋。',temp)+
-      option('edge','expand','开疆拓土','选一个方向，向外增加一整行或一整列。'+later('lock'))+
+      option('temp','attempt','落地生根',temp || inBag ? (inBag?'将库存中的一颗普通棋变成留场棋。':'选一颗在场普通黑棋，下一次连五后留下。')+(paths?' 此后留场棋参与连五，每手加 90 基础分。':'')+later('temp') : '没有可改造的普通黑棋。',temp || inBag)+
+      option('edge','expand','开疆拓土','选一个方向，向外增加一整行或一整列。'+(paths && (gold || own('land'))?' 同时把一颗普通棋转为封锁棋。':'')+later('lock'))+
       row(action('view','看看盘面')),{
         gold:()=>upgrade('gold'),
-        temp:()=>{mode='temp';close();render()},
+        temp:()=>{if(inBag) return upgrade('temp');mode='temp';close();render()},
         edge:()=>modal('选择扩张方向',`<p>当前棋盘 ${s.w} × ${s.h}，原有棋形和禁入点保留。</p>`+
           row(...['向上','向下','向左','向右'].map((v,i)=>Game.canExpand(s,'NSWE'[i]) ? action('NSWE'[i],v) : `<button disabled>${v} · 已满</button>`))+
           row(action('back','返回改造')),
@@ -1520,7 +1531,7 @@
     }).map(state=>{
       const r = state.receipt;
       return `<div class="receipt"><strong>第 ${r.turn} 手　${coord(r.i,r.w)} <b>+${r.points}</b></strong>
-        <div>${breakdown(r)}</div>${gains(r.tiles) ? `<div>${gains(r.tiles)}</div>` : ''}<div>${r.effects.map(skillName).join(' · ')}${r.effects.length?' · ':''}返 ${r.returned} 颗${r.decay ? ' · 已减 '+Number(r.decay)+' 颗':''}</div></div>`;
+        <div>${breakdown(r)}</div>${rewardsText(r) ? `<div>${rewardsText(r)}</div>` : ''}<div>${r.effects.map(skillName).join(' · ')}${r.effects.length?' · ':''}返 ${r.returned} 颗${r.decay ? ' · 已减 '+Number(r.decay)+' 颗':''}</div></div>`;
     }).join('');
     return `<div class="summary"><span>单手最高 <b>${s.peak || 0}</b></span><span>炼棋 <b>${Number(s.fusions)||0}</b></span>${s.adventure ? '<span>最长连击 <b>'+Number(s.bestStreak||0)+'</b></span>' : '<span>改造 <b>'+s.upgrades.length+'</b></span>'}</div>` +
       (statuses || `<p>第 ${(s.adventure ? Game.journeyMilestones : Game.milestones).join('、')} 次连五各领悟一门棋诀。第 2、4 次可以改造棋子或棋盘。</p>`) +
@@ -1535,7 +1546,7 @@
     if (s.demo) return;
     if (skillPending()) return skillChoice();
     const items=Moments.list(states), top=bestMove(items);
-    modal('本局棋诀',bestLink(top)+pastChoices() + (s.adventure ? collection() : '') +
+    modal('本局棋诀',bestLink(top)+supplyPlan()+pastChoices() + (s.adventure ? collection() : '') +
       row(action('all','棋诀图鉴'),action('share','分享战绩'),action('close','返回棋局',true)),{all:allArts,share:shareDialog,best:()=>review(items,top,showBuild),close});
   }
   function allArts() {

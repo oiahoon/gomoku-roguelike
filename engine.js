@@ -49,8 +49,8 @@ const Game = (() => {
   const aiVersion = 3;
   // Saves before 1.4 lack this field. Keep the entire branch, including
   // undo and pending rewards, on its original economy.
-  const rulesVersion = 2;
-  const current = s => s.adventure && s.rulesVersion === rulesVersion;
+  const rulesVersion = 16;
+  const current = s => s.adventure && s.rulesVersion >= 2;
   function create(seed = Date.now(), level = 'standard') {
     const s = {
       level: levels.includes(level) ? level : 'standard',
@@ -206,7 +206,11 @@ const Game = (() => {
     const moon = opened && owned.includes('moon');
     const borrow = strict || moon;
     const borrowFactor = 1 + Number(strict) + Number(moon);
-    let flat = tiles.gold * 100;
+    // A temporary pivot is worth one bonus per clear even at a crossing.
+    // Permanent anchors and Echo do not count. A spent pivot is ordinary.
+    const pivotBonus = s.adventure && s.rulesVersion >= 16 && !s.demo &&
+      s.upgrades[1] === 'temp' && hits.some(j => piece(j) === 'temp') ? 90 : 0;
+    let flat = tiles.gold * 100 + pivotBonus;
     const effects = [];
     // Each skill fires at most once for the whole move, even on a cross.
     if (hits.length && owned.length) {
@@ -238,7 +242,7 @@ const Game = (() => {
     const stops = canDisrupt && type === 'lock' && (next === i || sideBySide(s, i, next));
     const diverts = canDisrupt && type !== 'lock' && next === i;
     return { i, type, lines, length, removed, returned, net: returned - 1, points, gold,
-      borrow, strict, borrowFactor, stops, diverts, flat, effects, tiles, decay:gross - returned,
+      borrow, strict, borrowFactor, stops, diverts, flat, pivotBonus, effects, tiles, decay:gross - returned,
       streak, streakBonus:extra, crossBonus, healBonus:healed - ordinary };
   }
 
@@ -770,6 +774,18 @@ const Game = (() => {
     return { ...s, bag, fused: true, fusions: (s.fusions ?? 0) + 1 };
   }
 
+  // Board upgrades convert one ordinary stone for the next draw. Keep
+  // the visible hand if possible, and never replace an existing special.
+  function prepare(s, type) {
+    const i = s.bag.indexOf('normal', 3);
+    const j = i < 0 ? s.bag.indexOf('normal') : i;
+    if (j < 0) return false;
+    s.bag = s.bag.slice();
+    s.bag.splice(j, 1);
+    s.bag.splice(Math.min(j, 3), 0, type);
+    return true;
+  }
+
   function upgrade(state, kind, target) {
     if (!state.reward || state.over) return null;
     if (milestonesFor(state).includes(state.clears) && !state.demo) {
@@ -779,22 +795,17 @@ const Game = (() => {
       return next;
     }
     const s = { ...state, upgrades: [...state.upgrades, kind], reward: false };
+    const branch = s.adventure && s.rulesVersion >= 16 && s.clears === 4 && !s.demo;
     if (kind === 'gold') {
-      s.bag = state.bag.slice();
-      const i = s.bag.indexOf('normal', 3);
-      if (i !== -1) {
-        s.bag.splice(i, 1);
-        s.bag.splice(3, 0, 'gold');
-      } else {
-        const inHand = s.bag.indexOf('normal');
-        if (inHand === -1) return null;
-        s.bag[inHand] = 'gold';
-      }
+      if (!prepare(s, 'gold')) return null;
     } else if (kind === 'temp' && valid(s, target) && s.board[target] === 'normal') {
       s.board = state.board.slice();
       s.board[target] = 'temp';
+    } else if (kind === 'temp' && branch && target === undefined && !s.board.includes('normal')) {
+      if (!prepare(s, 'temp')) return null;
     } else if (kind === 'edge' && canExpand(s, target)) {
       expand(s, target);
+      if (branch && prepare(s, 'lock')) s.event.prepared = 'lock';
     } else return null;
     return s;
   }

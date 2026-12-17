@@ -3,7 +3,7 @@
 // STARTER=plain|gold|anchor|lock|all selects opening bags.
 // The cap is a simulation alarm, never a gameplay rule.
 const assert = require('node:assert/strict');
-const G = require('../engine.js');
+const current = require('../engine.js');
 const {choose} = require('./balance.cjs');
 const count = Number(process.argv[2] ?? 500);
 assert(Number.isSafeInteger(count) && count > 0, 'Expected a positive seed count');
@@ -15,7 +15,7 @@ const cap = 300;
 // Score takes the highest immediate payout, the first skill and gold upgrades.
 // Survival spends a lock to force a finish, prioritizes resource skills, and
 // prefers an extra refund to extra points. Neither examines the hidden bag.
-function select(s, survival) {
+function select(s, survival, G = current) {
   if (!survival) return {s, move:choose(G, s)};
   const evaluate = (p, v) => {
     if (p.points) return 1e9 + p.returned * 1e6 + p.points;
@@ -35,7 +35,7 @@ function select(s, survival) {
   return {s, move};
 }
 
-function upgrade(s, survival) {
+function upgrade(s, survival, G = current) {
   const options = G.offers(s);
   if (options.length) {
     const priority = ['wind', 'spring', 'heal', 'revive', 'land', 'patience', 'cross', 'echo', 'forge'];
@@ -51,6 +51,7 @@ function upgrade(s, survival) {
 }
 
 function simulate(seed, starter, survival) {
+  const G = current;
   let state = G.adventure(seed, starter);
   assert.equal(state.bag.length, 24);
   const at = [];
@@ -115,17 +116,20 @@ function summarize(runs) {
   };
 }
 
-const pacing = {}, progress = {};
-for (const bag of starter === 'all' ? starters : [starter]) {
-  for (const survival of [false,true]) {
-    const name = bag + '/' + (survival ? 'survival' : 'score');
-    const runs = Array.from({length:count}, (_, i) => simulate(i+1, bag, survival));
-    const summary = summarize(runs);
-    pacing[name] = summary.pacing;
-    progress[name] = summary.progress;
+module.exports = {select,upgrade};
+if (require.main === module) {
+  const pacing = {}, progress = {};
+  for (const bag of starter === 'all' ? starters : [starter]) {
+    for (const survival of [false,true]) {
+      const name = bag + '/' + (survival ? 'survival' : 'score');
+      const runs = Array.from({length:count}, (_, i) => simulate(i+1, bag, survival));
+      const summary = summarize(runs);
+      pacing[name] = summary.pacing;
+      progress[name] = summary.progress;
+    }
   }
+  console.log('Seeds 1..' + count + '. Capped = still playing after ' + cap + ' moves.');
+  console.table(pacing);
+  console.log('Median turn among runs reaching that clear. Percentages use all seeds.');
+  console.table(progress);
 }
-console.log('Seeds 1..' + count + '. Capped = still playing after ' + cap + ' moves.');
-console.table(pacing);
-console.log('Median turn among runs reaching that clear. Percentages use all seeds.');
-console.table(progress);
