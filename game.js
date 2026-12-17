@@ -127,7 +127,7 @@
     $('stock').textContent = state.bag.length;
     $('effects').innerHTML = `<div class="crossing">${icon('mountain')}<b>${name}</b><small>${detail}</small></div>`;
     Sfx.play('crossing');
-    await new Promise(resolve => setTimeout(resolve, reduce.matches ? 850 : 1150));
+    await new Promise(resolve => setTimeout(resolve, reduce.matches ? 850 : quick ? 650 : 1150));
     $('effects').replaceChildren();
   }
   function recordTurn(state, black) {
@@ -154,6 +154,16 @@
   function celebrationText() {
     return [s.unlocks?.length && `解锁棋袋 · ${s.unlocks.filter(n=>Object.values(Campaign.starters).some(t=>t.name===n)).join('、')}`,
       displayBonus(s)].filter(Boolean).map(t=>`<p class="unlock">${t}</p>`).join('');
+  }
+  // Keep the last gain visible while the player is choosing a reward,
+  // even if the animation was shortened or the game was reloaded.
+  function rewardReceipt() {
+    const r = s.receipt;
+    if (!r || r.turn!==s.turn || !Number.isSafeInteger(r.points) || !Number.isInteger(r.i) ||
+        !Number.isInteger(r.w) || r.w<7 || r.w>9 || r.i<0 || r.i>=9*r.w) return '';
+    const label = [coord(r.i,r.w),s.streak>1 && Number(s.streak)+' 连击',
+      '回收 '+Number(r.returned)+' 颗'].filter(Boolean).join(' · ');
+    return `<div class="gain"><span>${label}</span><strong>+${fmt(r.points)} 分</strong></div>`;
   }
 
   const known = id => allSkills.includes(id);
@@ -198,7 +208,7 @@
 
 
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  const wait = ms => new Promise(resolve => setTimeout(resolve, reduce.matches ? Math.min(30, ms) : ms));
+  const wait = ms => new Promise(resolve => setTimeout(resolve, reduce.matches ? Math.min(30, ms) : quick ? Math.round(ms/2) : ms));
   const load = (key, fallback) => {
     try {return JSON.parse(localStorage.getItem('yijing.v1.' + key)) ?? fallback} catch {return fallback}
   };
@@ -271,6 +281,9 @@
   });
   let s = states.at(-1), trialHistory = [], slot = 0, busy = false, mode = '', isMuted = load('mute',false);
   let lastNotice = null, hover = null, focusAt = 24, activePointer = null;
+  let quick = load('quick', false) === true, confirmMove = load('confirmMove', false) === true;
+  let pendingAt = null;
+  document.body.classList.toggle('quick',quick);
   const historyList = () => s.demo ? trialHistory : states;
   const persist = () => { if (!s.demo) save('history', states); };
   const isOpening = () => s.turn === 4 && s.intro;
@@ -413,7 +426,7 @@
     $('clears').textContent = s.clears;
     $('scoreLabel').textContent = levelName(s) + '得分';
     $('duel').hidden = !s.goal;
-    $('duel').textContent = !s.goal ? '' : s.score>s.goal ? '已超越 '+fmt(s.goal)+' 分' :
+    $('duel').textContent = !s.goal ? '' : s.score>s.goal ? '目标 '+fmt(s.goal)+' 分　领先 '+fmt(s.score-s.goal)+' 分' :
       s.score===s.goal ? '已追平 '+fmt(s.goal)+' 分' : '目标 '+fmt(s.goal)+' 分　还差 '+fmt(s.goal-s.score)+' 分';
     $('duel').classList.toggle('passed',s.score>s.goal);
     $('record').textContent = high(s).toLocaleString('en-US');
@@ -432,11 +445,12 @@
     for (const id of ['restart','rules','training','rank']) $(id).disabled = busy;
   }
   function render() {
-    hover = null;
+    pendingAt = hover = null;
     $('effects').replaceChildren();
     drawGrid(); paint(); stats(); status();
   }
   function clearHover() {
+    pendingAt = null;
     if (hover === null || busy) return;
     board.querySelector('.ghost')?.remove();
     for(const el of board.querySelectorAll('.project-lock')) el.classList.remove('project-lock');
@@ -444,8 +458,8 @@
     hover = null; slotGlow([]);
     status();
   }
-  function showPreview(i) {
-    if (busy || s.reward || s.over || trialDone() || dlg.open || hover === i) return;
+  function showPreview(i, arm = false) {
+    if (busy || s.reward || s.over || trialDone() || dlg.open || (hover === i && !arm)) return;
     clearHover();
     hover = i;
     const p = Game.preview(s,i,slot);
@@ -481,7 +495,9 @@
       else if (own('revive') && !s.revived) info = '将触发绝处逢生，余子 +4。';
       else info = '最后一颗棋，落下后本局结束。';
     }
-    phase(coord(i) + ' · ' + (p.points ? `+${p.points} 分 · 返 ${p.returned} 颗` : names[p.type]),info,p.points ? 'spark' : 'black');
+    if (arm) pendingAt = i;
+    const preview = p.points ? `+${p.points} 分 · 返 ${p.returned} 颗` : names[p.type];
+    phase(coord(i) + ' · ' + preview + (arm ? ' · 再点落子' : ''), info,p.points ? 'spark' : 'black');
   }
 
 
@@ -623,6 +639,7 @@
 
   // Menus use a native modal so the board cannot take background taps.
   function modal(title, html, actions, closable = true) {
+    clearHover();
     $('close').hidden = !closable;
     $('dialogTitle').textContent = title;
     $('body').innerHTML = html;
@@ -918,7 +935,11 @@
   }
   function rules() {
     if (busy) return;
-    modal('弈境 · 玩法 v0.9.0',`<p>你执黑棋，选一颗手中棋子，点击交叉点落子。横、竖、斜任意方向<strong>连成至少五子</strong>，每条线 100 分。连六也算一条，一手多线可叠加。</p>
+    modal('弈境 · 玩法 v1.0.0',`<div class="preferences">
+      <label><input id="quick" type="checkbox" ${quick?'checked':''}><span>快节奏<small>缩短应手和结算动画</small></span></label>
+      <label><input id="confirmMove" type="checkbox" ${confirmMove?'checked':''}><span>落子确认<small>先预览，再点原位落子</small></span></label>
+    </div>
+    <p>你执黑棋，选一颗手中棋子，点击交叉点落子。横、竖、斜任意方向<strong>连成至少五子</strong>，每条线 100 分。连六也算一条，一手多线可叠加。</p>
     <p>成线后腾出位置，移走的黑棋按 60% 向下取整返还普通棋。普通五连返 3 颗。余子包括手中的棋，用尽且没能补充或无处可下时结束。</p>
     <div class="help">
     ${['normal','gold','anchor','lock','temp'].map(t => `<div>${stone(t)}<strong>${names[t]}</strong><span>${powers[t]}</span></div>`).join('')}
@@ -936,8 +957,17 @@
     <p><strong>棋诀</strong>　第 1、3、5 次连五各选一门，持续到本局结束。冒险在第 8、12、18 次还能再选。自由对局与教学局在第 5 次选定后补 4 颗。点击棋诀栏查看触发次数和分数明细。</p>
     <p><strong>改造</strong>　第 2、4 次连五可强化棋子或定向扩盘。单手多线只算一次结算。</p>
     <p><strong>炼棋</strong>　可用手中两颗普通棋合成一颗特殊棋，不占回合，连五后恢复机会。试炼局使用固定棋谱，暂停成长和炼棋。</p>
-    <p>手机轻点落子，长按仅预览。键盘用 1–3 选棋、方向键移动、回车落子。进度保存在当前浏览器。</p>`+
+    <p>默认轻点落子，长按仅预览。开启落子确认后，点别处可换预览位置。键盘用 1–3 选棋、方向键移动、回车直接落子。设置和进度保存在当前浏览器。</p>`+
     row(action('demo','借位试炼'),action('close','继续下棋',true)),{demo:()=>newRun(Game.demo()),close});
+    $('quick').onchange = e => {
+      quick = e.target.checked;
+      save('quick',quick);
+      document.body.classList.toggle('quick',quick);
+    };
+    $('confirmMove').onchange = e => {
+      confirmMove = e.target.checked;
+      save('confirmMove',confirmMove);
+    };
   }
   function upgrade(kind, target) {
     const u = Game.upgrade(s,kind,target);
@@ -958,7 +988,7 @@
     if (skillPending()) return skillChoice();
     const gold = s.bag.includes('normal'), temp = s.board.includes('normal');
     const option = (id,symbol,title,desc,enabled=true) => `<button class="option" data-act="${id}" ${enabled?'':'disabled'}>${icon(symbol)}<span><strong>${title}</strong>${desc}</span></button>`;
-    modal('选择一次改造',`<p>完成了 ${s.clears} 次连五结算。保留当前棋局，选择一项强化。</p>`+
+    modal('选择一次改造',`${rewardReceipt()}<p>第 ${s.clears} 次连五，选择一项强化。</p>`+
       option('gold','spark','点石成金',gold ? '将一颗普通棋升为翻倍棋，优先补入手中。' : '库存中已没有普通棋。',gold)+
       option('temp','attempt','落地生根',temp ? '选一颗在场普通黑棋，让它在下次连五后留下。' : '场上没有可改造的普通黑棋。',temp)+
       option('edge','expand','开疆拓土','选一个方向，向外增加一整行或一整列。')+
@@ -980,7 +1010,7 @@
       actions[id] = () => upgrade(id);
       return `<button class="option art" data-act="${id}">${sigil(id)}<span><strong>${skillName(id)} <em>${codex[id][2]}</em></strong>${codex[id][1]}</span></button>`;
     }).join('');
-    modal('领悟棋诀',`${celebrationText()}<p>第 ${s.clears} 次连五，选一项。${gifts}</p>` + choices +
+    modal('领悟棋诀',`${rewardReceipt()}${celebrationText()}<p>第 ${s.clears} 次连五，选一项。${gifts}</p>` + choices +
       row(action('view','看看盘面')), actions);
   }
   function pastChoices() {
@@ -1104,7 +1134,9 @@
       if(btn) showPreview(+btn.dataset.i); else clearHover();
     }
   });
-  board.addEventListener('pointerleave',clearHover);
+  board.addEventListener('pointerleave',e=>{
+    if (pendingAt===null || e.pointerType==='mouse') clearHover();
+  });
   // Short touches use native click. A long press previews without committing.
   board.addEventListener('pointerdown',e=>{
     const btn = pointAt(e);
@@ -1130,7 +1162,11 @@
     const btn = pointAt(e);
     const skip = activePointer?.preview && performance.now()-activePointer.ended<500;
     activePointer=null;
-    if (btn && !skip) play(+btn.dataset.i,e.detail===0);
+    if (!btn || skip || busy) return;
+    const i = +btn.dataset.i;
+    if (confirmMove && e.detail!==0 && !mode && !s.reward && !s.over && !trialDone() && pendingAt!==i)
+      return showPreview(i,true);
+    play(i,e.detail===0);
   };
   board.addEventListener('focusin',e=>{
     const b = pointAt(e);
@@ -1158,12 +1194,14 @@
   const params = new URLSearchParams(location.search);
   const request = Campaign.fromQuery(params);
   const demoLink = params.get('tutorial')==='1';
-  if (request || demoLink || params.get('mode')==='adventure') {
+  const rankLink = ['journey','daily'].includes(params.get('rank'));
+  if (request || demoLink || params.get('mode')==='adventure' || rankLink) {
     if (request?.adventure) journeyMenu(request);
     else if (request) classicMenu(request);
     else if (demoLink) tutorialMenu();
+    else if (rankLink) leaderboard(params.get('rank')==='daily' ? Campaign.day() : 'journey');
     else journeyMenu();
-    for (const key of ['seed','level','mode','daily','starter','tutorial','goal']) params.delete(key);
+    for (const key of ['seed','level','mode','daily','starter','tutorial','goal','rank']) params.delete(key);
     try {
       history.replaceState(null, '', location.pathname + (params.size ? '?' + params : '') + location.hash);
     } catch { /* Local files can disallow History API changes. */ }

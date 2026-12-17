@@ -497,3 +497,33 @@ dialog .unlock{color:#ffdc95;margin:4px 0;font-weight:600}
   .intersection.counter .recent:before{content:"";position:absolute;inset:-7%;border:2px solid #96341a;border-radius:50%;pointer-events:none;animation:counter-mark 1s ease-out forwards}
   @keyframes counter-mark{0%{transform:scale(.7);opacity:0}22%{opacity:1}100%{transform:scale(1.22);opacity:0}}
 }
+
+/* Settings stay local and never affect the sequence of moves. */
+.preferences{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:5px 0 17px}
+.preferences label{display:flex;align-items:center;gap:9px;padding:11px 9px;border-radius:8px;background:#061c1fa6;border:1px solid #abccbd4f;color:#ffe7bd;cursor:pointer;font-size:15px}
+.preferences label:has(:checked){border-color:#ffda9191;background:#657d552b}
+.preferences input{width:19px;height:19px;flex-shrink:0;margin:0;accent-color:#f5d58c;cursor:pointer}
+.preferences small{display:block;color:var(--dim);margin-top:4px;font-size:12px}
+@media(max-width:415px){.preferences label{gap:6px;align-items:start;padding:9px 6px}.preferences small{line-height:1.45}}
+@media(prefers-reduced-motion:no-preference){
+  .quick .popup,.quick .popup.surge{animation-duration:.52s}
+  .quick .crossing{animation-duration:.65s}
+  .quick .drop,.quick .sweep{animation-duration:.12s}
+}
+@media(min-width:861px) and (max-height:765px){
+  header{padding-block:8px}
+  .journey main{padding-block:8px}
+  .journey #panel{margin-bottom:20px}
+  .journey #duel{margin-top:5px;padding-block:3px}
+  .journey .legend{margin-top:16px}
+  .journey #tray{margin-top:9px}
+}
+@media(max-width:860px) and (max-height:745px){
+  .journey #power{margin-block:3px 6px}
+  .journey #build{margin-bottom:7px}
+}
+@media(max-width:360px){.journey #stageDifficulty{letter-spacing:0}.pulse{font-size:11px;gap:3px}}
+.gain{display:flex;gap:6px;justify-content:space-between;align-items:center;margin-bottom:10px;padding:7px 0;color:#badacc;font-size:14px;border-block:1px solid #d4c38747}
+.gain strong{font:600 22px Georgia,var(--serif);color:#ffda91;white-space:nowrap}
+@media(max-width:380px){.gain{font-size:13px}.gain strong{font-size:19px}}
+@media(max-width:860px) and (min-height:765px){.journey main{padding-bottom:8px}}
