@@ -83,6 +83,12 @@
   function gains(tiles) {
     return [tiles?.gold && `金脉 +${Number(tiles.gold)*100}`,tiles?.spring && `泉眼 +${Number(tiles.spring)} 颗`].filter(Boolean).join(' · ');
   }
+  const rivals={
+    attack:['攻势','会抢先冲四。看准它清线的时机借位反击。'],
+    guard:['截路','会提前卡住你的三子连线。试着用封锁棋护住缺口。'],
+    steady:['稳守','会先估算清线后的借位风险。试着同时铺两条线。']
+  };
+  const rivalName=state=>rivals[Game.rival(state)]?.[0] || '';
   function stageUI() {
     document.body.classList.toggle('journey',!!s.adventure);
     $('route').hidden = !s.adventure;
@@ -106,7 +112,9 @@
       <span class="pace">${s.clears}/${target} · 补 ${Game.supply(s)} 颗</span><i class="inspect"></i>`;
     $('route').setAttribute('aria-label',`${Campaign.stage(s.stage)}，连五 ${s.clears} / ${target} 次，补给 ${Game.supply(s)} 颗，查看历程`);
     const left = !s.over && Game.streakLeft(s);
-    $('stageDifficulty').innerHTML = '<span class="pace-level">'+(legacyRun()?'旧版':'白棋')+' · ' + levels[s.level][0] + (decay ? '　回收 −'+decay : '') + '</span>' +
+    const style=rivalName(s);
+    $('stageDifficulty').title=style?'白棋 · '+style+'　'+rivals[Game.rival(s)][1]:'';
+    $('stageDifficulty').innerHTML = '<span class="pace-level">'+(legacyRun()?'旧版':style || '白棋')+' · ' + levels[s.level][0] + (decay ? '　回收 −'+decay : '') + '</span>' +
       (left ? `<span class="pulse" title="剩余 ${left} 手内再次连五，可延续连击">${s.streak>1?Number(s.streak)+' 连击':'连击机会'}
        <i aria-hidden="true">${[1,2,3].map(i=>'<u class="'+(left>=i?'lit':'')+'"></u>').join('')}</i>
        ${left} 手内 +${Game.streakBonus(s)}</span>` : '');
@@ -210,7 +218,7 @@
     const name = e.stage ? '进入' + Campaign.stage(state.stage) : '绝处逢生';
     const detail = [`补给 +${e.stage+e.land+e.revive} 颗`, e.edge && `扩盘 ${state.w} × ${state.h}`,
       infusionName(state) && '普通棋转为'+infusionName(state),
-      state.level!==s.level && '白棋升至'+levels[state.level][0], Game.decay(state) && '每次回收 −'+Game.decay(state),
+      rivalName(state) ? '白棋 · '+rivalName(state)+' · '+levels[state.level][0] : state.level!==s.level && '白棋升至'+levels[state.level][0], Game.decay(state) && '每次回收 −'+Game.decay(state),
       state.unlocks?.length && '解锁'+state.unlocks.join('、')+'棋袋'].filter(Boolean).join(' · ');
     lastNotice = [name,detail,'mountain'];
     phase(...lastNotice);
@@ -1204,16 +1212,19 @@
   function roadmap() {
     if (!s.adventure || busy) return;
     const route = ['初入松间','听泉','过涧','登峰','问月','无尽'];
+    const opponent=rivals[Game.rival(s)];
     const levelsAt = ['休闲','标准','标准','高手','高手','高手'];
     const rows = [0,3,6,10,15,21].map((at,i) => {
       const current = Math.min(5,s.stage)===i;
       const gift = i ? `补 ${i+2} 颗${i===2 || i===3 ? ' · 扩盘':''}` : '24 颗';
       return `<li class="${current?'here':s.stage>i?'past':''}"><span>${route[i]}</span><span>${i?at+' 次':'开局'}</span>
-        <span>${gift}</span><span>${levelsAt[i]}</span></li>`;
+        <span>${gift}</span><span>${opponent ? rivalName({...s,stage:i===5?Math.max(s.stage,i):i}) : levelsAt[i]}</span></li>`;
     }).join('');
     modal(journeyName(s) + ' · ' + Campaign.stage(s.stage),
       `<p>${s.daily || '种子 '+s.seed}　·　${starterName(s)}棋袋　·　${s.w} × ${s.h}</p>
+      ${opponent?'<p class="opponent"><strong>白棋 · '+opponent[0]+' · '+levels[s.level][0]+'</strong>　'+opponent[1]+'</p>':''}
       <ol class="route-list"><li><span>境界</span><span>连五</span><span>补给</span><span>白棋</span></li>${rows}</ol>
+      ${opponent?'<p>对手每过一境按攻势、截路、稳守轮换。听泉起升至标准，登峰起为高手。</p>':''}
       <p>下一次补给在第 ${Game.target(s)} 次连五，额外获得 ${Game.supply(s)} 颗。进入无尽后，每 7 次连五补给一次。累计连五 15、21、28 次后，每次回收分别减少 1、2、3 颗。</p>
       <p>每次过境都会补充金脉与泉眼。连五经过金脉，基础分加 100，经过泉眼多拿 1 颗。每处用一次，白棋不消耗。</p>`+
       supplyPlan()+opponentNote()+row(action('share','分享战绩'),action('back','继续本局',true)),{share:shareDialog,back:close});
@@ -1464,6 +1475,7 @@
     <p><strong>棋诀</strong>　第 1、3、5 次连五各选一门，持续到本局结束。冒险在第 8、12、18 次还能再选。自由对局与教学局在第 5 次选定后补 4 颗。点击棋诀栏查看触发次数和分数明细。</p>
     <p><strong>改造</strong>　第 2、4 次连五可强化棋子或定向扩盘。单手多线只算一次结算。新冒险第 4 次选择落地生根后，留场棋参与连五，每手加 90 基础分。若选扩盘，会尝试把一颗普通棋转为封锁棋。</p>
     <p><strong>续航联动</strong>　新冒险中，借位反击或一手多线，同时触发生生不息、春回、回天、厚积薄发中的一门，且实际有回收，加 150 基础分。借东风免扣后立即借位且有回收也可触发。一手只加一次。</p>
+    <p><strong>对手风格</strong>　山海行与每日挑战每过一境换一位白棋对手。攻势爱冲四，截路会抢先封堵，稳守会防借位反击。点境界进度看当前对手。</p>
     <p><strong>破局提示</strong>　冒险中余子不超过 8 颗或连续 5 手未得分时，若有两手必成的路线，点「破局提示」查看。需要炼棋时会标明代价。点境界进度仍可查看历程。</p>
     <p><strong>炼棋</strong>　可用手中两颗普通棋合成一颗特殊棋，不占回合，连五后恢复机会。试炼局使用固定棋谱，暂停成长和炼棋。</p>
     <p>默认轻点落子，长按可滑动预览，松开不落子。开启落子确认后，点别处可换预览位置。键盘用 1–3 选棋、方向键移动、回车直接落子。设置和进度保存在当前浏览器。</p>`+

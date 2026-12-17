@@ -49,7 +49,7 @@ const Game = (() => {
   const aiVersion = 3;
   // Saves before 1.4 lack this field. Keep the entire branch, including
   // undo and pending rewards, on its original economy.
-  const rulesVersion = 17;
+  const rulesVersion = 18;
   const current = s => s.adventure && s.rulesVersion >= 2;
   function create(seed = Date.now(), level = 'standard') {
     const s = {
@@ -279,7 +279,18 @@ const Game = (() => {
     expert:   {attack:[1, 7, 45, 300], defend:[0, 9, 75, 550]},
   };
 
-  function patterns(s, level, forecastOnly) {
+  // Keep the attack-first casual opening. After the first crossing, switch
+  // positional preferences while keeping the same cuts and forecast rules.
+  const rivals = ['attack', 'guard', 'steady'];
+  const rival = s => s.adventure && s.rulesVersion >= 18 && !s.demo && !s.intro
+    ? rivals[s.stage % rivals.length] : null;
+  const policy = s => s.stage > 0 ? rival(s) : null;
+  const pressure = [1, 11, 115, 520];
+  // Steady white favors a clean four, but first prices the borrow it gives up.
+  const cleanFour = [1, 7, 45, 400];
+  const intercept = {standard:[0, 1, 10, 100], expert:[0, 9, 135, 790]};
+
+  function patterns(s, level, forecastOnly, style) {
     const n = s.board.length;
     // A run predating v1.2 keeps its original policy, including after undo.
     const search = !forecastOnly && (level === 'expert' ||
@@ -287,7 +298,10 @@ const Game = (() => {
     const canWhite = s.board.map((_, i) => legal(s, i, 'white'));
     const score = new Int32Array(n), wins = new Int16Array(n), blocks = new Int16Array(n);
     const pairs = [], triples = [], seen = new Set();
-    const {attack, defend} = styles[level];
+    let {attack, defend} = styles[level];
+    if (style === 'attack') attack = pressure;
+    if (style === 'steady' && level === 'standard') attack = cleanFour;
+    if (style === 'guard') defend = intercept[level] ?? defend;
     const threats = [];
     for (const line of windows(s)) {
       let black = 0, white = 0, noBlack = false, noWhite = false;
@@ -484,10 +498,11 @@ const Game = (() => {
     return risk;
   }
 
-  function chooseWhite(s, forecastOnly) {
+  function chooseWhite(s, forecastOnly, style = policy(s)) {
     const level = levels.includes(s.level) ? s.level : 'casual';
     const expert = level === 'expert';
-    const p = patterns(s, level, forecastOnly);
+    const steady = style === 'steady';
+    const p = patterns(s, level, forecastOnly, style);
     const {canWhite, score, wins, blocks, pairs} = p;
     const winning = wins.some(Boolean);
     if (forecastOnly && !winning) return null;
@@ -504,7 +519,7 @@ const Game = (() => {
         value += wins[i] * (1e7 + 2400) + blocks[i] * 1e5;
       } else if (winning) {
         value += wins[i]*10000 + (s.bans[i] === 'black' ? 50000 : 0);
-        value -= exposedPoints(s, i, expert && forecastOnly && s.aiVersion >= 2)*1000;
+        value -= exposedPoints(s, i, (expert || steady) && forecastOnly && s.aiVersion >= 2)*1000;
       } else {
         degree.fill(0);
         let danger = 0, paths = 0;
@@ -517,16 +532,16 @@ const Game = (() => {
         // Blocking a four outranks a future fork, which outranks quiet play.
         value += blocks[i] * 10000000 - danger * 50000;
         let borrowPenalty = 0;
-        if (expert) {
-          // Making our own four commits the next white reply. This can
-          // accidentally give black two uninterrupted moves on another line.
-          const announced = p.threats[i];
-          if (announced) borrowPenalty = Math.min(20000, forecastRisk(s, i, announced)*3);
-          if (announced && paths) value -= 6000;
-        } else if (p.threats[i] && paths) {
-          // After promising a clear we cannot interrupt black's four. A
-          // regular single-ended attack no longer justifies that risk.
-          value -= 300;
+        const announced = p.threats[i];
+        if (announced) {
+          // Committing to a clear leaves one turn without defense. All
+          // standard players account for this. Steady white also checks
+          // borrow counters, at a lower weight than a full expert.
+          if (paths) value -= expert ? 6000 : 300;
+          if (expert || steady) {
+            const weight = expert ? (steady ? 6 : 3) : 1;
+            borrowPenalty = Math.min(20000, forecastRisk(s, i, announced) * weight);
+          }
         }
         let dangerLater = 0;
         for (const line of reads) {
@@ -568,14 +583,14 @@ const Game = (() => {
     return pick;
   }
 
-  function whiteMove(s, black) {
+  function whiteMove(s, black, style) {
     if (black.stops) {
       s.reply = 'interrupted';
       return null;
     }
     // Honor every still-legal forecast. Otherwise use the full current
     // policy, including wins on the other end and urgent defensive cuts.
-    const i = legal(s, s.aim, 'white') ? s.aim : chooseWhite(s, false);
+    const i = legal(s, s.aim, 'white') ? s.aim : chooseWhite(s, false, style);
     if (i === null) {
       s.reply = 'blocked';
       return null;
@@ -673,7 +688,9 @@ const Game = (() => {
       s.over = 'empty';
       s.reply = 'ended';
     }
-    const white = s.over ? null : whiteMove(s, black);
+    // This reply belongs to the stage on which black placed. Only the
+    // forecast for the following turn belongs to the new opponent.
+    const white = s.over ? null : whiteMove(s, black, policy(state));
     // Take the white tax first. A conversion must still be in the bag
     // when the player sees the receipt, even with only one ordinary left.
     const type = black.points && infusion(s,s.clears);
@@ -818,7 +835,7 @@ const Game = (() => {
     return s;
   }
 
-  return Object.freeze({ aiVersion, rulesVersion, infusion, create, demo, adventure, blocked, legal, threatLines, preview, play, upgrade,
+  return Object.freeze({ rival, aiVersion, rulesVersion, infusion, create, demo, adventure, blocked, legal, threatLines, preview, play, upgrade,
     levels, milestones, skills, bonuses, offers, fuse, target, supply, decay, streakLeft, streakBonus,
     canExpand, resources, journeyMilestones });
 })();
