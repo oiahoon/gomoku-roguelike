@@ -106,14 +106,38 @@ for (const level of ['standard', 'expert']) {
     assert.deepEqual(r.state.borrow, cells('A1 B1 C1 D1 E1'));
   });
 
-  test(level + ': a forecast survives JSON restore and cannot be silently retargeted', () => {
+  test(level + ': a restored forecast is honored until occupied, then white chooses again', () => {
     const s = position(level, {black:'A7 G7 A3', white:'C4 D4 E4'});
     const r = G.play(s, pos('G1'));
     const next = JSON.parse(JSON.stringify(r.state));
     assert.ok(G.threatLines(next).length);
     assert.ok(G.legal(next, next.threat, 'white'));
     assert.equal(G.play(next, pos('G3')).white.i, next.threat);
-    assert.equal(G.play(next, next.threat).white, null);
+    const redirected = G.play(next, next.threat);
+    assert.equal(redirected.state.reply, 'redirected');
+    assert.notEqual(redirected.white.i, next.threat);
+    assert.deepEqual(redirected, G.play(r.state, r.state.threat));
+  });
+}
+
+for (const level of G.levels) {
+  test(level + ': an ordinary block leaves the second winning end live, a lock preempts both', () => {
+    const s = position(level, {white:'B1 C1 D1 E1'});
+    s.threat = 0;
+    s.bag[1] = 'lock';
+    const r = G.play(s, 0);
+    assert.equal(r.state.reply, 'redirected');
+    assert.equal(r.state.aim, 0);
+    assert.equal(r.state.replyAt, pos('F1'));
+    assert.equal(r.white.cost, 1);
+    assert.deepEqual(r.state.borrow, cells('B1 C1 D1 E1 F1'));
+    assert.equal(r.state.lastWhite, null);
+    const lock = G.play(s, 0, 1);
+    assert.equal(lock.white, null);
+    assert.equal(lock.state.reply, 'interrupted');
+    assert.equal(lock.state.threat, pos('F1'));
+    assert.equal(lock.state.bag.length, s.bag.length - 1);
+    assert.equal(G.play(lock.state, pos('G7')).white.i, pos('F1'));
   });
 }
 

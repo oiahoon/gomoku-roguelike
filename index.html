@@ -7,12 +7,15 @@
   <meta name="description" content="弈境 · 单人血战五子棋。连五得分，借白棋消失的空位反击，在同一张棋盘上不断成长。">
   <title>弈境 · 血战五子棋</title>
   <link rel="icon" type="image/svg+xml" href="seal.svg">
-  <link rel="stylesheet" href="style.css?v=1.0.0">
-  <link rel="stylesheet" href="social.css?v=1.0.0">
+  <link rel="stylesheet" href="style.css?v=1.1.0">
+  <link rel="stylesheet" href="social.css?v=1.1.0">
+  <link rel="stylesheet" href="impact.css?v=1.1.0">
+  <link rel="stylesheet" href="turns.css?v=1.1.0">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
+      <symbol id="journal" viewBox="0 0 24 24"><path d="M5 7a9 9 0 1 1-1.6 9M5 2v5h5M12 7v5l4 2"/></symbol>
       <symbol id="mountain" viewBox="0 0 24 24"><path d="M1 20 10 5l5 8 3-5 5 12H1ZM7 10l3 2 2-3m3 4 3 5"/><circle cx="17" cy="4" r="2"/></symbol>
       <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></symbol>
       <symbol id="ore" viewBox="0 0 24 24"><path d="M12 1 22 12 12 23 2 12ZM7 12l5-5 5 5-5 5Z"/></symbol>
@@ -57,7 +60,11 @@
         </div>
         <div class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       </div>
-      <div class="legend"><span class="sites"><i class="site gold"><svg><use href="#ore"/></svg></i>金脉</span><span class="sites"><i class="site spring"><svg><use href="#water"/></svg></i>泉眼</span><span><i class="ban black"></i>禁黑</span><span><i class="ban white"></i>禁白</span><span><i class="forecast"></i>白棋预告</span><span><i class="lit"></i>借位点</span></div><div id="stageDifficulty"></div>
+      <div class="legend"><span class="sites"><i class="site gold"><svg><use href="#ore"/></svg></i>金脉</span><span class="sites"><i class="site spring"><svg><use href="#water"/></svg></i>泉眼</span><span><i class="ban black"></i>禁黑</span><span><i class="ban white"></i>禁白</span><span><i class="forecast"></i>白棋预告</span><span><i class="lit"></i>借位点</span></div>
+      <div class="turn-row">
+        <button id="logbook" aria-haspopup="dialog" title="查看最近 8 手"></button>
+        <div id="stageDifficulty"></div>
+      </div>
     </section>
     <section id="panel" aria-label="本局信息">
       <div class="numbers">
@@ -99,12 +106,14 @@
     </div>
   </dialog>
   <noscript>请允许 JavaScript 运行以开始对弈。</noscript>
-  <script src="engine.js?v=1.0.0"></script>
-  <script src="campaign.js?v=1.0.0"></script>
-  <script src="audio.js?v=1.0.0"></script>
-  <script src="replay.js?v=1.0.0"></script>
-  <script src="rank.js?v=1.0.0"></script>
-  <script src="invite-card.js?v=1.0.0"></script>
-  <script src="game.js?v=1.0.0"></script>
+  <script src="engine.js?v=1.1.0"></script>
+  <script src="campaign.js?v=1.1.0"></script>
+  <script src="audio.js?v=1.1.0"></script>
+  <script src="impact.js?v=1.1.0"></script>
+  <script src="turns.js?v=1.1.0"></script>
+  <script src="replay.js?v=1.1.0"></script>
+  <script src="rank.js?v=1.1.0"></script>
+  <script src="invite-card.js?v=1.1.0"></script>
+  <script src="game.js?v=1.1.0"></script>
 </body>
 </html>

@@ -54,13 +54,13 @@ function choose(G, s, only, tactical = false, evaluate) {
       let v = p.points * 1e6 + scores[i] * 10 + (p.stops ? 40 : 0) + piece;
       let forced = false;
       if (plan && !p.points && s.bag.length > 1) {
-        // White must honor its announced reply. Otherwise a fork, a white
-        // ban, or a lock next to the last gap can guarantee a scoring move.
+        // A surviving lock interrupts the forecast. Occupying the forecast
+        // with another piece instead frees white to block a scoring gap.
         if (plan[i]) {
           forced = plan[i].size > 1;
           for (const gap of plan[i]) {
             const adjacent = Math.abs(i % s.w - gap % s.w) + Math.abs(Math.floor(i / s.w) - Math.floor(gap / s.w)) === 1;
-            if (!G.legal(s, gap, 'white') || (s.threat !== null && gap !== s.threat) ||
+            if (!G.legal(s, gap, 'white') || (s.threat !== null && !p.diverts && gap !== s.threat) ||
                 (p.type === 'lock' && adjacent)) forced = true;
           }
         }

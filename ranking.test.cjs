@@ -159,3 +159,12 @@ test('network and player quotas block writes, database errors expose no implemen
   assert.deepEqual(failed.body,{error:'unavailable'});
   assert.equal(logs.join('').includes(token),false);
 });
+
+test('replay accepts a turn 5 redirect and turn 8 interruption under the new rules', async () => {
+  const {request} = fixture();
+  const moves = '1x222i1j3630106u3239333c6x1f2f0x2x6u1d2j340r6x22231r1d2p3d0o6u1i2i10301o30101l3c1i0r3r330u3u6u2c';
+  const res = await request({...journey,seed:7,score:2105,moves});
+  assert.equal(res.status,200);
+  assert.equal(res.body.mine.score,2105);
+  assert.equal(res.body.mine.turn,42);
+});

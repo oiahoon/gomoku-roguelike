@@ -63,20 +63,79 @@ test('a lock forbids only adjacent white moves, without east/west wrapping or di
   assert.equal(r.black.returned, 3);
 });
 
-test('white commits to an announced win and skips if black occupies or locks its point', () => {
+test('only a surviving lock interrupts an announced win, whether on the point or adjacent to it', () => {
   const s = G.demo();
   assert.deepEqual(G.threatLines(s), [[8, 16, 24, 32, 40]]);
+  s.board[pos('B6')] = null; // The lock at F6 must survive the black settlement.
   s.bag[0] = 'lock';
-  const lock = G.play(s, pos('F5'));
-  assert.equal(lock.black.stops, true);
-  assert.equal(lock.white, null);
-  assert.equal(lock.state.board[pos('E5')], 'white');
-  assert.equal(lock.state.threat, null);
-  s.board[pos('B6')] = null;
-  const occupy = G.play(s, pos('F6'), 2);
-  assert.equal(occupy.black.stops, true);
-  assert.equal(occupy.white, null);
-  assert.deepEqual(occupy.state.borrow, []);
+  for (const point of ['F5', 'F6', 'F7']) {
+    const {black, white, state} = G.play(s, pos(point));
+    assert.ok(black.stops && !black.diverts);
+    assert.equal(white, null);
+    assert.equal(state.reply, 'interrupted');
+    assert.equal(state.aim, s.threat);
+    assert.equal(state.replyAt, null);
+    assert.equal(state.board[pos('E5')], 'white');
+    assert.equal(state.threat, null);
+    assert.equal(state.turn, s.turn + 1);
+    assert.equal(state.bag.length, s.bag.length - 1);
+    assert.deepEqual(state.borrow, []);
+    // This is a single skipped reply, not a persistent stun.
+    assert.equal(G.play(state, pos('A2'), 1).state.reply, 'played');
+  }
+});
+
+test('a non-lock left at an announced point forces a fresh reply even when it is special', () => {
+  for (const type of ['normal', 'gold', 'anchor', 'temp']) {
+    const s = fixture();
+    put(s, 'A1 B1 C1 D1', 'white');
+    put(s, 'A2 B2 C2 D2');
+    s.threat = pos('E1');
+    s.bag[0] = type;
+    const {black, white, state} = G.play(s, s.threat);
+    assert.ok(black.diverts && !black.stops);
+    assert.equal(state.reply, 'redirected');
+    assert.equal(state.aim, s.threat);
+    assert.equal(state.replyAt, pos('E2'));
+    assert.equal(white.i, state.replyAt);
+    assert.equal(state.board[s.threat], type);
+    assert.equal(state.defense, 'block');
+  }
+});
+
+test('clearing a lock immediately releases the target even if the lock was placed right on it', () => {
+  for (const row of [1, 2]) {
+    const s = fixture();
+    put(s, 'A1 B1 C1 D1', 'white');
+    put(s, 'E3 E4 E5 E6');
+    if (row === 1) put(s, 'E2');
+    s.threat = pos('E1');
+    s.bag[0] = 'lock';
+    const {black, white, state} = G.play(s, pos('E'+row));
+    assert.ok(black.removed.includes(black.i));
+    assert.ok(!black.stops && !black.diverts);
+    assert.equal(state.reply, 'played');
+    assert.equal(state.replyAt, s.threat);
+    assert.equal(white.i, s.threat);
+    assert.equal(state.lastWhite, null);
+    assert.ok(state.borrow.includes(state.replyAt));
+  }
+});
+
+test('diagonal locks, board-edge wrapping and unannounced locks never interrupt white', () => {
+  const s = fixture();
+  put(s, 'B2 C2 D2 E2', 'white');
+  s.bag[0] = 'lock';
+  s.threat = pos('A2');
+  for (const target of ['G1', 'B1']) {
+    const r = G.play(s, pos(target));
+    assert.equal(r.state.reply, 'played');
+    assert.equal(r.white.i, s.threat);
+  }
+  s.threat = null;
+  const r = G.play(s, pos('A1'));
+  assert.equal(r.state.reply, 'played');
+  assert.equal(r.white.i, pos('F2'));
 });
 
 test('training: cashing out reopens F6 but removes the setup, so the following gold gets only ×2', () => {
@@ -130,6 +189,8 @@ test('last move resolves before exhaustion and white cannot take the final stone
   const lose = G.play(s, pos('D3'));
   assert.equal(lose.state.over, 'empty');
   assert.equal(lose.white, null);
+  assert.equal(lose.state.reply, 'ended');
+  assert.equal(lose.state.replyAt, null);
   const survive = G.play(s, pos('F6'));
   assert.equal(survive.state.over, null);
   assert.equal(survive.state.bag.length, 2);
@@ -153,7 +214,17 @@ test('white prioritizes completing a five, then blocking a black four', () => {
 test('white with no legal move skips, black with no legal move ends the run', () => {
   const s = fixture();
   s.bans.fill('white');
-  assert.equal(G.play(s, 0).white, null);
+  const skipped = G.play(s, 0);
+  assert.equal(skipped.white, null);
+  assert.equal(skipped.state.over, null);
+  assert.equal(skipped.state.reply, 'blocked');
+  assert.equal(skipped.state.replyAt, null);
+  s.bans[0] = null;
+  s.threat = 0;
+  const noAlternative = G.play(s, 0);
+  assert.ok(noAlternative.black.diverts && !noAlternative.black.stops);
+  assert.equal(noAlternative.state.reply, 'blocked');
+  assert.equal(noAlternative.state.aim, 0);
   s.bans.fill('black');
   s.bans[0] = null;
   const r = G.play(s, 0);
@@ -222,6 +293,9 @@ test('all four expansion directions preserve pieces, bans, past moves, announced
     s.reward = true;
     s.clears = 2;
     s.borrow = [2, 3];
+    s.aim = pos('A1');
+    s.replyAt = s.lastWhite;
+    s.reply = 'redirected';
     const u = G.upgrade(s, 'edge', side);
     assert.deepEqual([u.w, u.h], 'WE'.includes(side) ? [8, 7] : [7, 8]);
     const map = i => (Math.floor(i / 7) + Number(side === 'N')) * u.w + i % 7 + Number(side === 'W');
@@ -229,7 +303,8 @@ test('all four expansion directions preserve pieces, bans, past moves, announced
       assert.equal(u.board[map(i)], s.board[i]);
       assert.equal(u.bans[map(i)], s.bans[i]);
     }
-    for (const k of ['lastWhite', 'lastBlack', 'threat']) assert.equal(u[k], map(s[k]));
+    for (const k of ['lastWhite', 'lastBlack', 'threat', 'aim', 'replyAt']) assert.equal(u[k], map(s[k]));
+    assert.equal(u.reply, s.reply);
     assert.deepEqual(u.borrow, s.borrow.map(map));
     assert.equal(G.play(G.play(u, map(17)).state, map(24)).black.points, 800);
   }
@@ -254,8 +329,22 @@ test('complete runs: JSON restore replays identically, forecasts match, amounts 
         const hits = Number(p.effects.includes(id));
         assert.equal(r.state.triggers[id] ?? 0, (s.triggers[id] ?? 0) + hits);
       }
-      if (s.threat !== null && r.state.over !== 'empty') {
-        assert.equal(r.white?.i ?? null, p.stops ? null : s.threat);
+      assert.equal(r.state.aim, s.threat);
+      assert.equal(r.state.replyAt, r.white?.i ?? null);
+      if (r.state.over === 'empty') assert.equal(r.state.reply, 'ended');
+      else if (p.stops) {
+        assert.equal(p.type, 'lock');
+        assert.equal(r.state.reply, 'interrupted');
+        assert.equal(r.white, null);
+      } else if (!r.white) {
+        assert.equal(r.state.reply, 'blocked');
+        assert.ok(!r.state.board.some((_, j) => G.legal(r.state, j, 'white')));
+      } else if (p.diverts) {
+        assert.equal(r.state.reply, 'redirected');
+        assert.notEqual(r.white.i, s.threat);
+      } else {
+        assert.equal(r.state.reply, 'played');
+        if (s.threat !== null) assert.equal(r.white.i, s.threat);
       }
       s = r.state;
       // 24 initial stones + 4 at clear 5. Returning at most 60% of each
@@ -287,7 +376,16 @@ test('curated opening: four legal moves leave a diagonal, gold in slot 1, and a 
   assert.equal(r.state.bag[1], 'lock');
   assert.deepEqual(G.offers(r.state), ['echo', 'slant', 'forge']);
   for (const id of G.offers(r.state)) {
-    assert.equal(G.play(G.upgrade(r.state, id), pos('A1'), 1).white, null);
+    const ready = G.upgrade(r.state, id);
+    const interrupt = G.play(ready, pos('A1'), 1);
+    assert.equal(interrupt.white, null);
+    assert.equal(interrupt.state.reply, 'interrupted');
+    assert.equal(interrupt.state.threat, pos('G6'));
+    const redirect = G.play(ready, pos('B1'));
+    assert.equal(redirect.state.reply, 'redirected');
+    assert.equal(redirect.white.i, pos('G6'));
+    assert.equal(redirect.white.cost, 1);
+    assert.equal(redirect.state.threat, null);
   }
 });
 
@@ -339,14 +437,15 @@ test('two crossing diagonals award each flat bonus only once, before gold', () =
   assert.deepEqual(s.triggers, {});
 });
 
-test('echo leaves only an ordinary pivot behind, changing returns and blocking the promised point', () => {
+test('echo leaves only an ordinary pivot behind, changing returns and redirecting white', () => {
   const s = G.demo();
   s.demo = false;
   s.skills = ['echo'];
   const m = G.play(s, pos('F6'));
-  assert.equal(m.black.stops, true);
+  assert.ok(!m.black.stops && m.black.diverts);
   assert.equal(m.black.points, 200);
-  assert.equal(m.white, null);
+  assert.equal(m.state.reply, 'redirected');
+  assert.notEqual(m.white.i, s.threat);
   assert.equal(m.black.removed.length, 4);
   assert.equal(m.black.returned, 2);
   assert.equal(m.state.lastBlack, pos('F6'));

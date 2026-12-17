@@ -242,7 +242,13 @@ test('wind prevents white penalties without creating new stones', () => {
   }
   put(s, 'A7 B7 C7 D7', 'white');
   s.threat = at(s, 'E7');
+  const redirect = move(s, 'E7');
+  assert.equal(redirect.state.reply, 'redirected');
+  assert.equal(redirect.white.lines.length, 0);
+  assert.equal(redirect.state.windCount, s.windCount);
+  s.bag[0] = 'lock';
   const skip = move(s, 'E7');
+  assert.equal(skip.state.reply, 'interrupted');
   assert.equal(skip.white, null);
   assert.equal(skip.state.windCount, s.windCount);
 });
@@ -330,7 +336,9 @@ test('manual expansion remaps terrain and a promised white move, grants land onc
     const remap = i => (Math.floor(i / 7) + Number(side === 'N')) * u.w + i % 7 + Number(side === 'W');
     s.terrain.forEach((tile, i) => assert.equal(u.terrain[remap(i)], tile));
     assert.equal(u.threat, remap(s.threat));
-    assert.equal(G.play(u, u.threat).white, null);
+    const redirected = G.play(u, u.threat);
+    assert.equal(redirected.state.reply, 'redirected');
+    assert.notEqual(redirected.white.i, u.threat);
     assert.equal(G.upgrade(u, 'edge', side), null);
     const v = G.upgrade({...u, reward:true, clears:4}, 'edge', side);
     assert.equal(G.canExpand(v, side), false);
@@ -349,6 +357,10 @@ test('automatic expansion preserves white settlement positions, borrow points an
   assert.deepEqual(white.removed, [42, 43, 44, 45, 46]);
   assert.equal(beforeExpand.w, 7);
   assert.equal(beforeExpand.h, 7);
+  assert.equal(beforeExpand.replyAt, white.i);
+  assert.equal(beforeExpand.aim, s.threat);
+  assert.equal(u.replyAt, at(u, 'E7'));
+  assert.equal(u.aim, at(u, 'E7'));
   assert.equal(u.w, 8);
   assert.equal(u.h, 7);
   assert.equal(u.event.edge, 'E');
@@ -359,7 +371,9 @@ test('automatic expansion preserves white settlement positions, borrow points an
   assert.equal(u.threat, at(u, 'E6'));
   assert.ok(G.threatLines(u).length);
   const r = move(u, 'E6');
-  assert.equal(r.white, null);
+  assert.equal(r.state.reply, 'redirected');
+  assert.equal(r.state.aim, u.threat);
+  assert.notEqual(r.white.i, u.threat);
   assert.equal(r.state.event.land, 0);
   assert.equal(r.state.event.stage, 0);
 });
@@ -445,22 +459,32 @@ test('sustain combinations resolve without runaway inventory and replay after ea
   }
 });
 
-test('published seed 24 walkthrough reaches the first automatic expansion with an 800-point borrow plus 100 streak points', () => {
+test('seed 24 walkthrough interrupts C6 before a 1,200-point clear and automatic expansion', () => {
   let s = G.adventure(24);
   for (const [coords, points, choice] of [
     ['D3 E3 D4 D5 D2 D1', 200, 'echo'],
-    ['D2 C1 F4 F2 F3 F5 F6', 300, 'gold'],
-    ['F3 F4', 425, 'heal'],
-    ['F3 F1', 250, 'gold'],
-    ['C2 E2 B2', 375, 'greed'],
-    ['C5 D4 G1', 900, null],
+    ['D2 C1 F4 F2 F3 F6 F5', 600, 'gold'],
+    ['G5 E2 F4', 625, 'heal'],
+    ['D2 C2 B2', 650, 'gold'],
+    ['D3 F3', 275, 'greed'],
+    ['D4 D7 D6 D5', 1200, null],
   ]) {
     const before = s.score;
-    for (const coord of coords.split(' ')) s = move(s, coord).state;
+    for (const coord of coords.split(' ')) {
+      s = move(s, coord).state;
+      if (s.turn === 24) {
+        assert.equal(s.board[at(s, 'D6')], 'lock');
+        assert.equal(s.aim, at(s, 'C6'));
+        assert.equal(s.reply, 'interrupted');
+        assert.equal(s.replyAt, null);
+        assert.equal(s.threat, at(s, 'C1'));
+      }
+    }
     assert.equal(s.score - before, points);
     if (choice) s = G.upgrade(copy(s), choice);
   }
   assert.deepEqual([s.turn,s.score,s.peak,s.clears,s.bag.length,s.w,s.h,s.level],
-    [23,2450,900,6,16,8,7,'standard']);
-  assert.equal(s.bestStreak, 5);
+    [25,3550,1200,6,14,8,7,'standard']);
+  assert.equal(s.bestStreak, 4);
+  assert.equal(s.replyAt, at(s, 'C1'));
 });

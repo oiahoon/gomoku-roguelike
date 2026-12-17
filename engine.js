@@ -54,6 +54,7 @@ const Game = (() => {
       bag: [...Array(18).fill('normal'), 'gold', 'gold', 'anchor', 'anchor', 'lock', 'lock'],
       turn: 0, score: 0, clears: 0, lines: 0, borrow: [],
       lastBlack: null, lastWhite: null, threat: null,
+      aim: null, reply: null, replyAt: null,
       reward: false, over: null, upgrades: [], demo: false,
       skills: [], triggers: {}, peak: 0, fused: false, fusions: 0,
     };
@@ -221,13 +222,14 @@ const Game = (() => {
     const extra = hits.length ? streakBonus(s) : 0;
     const points = (lines.length * 100 + flat) * (gold ? 2 : 1) * borrowFactor * (greed ? 2 : 1) *
       (effects.includes('storm') ? 2 : 1) + extra;
-    // A black five can immediately reopen the promised white point.
+    // Resolve black's clear first. Only a surviving lock interrupts the
+    // announced move. An ordinary stone left on that point forces a replan.
     const next = s.threat;
-    const adjacent = next !== null &&
-      Math.abs(next % s.w - i % s.w) + Math.abs(Math.floor(next / s.w) - Math.floor(i / s.w)) === 1;
-    const stops = !removed.includes(i) && (next === i || (type === 'lock' && adjacent));
+    const canDisrupt = next != null && !removed.includes(i);
+    const stops = canDisrupt && type === 'lock' && (next === i || sideBySide(s, i, next));
+    const diverts = canDisrupt && type !== 'lock' && next === i;
     return { i, type, lines, length, removed, returned, net: returned - 1, points, gold,
-      borrow, strict, borrowFactor, stops, flat, effects, tiles, decay:gross - returned,
+      borrow, strict, borrowFactor, stops, diverts, flat, effects, tiles, decay:gross - returned,
       streak, streakBonus:extra };
   }
 
@@ -468,10 +470,20 @@ const Game = (() => {
     return pick;
   }
 
-  function whiteMove(s) {
-    // Commit to the displayed threat. A successful block skips this reply.
-    const i = s.threat ?? chooseWhite(s, false);
-    if (i === null || !legal(s, i, 'white')) return null;
+  function whiteMove(s, black) {
+    if (black.stops) {
+      s.reply = 'interrupted';
+      return null;
+    }
+    // Honor every still-legal forecast. Otherwise use the full current
+    // policy, including wins on the other end and urgent defensive cuts.
+    const i = legal(s, s.aim, 'white') ? s.aim : chooseWhite(s, false);
+    if (i === null) {
+      s.reply = 'blocked';
+      return null;
+    }
+    s.reply = s.aim !== null && i !== s.aim ? 'redirected' : 'played';
+    s.replyAt = i; // White's landing point survives a clear for feedback.
     s.board[i] = 'white';
     const { lines } = scan(s, i, true);
     const removed = [...new Set(lines.flat())];
@@ -515,7 +527,8 @@ const Game = (() => {
     const black = preview(state, i, slot);
     if (!black) return null;
     const s = { ...state, board: state.board.slice(), bag: state.bag.slice(),
-      borrow: [], lastWhite: null, defense: null };
+      borrow: [], lastWhite: null, defense: null,
+      aim: state.threat ?? null, reply: null, replyAt: null };
     if (s.adventure) {
       s.event = event();
       s.terrain = state.terrain.slice();
@@ -541,8 +554,11 @@ const Game = (() => {
     }
     if (s.adventure) stageReward(s, black);
     s.lastBlack = s.board[i] ? i : null;
-    if (!s.bag.length) s.over = 'empty';
-    const white = s.over ? null : whiteMove(s);
+    if (!s.bag.length) {
+      s.over = 'empty';
+      s.reply = 'ended';
+    }
+    const white = s.over ? null : whiteMove(s, black);
     let beforeExpand;
     // Resolve the existing forecast on the old board. Then grow the board,
     // even if it would otherwise be full, and only then forecast a new move.
@@ -579,6 +595,8 @@ const Game = (() => {
     }
     s.lastWhite = remap(s.lastWhite);
     s.lastBlack = remap(s.lastBlack);
+    s.aim = remap(s.aim ?? null);
+    s.replyAt = remap(s.replyAt ?? null);
     s.borrow = s.borrow.map(remap);
     if (s.adventure) {
       s.event = {...s.event, edge:side};

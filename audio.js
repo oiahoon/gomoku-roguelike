@@ -95,6 +95,23 @@ const Sfx = (() => {
       if (name === 'pick') return stone(t, 1.56, 0.18);
       if (name === 'black') return stone(t, 0.93, 0.75);
       if (name === 'white') return stone(t, 1.22, 0.56);
+      if (name === 'interrupt') {
+        // A damped low string cuts off the forecast. A rising fifth gives
+        // the turn back to black, distinct from the longer scoring cues.
+        voice(t, 1390, 0.22, 0.038, true);
+        voice(t, 146.83, 0.24, 0.18);
+        voice(t + 0.055, 587.33, 0.15, 0.34);
+        voice(t + 0.055, 1174.66, 0.049, 0.17);
+        voice(t + 0.146, 880, 0.13, 0.59);
+        voice(t + 0.146, 1760, 0.042, 0.22);
+        return;
+      }
+      if (name === 'reroute') {
+        // A quiet descending response, layered under the regular white click.
+        voice(t + 0.015, 739.99, 0.064, 0.16);
+        voice(t + 0.091, 493.88, 0.063, 0.22);
+        return;
+      }
       if (name === 'error') {
         voice(t, 220, 0.21, 0.13);
         voice(t + 0.066, 164.81, 0.18, 0.14);
