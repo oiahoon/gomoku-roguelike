@@ -1,0 +1,94 @@
+// A read-only breakdown of one black clear. Coordinates belong to the
+// placement board, before the white reply and any automatic expansion.
+const Payout = (() => {
+  'use strict';
+  const G = typeof Game !== 'undefined' ? Game : require('./engine.js');
+  const names = {
+    echo:'留影', slant:'飞星', root:'长生', seal:'镇山', edgewise:'临渊',
+    heal:'生生不息', spring:'春回', patience:'厚积薄发', cross:'回天', wind:'借东风'
+  };
+
+  function recovery(b) {
+    const has = id => b.effects.includes(id);
+    const groups = [
+      {label:'基础回收',count:Math.floor(b.removed.length*3/5)},
+      {label:'泉眼',count:b.tiles.spring}
+    ];
+    for (const [skill,count] of [['heal',b.healBonus],['spring',1],['patience',2],['cross',b.crossBonus]]) {
+      if (has(skill) && count) groups.push({label:names[skill],skill,count});
+    }
+    // The engine deducts from the combined pool. For presentation, absorb
+    // reductions in the base first, so a surviving skill can still light up.
+    // Never animate a stone that was actually lost to greed, decay or a cap.
+    const gross = groups.reduce((n,g)=>n+g.count,0);
+    const greed = Number(has('greed') && gross>0);
+    let loss = greed + b.decay;
+    for (const group of groups) {
+      const spent = Math.min(group.count,loss);
+      group.count -= spent;
+      loss -= spent;
+    }
+    return {returns:groups.filter(g=>g.count>0),returned:b.returned,
+      forge:has('forge'),greed,decay:b.decay};
+  }
+
+  function plan(b,before) {
+    if (!b?.points || !b.lines?.length) return null;
+    const steps = [];
+    let base = 0, multiplier = 1, bonus = 0;
+    function push(kind,label,value,detail) {
+      if (kind==='multiply') multiplier *= value;
+      else if (kind==='bonus') bonus += value;
+      else base += value;
+      steps.push({kind,label,value,...detail,base,multiplier,total:base*multiplier+bonus});
+    }
+
+    // Each line contributes 100 even when it has more than five stones.
+    // Round the cumulative amount so every line lands on exactly 100. A
+    // crossing is visited per line, but removals always use the engine's set.
+    for (const [line,path] of b.lines.entries()) {
+      const label = b.lines.length>1 ? '第 '+(line+1)+' 线' : path.length>5 ? '长连' : '五子连珠';
+      let paid = 0;
+      for (const [k,i] of path.entries()) {
+        const subtotal = Math.floor(100*(k+1)/path.length);
+        push('stone',label,subtotal-paid,{i,line,lineEnd:k===path.length-1});
+        paid = subtotal;
+      }
+    }
+
+    const cells = [...new Set(b.lines.flat())];
+    const piece = i => i===b.i ? b.type : before?.board?.[i];
+    const find = (...types) => cells.find(i=>types.includes(piece(i))) ?? b.i;
+    const veins = cells.filter(i=>before?.terrain?.[i]==='gold');
+    for (let k=0;k<b.tiles.gold;k++) push('add','金脉',100,{i:veins[k] ?? b.i});
+    if (b.pivotBonus) push('add','落地生根',b.pivotBonus,{i:find('temp')});
+    for (const skill of b.effects) {
+      if (!G.bonuses[skill]) continue;
+      let i = b.i;
+      if (skill==='root') i = find('anchor','temp');
+      if (skill==='seal') i = find('lock');
+      if (skill==='edgewise' && before) {
+        const {w,h} = before;
+        i = cells.find(j=>j<w || j>=w*(h-1) || j%w===0 || j%w===w-1) ?? i;
+      }
+      push('add',names[skill],G.bonuses[skill],{skill,i});
+    }
+    if (b.linkBonus) push('add',names[b.link]+'联动',b.linkBonus,{skill:b.link,i:b.i});
+    if (b.gold) push('multiply','翻倍棋',2,{i:find('gold')});
+    if (b.borrowFactor>1) {
+      const moon = b.effects.includes('moon');
+      push('multiply',moon?'揽月借位':'借位',b.borrowFactor,moon?{i:b.i,skill:'moon'}:{i:b.i});
+    }
+    if (b.effects.includes('storm')) push('multiply','破釜',2,{i:b.i,skill:'storm'});
+    if (b.effects.includes('greed')) push('multiply','贪狼',2,{i:b.i,skill:'greed'});
+    if (b.streakBonus) push('bonus',b.streak+' 连击',b.streakBonus);
+
+    // Only the black receipt is authoritative here. Stage gifts, revival,
+    // land expansion and the white tax have their own later animations.
+    const stock = recovery(b);
+    if (base*multiplier+bonus!==b.points || stock.returns.reduce((n,g)=>n+g.count,0)!==b.returned) return null;
+    return {steps,base,multiplier,bonus,total:b.points,...stock};
+  }
+  return Object.freeze({plan});
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = Payout;

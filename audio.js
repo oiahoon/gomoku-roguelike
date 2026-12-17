@@ -30,7 +30,16 @@ const Sfx = (() => {
     active.clear();
   }
 
-  function voice(start, hz, level, decay, hiss = false) {
+  function output() {
+    if (!bus) {
+      bus = ctx.createGain();
+      bus.gain.value = 0.54;
+      bus.connect(ctx.destination);
+    }
+    return bus;
+  }
+
+  function voice(start, hz, level, decay, hiss = false, group) {
     const source = hiss ? ctx.createBufferSource() : ctx.createOscillator();
     const gain = ctx.createGain();
     if (hiss) {
@@ -49,12 +58,14 @@ const Sfx = (() => {
     gain.gain.setValueAtTime(0, start);
     gain.gain.linearRampToValueAtTime(level, start + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + decay);
-    gain.connect(bus);
+    gain.connect(group ? group.out : bus);
     active.add(source);
+    group?.voices.add(source);
     source.onended = () => {
       source.disconnect();
       gain.disconnect();
       active.delete(source);
+      if (group && group.voices.delete(source) && !group.voices.size) group.out.disconnect();
     };
     source.start(start);
     source.stop(start + decay + 0.002);
@@ -113,14 +124,99 @@ const Sfx = (() => {
     });
   }
 
+  // D major pentatonic. Longer lines start lower to leave room for the
+  // multipliers. Each ending has a different upper voice or bass interval.
+  const scale = [50,52,54,57,59,62,64,66,69,71,74,76,78,81,83,86];
+  const endings = {
+    clear:[74,57], peak:[86,50,69], cross:[81,57,66],
+    rescue:[74,59,66], borrow:[81,62,69], streak:[83,59,66]
+  };
+  const priority = {return:0,stone:1,add:2,bonus:3,multiply:4,final:5};
+  const silent = () => {};
+
+  // The board supplies actual reveal times in ms, including speed changes.
+  // Keep the stronger accent when two fast reveals would sound like one.
+  function sequence(cues) {
+    if (!enabled || ctx?.state !== 'running' || !Array.isArray(cues)) return silent;
+    const events = [];
+    for (const cue of cues.filter(c => c && Object.hasOwn(priority,c.kind) &&
+        Number.isFinite(c.at) && c.at >= 0).sort((a,b)=>a.at-b.at)) {
+      const last = events.at(-1);
+      if (!last || cue.at-last.at >= 22) events.push(cue);
+      else if (priority[cue.kind] > priority[last.kind]) events[events.length-1] = cue;
+    }
+    if (!events.length) return silent;
+    let group;
+    function cancel() {
+      if (!group || group.cancelled || !group.voices.size) return;
+      group.cancelled = true;
+      // Silence only this run. The white reply or the next demo may already
+      // be playing through the shared output when a replay is interrupted.
+      const now = ctx.currentTime;
+      try {
+        group.out.gain.setValueAtTime(1,now);
+        group.out.gain.linearRampToValueAtTime(0,now+.006);
+      } catch { /* The context can close during a replay. */ }
+      for (const source of group.voices) {
+        if (active.has(source)) try { source.stop(now+.008); } catch { /* Ended. */ }
+      }
+    }
+    try {
+      const start = ctx.currentTime + .003;
+      const count = events.filter(c=>c.kind==='stone').length;
+      let pitch = count<=5 ? 5 : count<=10 ? 3 : 0;
+      let adds = 0, powers = 0, returns = 0;
+      group = {out:ctx.createGain(),voices:new Set()};
+      group.out.connect(output());
+      for (const [i,c] of events.entries()) {
+        const t = start + c.at * .001;
+        const gap = ((events[i+1]?.at ?? c.at+90)-c.at)*.001;
+        const ring = Math.min(.29,3*gap);
+        // Two partials rather than the full four-voice pluck on every
+        // stone. Shorten the tails on dense lines and rapid recoveries.
+        const note = (midi,level,decay,harmonic=.34) => {
+          const hz = 440 * 2 ** ((midi-69)/12);
+          voice(t,hz,level,decay,false,group);
+          if (harmonic) voice(t,hz*2.004,level*harmonic,decay*.42,false,group);
+        };
+        switch(c.kind) {
+          case 'stone':
+            note(scale[pitch],.081+.003*pitch,ring);
+            if (++pitch>12) pitch=8;
+            break;
+          case 'add':
+            note(scale[Math.min(13,Math.max(10,pitch)+adds++)],.115,ring,.48);
+            break;
+          case 'multiply':
+            note(scale[Math.min(14,Math.max(12,pitch+adds)+powers++)],.134,ring,.5);
+            note(c.value>=3 ? 50 : 57,.145,ring,0);
+            break;
+          case 'bonus':
+            note(83,.135,ring);
+            break;
+          case 'final': {
+            const [top,bass,fifth] = Object.hasOwn(endings,c.tone) ? endings[c.tone] : endings.clear;
+            note(top,.15,.54);
+            note(bass,.17,.45,0);
+            if (fifth) note(fifth,.082,.39,0);
+            break;
+          }
+          case 'return':
+            note(scale[10+returns++%5],.068,Math.min(.115,ring),.21);
+            break;
+        }
+      }
+      return cancel;
+    } catch {
+      cancel();
+      return silent;
+    }
+  }
+
   function play(name, quick = false) {
     if (!enabled || !ctx || ctx.state === 'closed') return;
     try {
-      if (!bus) {
-        bus = ctx.createGain();
-        bus.gain.value = 0.54;
-        bus.connect(ctx.destination);
-      }
+      output();
       const t = ctx.currentTime + 0.003;
       if (name === 'pick') return stone(t, 1.56, 0.18);
       if (name === 'black') return stone(t, 0.93, 0.75);
@@ -168,5 +264,5 @@ const Sfx = (() => {
       });
     } catch { /* Keep gameplay available if audio is interrupted. */ }
   }
-  return { unlock, play, set };
+  return { unlock, play, set, sequence };
 })();

@@ -74,7 +74,7 @@ const Moments = (() => {
     const cross=b.lines.length>1;
     const rescued=before.bag.length===1 && !after.over && after.bag.length>0;
     const tone=b.points>=1000?'peak':rescued?'rescue':cross?'cross':b.borrow?'borrow':b.streakBonus?'streak':null;
-    const title=({peak:'一手千钧',rescue:'绝境续局',cross:['','','双线齐发','三线齐发','四线齐发'][b.lines.length],
+    const title=({peak:b.points>=2000?'天元':'一手千钧',rescue:'绝境续局',cross:['','','双线齐发','三线齐发','四线齐发'][b.lines.length],
       borrow:'借位反击',streak:b.streak+' 连击'})[tone] || '五子连珠';
     const marks=[b.linkBonus && '联动 +'+b.linkBonus, b.pivotBonus && '生根 +'+b.pivotBonus,
       rescued && tone!=='rescue' && '末子续局',cross && tone!=='cross' && b.lines.length+' 线齐发',

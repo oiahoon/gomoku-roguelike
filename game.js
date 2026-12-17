@@ -622,7 +622,7 @@
   }
   const loc = (x,y) => `left:${x}%;top:${y}%`;
   let lastGrid = '';
-  function drawGrid() {
+  function drawGrid(s) {
     const key = s.w + 'x' + s.h;
     if (key === lastGrid) return;
     lastGrid = key;
@@ -642,7 +642,7 @@
       }
       ctx.stroke();
     }
-    const map = i => xy(i).map(v => v*w/100);
+    const map = i => xy(i,s).map(v => v*w/100);
     const [x0,y0] = map(0), [x1,y1] = map(s.board.length-1);
     function line(x,y,xx,yy,outer) {
       ctx.lineWidth = outer ? 4.1 : 2.65;
@@ -722,7 +722,7 @@
     }
     return hits;
   }
-  function stats() {
+  function stats(record=high(s)) {
     logbook();
     $('score').textContent = s.score.toLocaleString('en-US');
     $('stock').textContent = s.bag.length;
@@ -734,8 +734,8 @@
     $('duel').textContent = !s.goal ? '' : s.score>s.goal ? '目标 '+fmt(s.goal)+' 分　领先 '+fmt(s.score-s.goal)+' 分' :
       s.score===s.goal ? '已追平 '+fmt(s.goal)+' 分' : '目标 '+fmt(s.goal)+' 分　还差 '+fmt(s.goal-s.score)+' 分';
     $('duel').classList.toggle('passed',s.score>s.goal);
-    $('record').textContent = s.intro ? '棋手生涯' : '最高 '+fmt(high(s));
-    $('best').setAttribute('aria-label',s.intro ? '棋手生涯' : '最高 '+fmt(high(s))+' 分，查看棋手生涯');
+    $('record').textContent = s.intro ? '棋手生涯' : '最高 '+fmt(record);
+    $('best').setAttribute('aria-label',s.intro ? '棋手生涯' : '最高 '+fmt(record)+' 分，查看棋手生涯');
     $('best').disabled = busy || s.demo;
     stageUI();
     $('best').style.visibility = s.demo ? 'hidden' : '';
@@ -757,7 +757,7 @@
   function render() {
     pendingAt = hover = null;
     $('effects').replaceChildren();
-    drawGrid(); paint(); stats(); status();
+    drawGrid(s); paint(); stats(); status();
   }
   function clearHover() {
     pendingAt = null;
@@ -856,7 +856,26 @@
       }
     }
   }
-  async function settle(result, white = false, award = null) {
+  // Play the same counted score in normal games, trials and the gallery.
+  // The receipt was saved before this starts. A presentation failure must
+  // never cancel a legal move, replay it twice, or swallow the white reply.
+  async function countScore(before,black,award,options={}) {
+    const plan=Payout.plan(black,before);
+    if(!plan) return false;
+    await Bloom.play({before,black,award,plan,board,host:$('effects'),score:$('score'),
+      stock:$('stock'),clears:$('clears'),tray:$('inscriptions'),xy:i=>xy(i,before),
+      skillCue:args=>skillCue({...args,state:before,quick:options.quick??quick}),quick,reduce:reduce.matches,...options});
+    return true;
+  }
+  async function settle(result, white = false, award = null, record = false) {
+    if(!white && award) {
+      try {
+        if(await countScore(s,result,award,{record})) return;
+      } catch(err) {
+        console.warn('Using compact settlement',err);
+        $('effects').replaceChildren();
+      }
+    }
     const {lines, removed, points, borrow, gold, returned} = result;
     if (!lines.length) return;
     if (!white) slotGlow(result.effects);
@@ -921,6 +940,9 @@
       return;
     }
     const {state:next,black:b,white:w} = move;
+    const previousRecord=high(s);
+    const peak=!s.demo && !s.intro && b.points ? career.best(Journey.mode(s))?.peak : 0;
+    const newPeak=!!peak && b.points>Math.max(peak,s.peak||0);
     if (b.points) {
       next.receipt = {turn:next.turn, i, w:s.w, count:b.lines.length, flat:b.flat, pivotBonus:b.pivotBonus, link:b.link, linkBonus:b.linkBonus, points:b.points,
         gold:b.gold, borrowFactor:b.borrowFactor, effects:b.effects, streakBonus:b.streakBonus,returned:b.returned,tiles:b.tiles,decay:b.decay};
@@ -940,7 +962,7 @@
       persist(); // atomic checkpoint before optional animation
     }
     lastNotice = null;
-    stats();
+    stats(previousRecord);
     try {
       const placed = {...before,board:before.board.slice(),borrow:[],lastBlack:i,threat:null};
       placed.board[i] = b.type;
@@ -958,9 +980,12 @@
           const cause=[rewardsText(b),...award.sources,b.streakBonus && '连击 +'+b.streakBonus].filter(Boolean).join(' · ');
           lastNotice=[award.title+' · +'+fmt(b.points),cause || '回收 '+b.returned+' 颗棋子。','spark'];
         }
+        // Don't reveal the final total in the notice before the last beat.
+        phase('连五计分',b.lines.length>1 ? b.lines.length+' 条线 · 交点只回收一次' :
+          '连成 '+b.lines[0].length+' 子 · 每条线 100 分','spark');
+        await wait(80);
+        await settle(b,false,award,newPeak);
         phase(...lastNotice);
-        await wait(100);
-        await settle(b,false,award);
         $('score').textContent = next.score.toLocaleString('en-US');
         if (!reduce.matches) $('score').animate?.([
           {color:'#fffdea',textShadow:'0 0 22px #f8c163',transform:'scale(1.08)'},
@@ -1523,7 +1548,7 @@
     save('seenVersion',Updates.version);
     versionLink.classList.remove('fresh');
     modal('版本更新',Updates.html()+row(action('back',viaRules?'返回玩法':'返回棋局'),s.demo?'':action('career','棋手生涯'),
-      action('last','试试绝境借位',true)),{back:viaRules?rules:close,career:()=>careerPanel(Journey.mode(s),()=>updates(viaRules)),last:()=>startDrill('last')});
+      action('show','结算演示',true)),{back:viaRules?rules:close,career:()=>careerPanel(Journey.mode(s),()=>updates(viaRules)),show:()=>openShow('skills',true)});
   }
   versionLink.onclick=e=>{
     if(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -1531,7 +1556,8 @@
   };
   function rules() {
     if (busy) return;
-    modal('弈境 · 玩法',`<button class="release-link" data-act="updates">${icon('journal')}v${Updates.version} · 查看更新记录</button><div class="preferences">
+    modal('弈境 · 玩法',`<button class="release-link" data-act="updates">${icon('journal')}v${Updates.version} · 查看更新记录</button>
+    <button class="release-link show-link" data-act="show">${icon('spark')}结算演示</button><div class="preferences">
       <label><input id="quick" type="checkbox" ${quick?'checked':''}><span>快节奏<small>缩短应手和结算动画</small></span></label>
       <label><input id="confirmMove" type="checkbox" ${confirmMove?'checked':''}><span>落子确认<small>先预览，再点原位落子</small></span></label>
     </div>
@@ -1572,7 +1598,7 @@
     <p><strong>炼棋</strong>　可用手中两颗普通棋合成一颗特殊棋，不占回合，连五后恢复机会。试炼局使用固定棋谱，暂停成长和炼棋。</p>
     </details>
     <p class="note">默认轻点落子，长按可滑动预览，松开不落子。开启落子确认后，点别处可换预览位置。键盘用 1–3 选棋、方向键移动、回车直接落子。设置和进度保存在当前浏览器。</p>`+
-    row(action('close','继续下棋',true)),{updates:()=>updates(true),last:()=>startDrill('last'),link:()=>startDrill('link'),tide:()=>startDrill('tide'),skills:()=>startDrill('skills'),peak:()=>startDrill('peak'),chain:()=>startDrill('chain'),practice:()=>lockTrial(),demo:()=>newRun(Game.demo()),close});
+    row(action('close','继续下棋',true)),{updates:()=>updates(true),show:()=>openShow('plain',true),last:()=>startDrill('last'),link:()=>startDrill('link'),tide:()=>startDrill('tide'),skills:()=>startDrill('skills'),peak:()=>startDrill('peak'),chain:()=>startDrill('chain'),practice:()=>lockTrial(),demo:()=>newRun(Game.demo()),close});
     $('coach').onchange = e => {
       coach=e.target.checked;
       if (!coach && shapeNotice===lastNotice) lastNotice=null;
@@ -1864,6 +1890,10 @@
   });
   board.onfocusout = clearHover;
   document.addEventListener('keydown',e=>{
+    if(gallery) {
+      if(e.key==='Escape') leaveShow();
+      return;
+    }
     if(dlg.open || e.ctrlKey || e.metaKey || e.altKey || busy) return;
     if(e.key==='Escape' && mode){undo();return}
     if(e.key==='Escape') {clearHover();return}
@@ -1879,6 +1909,144 @@
     cell(focusAt).tabIndex=-1;focusAt=j;cell(j).tabIndex=0;
     cell(j).focus({preventScroll:true});
   });
+  // The gallery borrows only the board and its HUD. Keep s, undo history,
+  // tutorials, reward prompts and progression completely separate.
+  let gallery=null;
+  function showURL(id) {
+    try {
+      const url=new URL(location.href);
+      if(id) url.searchParams.set('showcase',id);
+      else url.searchParams.delete('showcase');
+      history.replaceState(null,'',url);
+    } catch { /* Local previews may disallow history changes. */ }
+  }
+  function showBoard(item) {
+    const {before,move}=Showcase.scene(item.id), b=move.black;
+    const placed={...before,board:before.board.slice(),lastBlack:b.i,threat:null,borrow:[]};
+    placed.board[b.i]=b.type;
+    $('effects').replaceChildren();
+    drawGrid(before);paint(placed,null,true);
+    $('scoreLabel').textContent='本手得分';
+    $('score').textContent='0';
+    $('stock').textContent=before.bag.length;
+    $('stock').classList.toggle('low',before.bag.length<=5);
+    $('clears').textContent=before.clears;
+    $('turn').textContent=before.turn+1;
+    $('build').hidden=false;
+    $('build').disabled=true;
+    $('build').setAttribute('aria-label','演示棋诀');
+    $('build').classList.remove('await');
+    $('inscriptions').classList.toggle('compact',before.skills.length>3);
+    $('inscriptions').innerHTML=before.skills.length ? before.skills.map(id=>
+      '<span class="charm" data-ability="'+id+'">'+sigil(id)+'<span>'+skillName(id)+'</span></span>').join('') :
+      '<span class="empty-skill">本手无棋诀加成</span>';
+    $('sceneNumber').textContent=coord(b.i,before.w)+' 落子';
+    $('sceneNote').textContent=item.caption;
+    const target=cell(b.i);
+    target.classList.add('show-target');
+    for(const id of new Set(b.lines.flat())) cell(id).classList.add('show-line');
+    return {placed,move,before};
+  }
+  function showReady(item) {
+    gallery.item=item;
+    showURL(item.id);
+    for(const btn of $('sceneList').children)
+      btn.setAttribute('aria-pressed',String(btn.dataset.scene===item.id));
+    showBoard(item);
+    $('watch').innerHTML=icon('spark')+'播放结算';
+    $('showSpeed').textContent=reduce.matches?'静态':gallery.speed==='normal'?'常速':gallery.speed==='slow'?'慢放':'快速';
+    $('showSpeed').disabled=reduce.matches;
+  }
+  function openShow(id,autoplay=false) {
+    if(busy || gallery) return;
+    const item=Showcase.list.find(x=>x.id===id);
+    if(!item) return;
+    close();clearHover();
+    gallery={item,mode,speed:quick?'quick':'normal',controller:null};
+    mode='';busy=true;
+    document.body.classList.add('showtime');
+    $('theater').hidden=$('leaveShow').hidden=false;
+    board.inert=true;
+    $('sceneList').innerHTML=Showcase.list.map(({id,title},idx)=>
+      '<button data-scene="'+id+'"><small>0'+(idx+1)+'</small><span>'+title+'</span></button>').join('');
+    showReady(item);
+    $('watch').focus({preventScroll:true});
+    if(autoplay) playShow();
+  }
+  async function playShow() {
+    if(!gallery || gallery.controller) return;
+    Sfx.unlock();
+    const controller=gallery.controller=new AbortController();
+    const {signal}=controller, {item,speed}=gallery;
+    const {placed,before,move}=showBoard(item), b=move.black;
+    const plan=Payout.plan(b,before);
+    $('watch').innerHTML=icon('cancel')+'停止播放';
+    $('showSpeed').disabled=true;
+    $('sceneNote').textContent=item.caption;
+    paint(placed,b.i,true);
+    $('stock').textContent=before.bag.length-1;
+    Sfx.play('black');
+    try {
+      await wait(80);
+      if(signal.aborted) return;
+      const award=Moments.explain(b,before,move.state);
+      const played=await countScore(before,b,award,{signal,slow:speed==='slow',quick:speed==='quick',hold:true});
+      if(signal.aborted) return;
+      if(!played) throw Error('Missing breakdown');
+      // Freeze the scoring position without advancing white or saving a move.
+      for(const i of new Set(b.lines.flat())) cell(i).classList.add('show-line');
+      const terms=plan.steps.filter(e=>e.lineEnd || e.kind!=='stone').map(e=>fmt(e.total));
+      $('sceneNote').textContent=(terms.length>1?terms.join(' → '):fmt(b.points)+' 分')+'　·　回收 '+b.returned+' 颗';
+      $('watch').innerHTML=icon('new')+'再次播放';
+    } catch(err) {
+      console.warn('Could not show scoring',err);
+      if(!signal.aborted) {
+        $('sceneNote').textContent='演示未完成，请重新播放。';
+        $('watch').textContent='重新播放';
+      }
+    } finally {
+      if(!signal.aborted) {
+        gallery.controller=null;
+        $('showSpeed').disabled=reduce.matches;
+      }
+    }
+  }
+  async function stopShow() {
+    const previous=gallery;
+    if(!previous?.controller) return;
+    previous.controller.abort();
+    previous.controller=null;
+    // Let the shared animation clean up its nodes before restoring the HUD.
+    await Promise.resolve();
+  }
+  async function leaveShow() {
+    if(!gallery) return;
+    await stopShow();
+    mode=gallery.mode;
+    gallery=null;
+    document.body.classList.remove('showtime');
+    $('theater').hidden=$('leaveShow').hidden=true;
+    board.inert=false;
+    busy=false;showURL(null);
+    render();checkDialog();
+    if(!dlg.open) $('rules').focus({preventScroll:true});
+  }
+  $('leaveShow').onclick=leaveShow;
+  $('sceneList').onclick=async e=>{
+    const item=Showcase.list.find(x=>x.id===e.target.closest('button')?.dataset.scene);
+    if(!item) return;
+    await stopShow();
+    showReady(item);playShow();
+  };
+  $('watch').onclick=async()=>{
+    if(!gallery.controller) return playShow();
+    await stopShow();showReady(gallery.item);
+  };
+  $('showSpeed').onclick=()=>{
+    gallery.speed=({normal:'slow',slow:'quick',quick:'normal'})[gallery.speed];
+    showReady(gallery.item);playShow();
+  };
+
   sound();render();
   // A shared position only opens a prompt. Refresh should resume the run.
   const params = new URLSearchParams(location.search);
@@ -1887,7 +2055,8 @@
   const careerLink=params.get('career')==='1';
   const demoLink = ['1','lock','peak','chain','borrow','skills','link','tide','last'].includes(params.get('tutorial'));
   const rankLink = ['journey','daily'].includes(params.get('rank'));
-  if (request || demoLink || params.get('mode')==='adventure' || rankLink || updatesLink || careerLink) {
+  if(Showcase.list.some(x=>x.id===params.get('showcase'))) openShow(params.get('showcase'));
+  else if (request || demoLink || params.get('mode')==='adventure' || rankLink || updatesLink || careerLink) {
     if (request?.adventure) journeyMenu(request);
     else if (request) classicMenu(request);
     else if (demoLink && params.get('tutorial')==='lock') lockTrial();

@@ -1,0 +1,41 @@
+'use strict';
+// node scripts/settlement.cjs [seeds per starter and policy]
+const assert = require('node:assert/strict');
+const G = require('../engine.js'), Payout = require('../payout.js');
+const Moments = require('../moments.js'), Bloom = require('../bloom.js');
+const {select,upgrade} = require('./adventure.cjs');
+const seeds = Number(process.argv[2] ?? 125);
+const times = [];
+let turns=0, runs=0;
+
+function run(seed,starter,survival) {
+  let state=G.adventure(seed,starter);
+  while(!state.over) {
+    assert(state.turn<300);
+    const {s:before,move}=select(state,survival);
+    const {state:next,black:b}=G.play(before,move.i,move.slot);
+    const plan=Payout.plan(b,before);
+    if(!b.points) assert.equal(plan,null);
+    else {
+      assert.equal(plan.steps.at(-1).total,next.score-before.score);
+      assert.equal(plan.total,b.points);
+      const clock=Bloom.timeline(plan,Moments.explain(b,before,next));
+      assert(clock.duration<1900);
+      assert.equal(clock.items.filter(x=>x.kind==='land').length,b.returned);
+      assert.equal(clock.items.filter(x=>x.kind==='stone').length,b.lines.flat().length);
+      times.push(clock.duration);
+    }
+    turns++;
+    state=next.reward?upgrade(next,survival):next;
+  }
+  runs++;
+}
+
+for(const starter of ['plain','gold','lock','anchor']) {
+  for(const survival of [false,true]) {
+    for(let seed=1;seed<=seeds;seed++) run(seed,starter,survival);
+  }
+}
+times.sort((a,b)=>a-b);
+console.log({runs,turns,clears:times.length,p50ms:times[Math.floor(times.length*.5)],
+  p95ms:times[Math.floor(times.length*.95)],maxMs:times.at(-1)});

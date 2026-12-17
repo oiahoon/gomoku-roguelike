@@ -95,7 +95,7 @@ const SkillFX = (() => {
     }).join('');
   }
 
-  function show({host,state,xy,marks={},sigil,skillName,piece,result,event,learned,quick=false,reduce=false}) {
+  function show({host,state,xy,marks={},sigil,skillName,piece,result,event,learned,boardOnly=false,quick=false,reduce=false}) {
     if (!host || !state) return 0;
     const b=result||{},e=event||{};
     let ids=[];
@@ -121,6 +121,7 @@ const SkillFX = (() => {
     }
     // Replace only the visible content of the skill strip. No popups compete
     // with the score banner, and the original button stays usable.
+    if(boardOnly) return ms;
     const tray=document.getElementById('inscriptions');
     if(ids.length && tray) {
       tray.querySelector('.skill-tally')?.remove();

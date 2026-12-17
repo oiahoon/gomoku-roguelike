@@ -1,10 +1,10 @@
-# 弈境 · 血战五子棋 v1.10.0
+# 弈境 · 血战五子棋 v1.11.0
 
-[开始游戏](https://gomoku.miaowu.org/) · [绝境借位](https://gomoku.miaowu.org/?tutorial=last) · [借势回春](https://gomoku.miaowu.org/?tutorial=link) · [棋手生涯](https://gomoku.miaowu.org/?career=1) · [版本更新](https://gomoku.miaowu.org/?updates=1) · [顺水推舟](https://gomoku.miaowu.org/?tutorial=tide) · [棋诀共鸣](https://gomoku.miaowu.org/?tutorial=skills) · [山海行](https://gomoku.miaowu.org/?mode=adventure) · [今日挑战](https://gomoku.miaowu.org/?daily=today) · [冒险总榜](https://gomoku.miaowu.org/?rank=journey) · [每日榜](https://gomoku.miaowu.org/?rank=daily) · [教学局](https://gomoku.miaowu.org/?tutorial=1)
+[开始游戏](https://gomoku.miaowu.org/) · [结算演示](https://gomoku.miaowu.org/?showcase=skills) · [绝境借位](https://gomoku.miaowu.org/?tutorial=last) · [借势回春](https://gomoku.miaowu.org/?tutorial=link) · [棋手生涯](https://gomoku.miaowu.org/?career=1) · [版本更新](https://gomoku.miaowu.org/?updates=1) · [顺水推舟](https://gomoku.miaowu.org/?tutorial=tide) · [棋诀共鸣](https://gomoku.miaowu.org/?tutorial=skills) · [山海行](https://gomoku.miaowu.org/?mode=adventure) · [今日挑战](https://gomoku.miaowu.org/?daily=today) · [冒险总榜](https://gomoku.miaowu.org/?rank=journey) · [每日榜](https://gomoku.miaowu.org/?rank=daily) · [教学局](https://gomoku.miaowu.org/?tutorial=1)
 
 一款浏览器里的单人五子棋 Roguelike。你执黑棋，连成五子就能得分、清线、回收棋子。白棋也会连五。你可以提前封住它，或者等它清线，借腾出的空位反击。棋子耗尽且无法补充，或轮到你时无处可下，本局结束。
 
-## 从 v0.5 到 v1.10
+## 从 v0.5 到 v1.11
 
 | 版本 | 变化 |
 | --- | --- |
@@ -23,6 +23,23 @@
 | v1.8 | 棋逢对手。白棋随境界轮换攻势、截路和稳守三种打法。 |
 | v1.9 | 棋手生涯。分模式记录个人最佳成绩，支持同盘再战，新增前三手引导和分步计分。 |
 | v1.10 | 绝境借位。高手白棋在僵局中加强抢攻，调整后期补给，开放两手借位试炼与可选的快速收官。 |
+| v1.11 | 落子生花。逐颗计分，棋诀和倍率依次触发，按实际回收量飞回余子栏，新增五组演示。 |
+
+## v1.11 · 落子生花
+
+从「玩法」或版本更新进入[结算演示](https://gomoku.miaowu.org/?showcase=skills)，点「播放结算」。点击场景名会直接播放，速度键在常速、慢放、快速间轮换。返回棋局或按 Esc 继续原局。演示只展示黑棋结算，播完保留连线位置，供你对照分数。演示不推进原局、写入成绩或提交排行。
+
+- **逐颗计分**　普通五连每颗 20 分，六子以上按整条线分配 100 分。多线从交点分别计分，移除和回收只算一次。随后计入地形、棋诀、倍率和连击。总分和余子按各自到账时间变化。
+- **单手高分**　单手达到 1,000 分显示「一手千钧」，2,000 分起显示「天元」。超过该模式已有生涯单手纪录和本局先前最高分时，额外亮出「单手新高」。正式计分、白棋和排行榜规则沿用 v1.10。
+- **节奏**　普通五连演示用时约 0.84 秒，复杂结算控制在 1.9 秒以内。实战可在「玩法」开启快节奏。系统开启减少动态效果时直接展示算式与回收数。演示切换速度不更改实战设置。
+
+| 演示 | 落点与结算过程 | 回收 |
+| --- | --- | ---: |
+| [五子连珠](https://gomoku.miaowu.org/?showcase=plain) | F4 · 五颗各 20 分，合计 100 分 | 3 颗 |
+| [双线齐发](https://gomoku.miaowu.org/?showcase=cross) | D4 · 竖线和斜线各 100 分 | 5 颗 |
+| [棋诀共鸣](https://gomoku.miaowu.org/?showcase=skills) | D4 · 双线与留影加分，再由翻倍棋和揽月加倍，(200 + 100) × 2 × 3 = 1,800 | 7 颗 |
+| [一手千钧](https://gomoku.miaowu.org/?showcase=peak) | E3 · 两处金脉，(100 + 200) × 2 × 2 = 1,200 | 2 颗 |
+| [绝境续局](https://gomoku.miaowu.org/?showcase=rescue) | C7 · 最后一颗连成七子，(100 + 150) × 2 = 500 | 7 颗 |
 
 ## v1.10 · 绝境借位
 
@@ -33,7 +50,7 @@
 
 ## v1.9 · 棋手生涯
 
-点击标题旁的版本号，或打开「玩法 → 查看更新记录」。金色圆点表示本机尚未看过当前版本。弹窗内可展开往期更新，或进入两手试炼。打开更新记录不会替换进度。
+点击标题旁的版本号，或打开「玩法 → 查看更新记录」。金色圆点表示本机尚未看过当前版本。弹窗内可展开往期更新，或进入结算演示。打开更新记录不会替换进度。
 
 - **看纪录，挑战自己**　点「最高」或进入[棋手生涯](https://gomoku.miaowu.org/?career=1)。山海行、每日挑战、休闲、标准和高手分别记录终局最高分、单手最高分和最多连五次数。冒险另记最长连击，自由对局另记最多手数。各项独立取最高值。「再战纪录局」以终局最高分为目标，确认开局后才替换当前进度。
 - **本机记录**　生涯从 v1.9 起汇总正式终局，保留原有历史最高分，后者包含未结束的对局。每日生涯跨日期比较，往日开局仅供本机挑战。教学和试炼不计入。生涯保存在当前浏览器，清除网站数据会清除记录。
@@ -64,7 +81,7 @@
 - [一手千钧](https://gomoku.miaowu.org/?tutorial=peak)　翻倍棋下 G5，放行白棋。白棋清线后，普通棋下 E3，沿 C1 至 G5 的斜线借位。两处金脉叠加翻倍棋和借位，得分为 `(100 + 200) × 2 × 2 = 1,200`。
 - [连续阻断](https://gomoku.miaowu.org/?tutorial=chain)　用封锁棋下 F2，再用下一颗封锁棋下 A7。白棋连续停手。试试悔掉第二手，改用普通棋比较结果。
 
-翻倍棋、封锁棋、永恒棋和留场棋各有落子特效。棋诀触发时，棋盘短暂标记相关落点，棋诀栏同步提示加分、倍率或补给。动效与原有结算同时播放。
+翻倍棋、封锁棋、永恒棋和留场棋各有落子特效。棋诀触发时，棋盘短暂标记相关落点，棋诀栏同步点亮，结算条显示加分、倍率或补给。
 
 一手破千、多线连五、末子续局、借位和连击各有专属动效与音色。可以开启快节奏或跟随系统减少动态效果。点棋盘下方的应手记录打开手记，可查看白棋的防守意图、回看清线前的棋形和得分算式，或从本局最佳一手前后切换。回看使用原来的棋盘尺寸与坐标，不改变进度。邀请好友时，战绩图可以切换成最佳一手。
 
@@ -306,7 +323,11 @@ LEVELS=1 TACTICAL=1 node scripts/balance.cjs 500
 - `turns.js`、`turns.css` 应手记录与白棋意图。
 - `moments.js`、`moments.css` 两手试炼、连五棋形还原与得分拆解。
 - `skill-fx.js`、`skill-fx.css` 棋诀与特殊棋子的局部特效及收益提示。
-- `highlights.js`、`highlights.css` 高光回合的结算动画。
+- `payout.js` 根据引擎结算拆出各步得分和实际回收。
+- `bloom.js`、`bloom.css` 统一调度逐颗计分、滚分、回收与弦音。
+- `showcase.js` 从真实开局或试炼重新生成演示。
+- `scripts/settlement.cjs` 逐手核对结算动画与引擎结果，统计演出时长。
+- `highlights.js`、`highlights.css` 结算明细无法还原时的备用动画。
 - `audio.js` 用 Web Audio 合成棋子和结算音效。
 - `rank.js` 访客凭据、在线排行请求与错误提示。
 - `replay.js` 将最终走法编码，按相同规则重建整局并核分。
