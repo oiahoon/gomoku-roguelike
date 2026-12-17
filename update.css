@@ -80,3 +80,8 @@
   .journey main{padding-block:0 4px}
 }
 .option .link-tip{display:block;margin-top:4px;color:#8ce4cc;font-size:12px;line-height:1.5}
+.manual{border-top:1px solid #adc9b52b;margin:0}
+.manual summary{padding:13px 0;cursor:pointer;color:var(--gold);font-size:15px}
+.manual[open]{padding-bottom:14px}
+.manual[open] summary{padding-bottom:4px}
+.opponent{background:#bdecdd0a;border-left:2px solid #8bdbc3;padding:10px 13px}

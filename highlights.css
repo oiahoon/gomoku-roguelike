@@ -53,8 +53,9 @@
   .ink-fleck{animation:ink-scatter calc(var(--beat)*.53) ease-out calc(var(--beat)*.26) both}
   .ink-star{animation:ink-star calc(var(--beat)*.48) ease-out calc(var(--beat)*.22) both}
   .ink-award.animated .ink-band{animation:ink-unroll var(--beat) ease-out both}
-  .ink-award.animated:not(.swift) .ink-mult{animation:ink-rise var(--beat) ease-out both}
-  .ink-award.animated:not(.swift) .ink-extra{animation:ink-rise var(--beat) ease-out calc(var(--beat)*.07) both}
+  .ink-award.animated:not(.swift) .ink-sum :is(.ink-mult,.ink-extra){
+    animation:ink-rise 105ms ease-out calc(95ms + var(--step)*78ms) both
+  }
   .ink-award.animated:not(.swift) .ink-value{animation:ink-strike var(--beat) ease-out both}
 }
 @keyframes ink-inward{
@@ -87,8 +88,12 @@
   26%,100%{opacity:1;transform:none}
 }
 @keyframes ink-strike{
-  0%,27%{opacity:0;transform:scale(.58)}
-  42%{opacity:1;transform:scale(1.07)}
+  0%,35%{opacity:0;transform:scale(.58)}
+  44%{opacity:1;transform:scale(1.07)}
   46%{color:#fff;transform:scale(1.08)}
   55%,100%{opacity:1;transform:scale(1)}
 }
+
+.ink-sum{flex-wrap:wrap;justify-content:center;row-gap:.15em;font-variant-numeric:tabular-nums}
+.ink-sum span{white-space:nowrap}
+.ink-award[data-tone=clear]{--paper:#fff2b2;--rim:#dfb968;--wash:#195148}

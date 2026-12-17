@@ -178,3 +178,17 @@ test('ordinary replies and incomplete coordinates do not play cues or delay inpu
   assert.equal(impact.show({kind:'interrupted',to:[12,12]}),0);
   assert.equal(host.children.length + timers.length + sounds.length,0);
 });
+
+test('highlight reveals individual multipliers in order and keeps a compact accessible alternative',()=>{
+  const fx=load('highlights.js','Highlights',{document:{createElement:()=>({ ...new Element(),dataset:{},append:Element.prototype.append,setAttribute:Element.prototype.setAttribute })}});
+  const black={i:3,lines:[[0,1,2,3,4]],returned:3,gold:true,borrowFactor:2,effects:[]};
+  const points={tone:'peak',title:'一手千钧',base:250,multiplier:4,bonus:25,total:1025};
+  for(const [quick,reduce,ms] of [[false,false,1250],[true,false,620],[false,true,500]]) {
+    const host=new Element();
+    assert.equal(fx.show({host,black,points,xy:i=>[10*i,25],quick,reduce}),ms);
+    const band=host.children[0].children[0], sum=band.children[1];
+    assert.deepEqual(sum.children.map(x=>x.textContent),['250',...(quick||reduce?['× 4']:['× 2','× 2']),'+ 25','回收 3 颗']);
+    assert.equal(band.children[2].textContent,'+1,025');
+    assert.equal(host.children[0].className.includes('animated'),!reduce);
+  }
+});

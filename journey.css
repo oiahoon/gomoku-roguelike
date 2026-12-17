@@ -1,0 +1,28 @@
+/* Retain the score panel's grid and typography, including narrow phones. */
+#best{padding:0;gap:inherit;min-height:32px;margin-block:-6px;white-space:nowrap;color:inherit}
+#best #record{text-decoration:underline;text-underline-offset:3px;text-decoration-color:#ebc88580}
+#best:hover #record,#best:focus-visible #record{color:#ffe8b8;text-decoration-color:currentColor}
+.career-line{display:flex;flex-wrap:wrap;justify-content:space-between;text-align:left;gap:5px 10px;width:100%;padding:7px 0 0;font-size:14px;color:#daeadc}
+.career-line span{display:inline-flex;align-items:center;gap:6px;color:var(--gold)}
+.career-line .surpassed{color:#98f3cd}
+.career-modes,.career-metrics{display:flex;align-items:stretch}
+.career-modes{border-bottom:1px solid #bfd5be40;margin:0 0 14px}
+.career-modes button{font-size:14px;flex:1;padding:0;white-space:nowrap;color:var(--dim);border-radius:0}
+.career-modes button[aria-pressed=true]{color:#ffda90;box-shadow:inset 0 -2px var(--gold)}
+.career-peak{padding:15px 18px;border-radius:8px;border:1px solid #c2aa745e;background:linear-gradient(95deg,#052324f2,#0b2d2c96 58%,#0b202231),url('mountains.webp') center 53% / cover;text-shadow:0 1px 5px #001617}
+.career-peak h3{margin:0;font:600 15px/1.4 var(--serif);letter-spacing:.1em;color:#ffdf9e}
+.career-peak b{display:block;color:#ffe3ab;font-size:clamp(32px,10vw,44px);margin:5px 0}
+.career-peak p,.career-history{font-size:14px}
+.career-metrics{justify-content:space-around;margin:18px 0;color:var(--dim);font-size:14px}
+.career-metrics span{flex:1;text-align:center}
+.career-metrics span+span{border-left:1px solid #d5c18d46}
+.career-metrics b{display:block;margin-top:5px;color:#ffe4ac;font-size:23px}
+@media(max-width:860px){
+  #best{min-height:30px;margin-block:-7px}
+  #best .inspect{display:none}
+}
+@media(max-width:379px){
+  .career-modes button,.career-metrics,.career-history{font-size:13px}
+  .career-peak{padding:12px}
+  .career-metrics b{font-size:19px}
+}

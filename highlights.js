@@ -43,7 +43,7 @@ const Highlights = (() => {
     const [x,y] = xy(black.i);
     const root = document.createElement('div');
     root.className = 'ink-award'+(reduce?'':' animated')+(quick?' swift':'');
-    root.dataset.tone = points.tone;
+    root.dataset.tone = points.tone || 'clear';
     root.setAttribute('aria-hidden','true');
     root.style.setProperty('--beat',ms+'ms');
     if (!reduce) gather(root,black,xy,x,y,points.tone);
@@ -61,12 +61,25 @@ const Highlights = (() => {
       </svg>`;
     add(band,'strong','ink-name',points.title);
     const sum = add(band,'div','ink-sum');
+    // Stepped reveal fits in the existing audio beat. Keep the combined
+    // multiplier for short, motion-reduced and very busy receipts.
+    const factors = [black.gold && 2, black.borrowFactor>1 && black.borrowFactor,
+      black.effects?.includes('storm') && 2, black.effects?.includes('greed') && 2].filter(Boolean);
+    const split = !quick && !reduce && factors.length<=3 &&
+      factors.reduce((n,f)=>n*f,1)===points.multiplier;
+    const parts = split ? factors : points.multiplier>1 ? [points.multiplier] : [];
     add(sum,'span','ink-base',format(points.base));
-    if (points.multiplier>1) add(sum,'span','ink-mult','× '+format(points.multiplier));
-    if (points.bonus>0) add(sum,'span','ink-extra','+ '+format(points.bonus));
+    let step=0;
+    const reveal = (cls,value) => {
+      const term=add(sum,'span',cls,value);
+      term.style.setProperty('--step',++step);
+    };
+    for(const f of parts) reveal('ink-mult','× '+format(f));
+    if (points.bonus>0) reveal('ink-extra','+ '+format(points.bonus));
     add(sum,'span','ink-recovered','回收 '+black.returned+' 颗');
     add(band,'b','ink-value','+'+format(points.total));
-    if (points.subtitle) add(band,'div','ink-caption',points.subtitle);
+    const caption=points.subtitle || (black.flat ? '连五 '+black.lines.length*100+' · 加成 +'+black.flat : '');
+    if (caption) add(band,'div','ink-caption',caption);
     host.append(root);
     return ms;
   }

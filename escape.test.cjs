@@ -51,3 +51,35 @@ test('the announced reply and distinct open ends are safe setups even without fu
   t.board[0]=null;t.board[3]='normal';
   verify(t,'fork');
 });
+test('a publicly visible borrow can replace a paid lock even with only three stones',()=>{
+  const s=line();
+  s.board.fill(null);
+  for(const i of [2,9,16,23]) s.board[i]='white';
+  s.threat=30;
+  for(const i of [28,29,31]) s.board[i]='normal';
+  verify(s,'borrow');
+  const h=I.escape(s);
+  assert.equal(h.i,32);
+  assert.equal(h.ends[0],I.setup(s,h.i,h.slot).i);
+  const next=G.play(s,h.i,h.slot).state;
+  assert.equal(G.preview(next,h.ends[0]).points,h.points);
+});
+test('interrupt advice needs a playable, surviving lock and an actual white reply',()=>{
+  const s=line();
+  s.threat=35; s.bans[35]='black';
+  for(const i of [14,21,28,42]) s.board[i]='white';
+  assert.deepEqual(I.interrupts(s),[]);
+  assert.deepEqual(I.interrupts(G.fuse(s,'lock')),[36]);
+  s.bag[2]='lock';
+  assert.deepEqual(I.interrupts(s),[36]);
+  s.bag=['lock'];
+  assert.deepEqual(I.interrupts(s),[]);
+  s.skills=['revive'];
+  assert.deepEqual(I.interrupts(s),[36]);
+  s.board[36]='normal';
+  assert.deepEqual(I.interrupts(s),[]);
+  for(const i of [37,38,39,40]) s.board[i]='normal';
+  s.board[36]=null;
+  assert(G.preview(s,36).points);
+  assert.deepEqual(I.interrupts(s),[]);
+});

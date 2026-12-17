@@ -180,8 +180,31 @@ const Insight = (() => {
         }
       }
     }
+    // Keep the two-step prompt and the hover preview in agreement. Before
+    // spending a stone on fusion, try the visible hand against the forecast.
+    if (best && s.threat!=null) {
+      let alt=null;
+      const consider=(i,slot)=>{
+        const p=setup(s,i,slot);
+        if(p && (!alt || p.points>alt.points))
+          alt={i,slot,type:hand[slot],fuse:false,kind:'borrow',ends:[p.i],points:p.points};
+      };
+      if(!best.fuse) consider(best.i,best.slot);
+      else for(let slot=0;slot<hand.length;slot++) {
+        if(hand.indexOf(hand[slot])!==slot) continue;
+        for(let i=0;i<s.board.length;i++) if(G.legal(s,i)) consider(i,slot);
+      }
+      if(alt) return alt;
+    }
     return best;
   }
-  return Object.freeze({borrow,setup,last,shape,escape});
+
+  function interrupts(s) {
+    const p=s.threat, k=s.bag.slice(0,3).indexOf('lock');
+    if(p==null || k<0 || (s.bag.length===1 &&
+        !(s.adventure && s.skills.includes('revive') && !s.revived))) return [];
+    return [p,p-1,p+1,p-s.w,p+s.w].filter(i=>G.preview(s,i,k)?.stops);
+  }
+  return Object.freeze({borrow,setup,last,shape,escape,interrupts});
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Insight;

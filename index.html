@@ -7,15 +7,16 @@
   <meta name="description" content="弈境 · 单人血战五子棋。连五得分，借白棋消失的空位反击，在同一张棋盘上不断成长。">
   <title>弈境 · 血战五子棋</title>
   <link rel="icon" type="image/svg+xml" href="seal.svg">
-  <link rel="stylesheet" href="style.css?v=1.8.0">
-  <link rel="stylesheet" href="social.css?v=1.8.0">
-  <link rel="stylesheet" href="impact.css?v=1.8.0">
-  <link rel="stylesheet" href="turns.css?v=1.8.0">
-  <link rel="stylesheet" href="highlights.css?v=1.8.0">
-  <link rel="stylesheet" href="moments.css?v=1.8.0">
-  <link rel="stylesheet" href="skill-fx.css?v=1.8.0">
-  <link rel="stylesheet" href="recap.css?v=1.8.0">
-  <link rel="stylesheet" href="update.css?v=1.8.0">
+  <link rel="stylesheet" href="style.css?v=1.9.0">
+  <link rel="stylesheet" href="social.css?v=1.9.0">
+  <link rel="stylesheet" href="impact.css?v=1.9.0">
+  <link rel="stylesheet" href="turns.css?v=1.9.0">
+  <link rel="stylesheet" href="highlights.css?v=1.9.0">
+  <link rel="stylesheet" href="moments.css?v=1.9.0">
+  <link rel="stylesheet" href="skill-fx.css?v=1.9.0">
+  <link rel="stylesheet" href="recap.css?v=1.9.0">
+  <link rel="stylesheet" href="update.css?v=1.9.0">
+  <link rel="stylesheet" href="journey.css?v=1.9.0">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -74,7 +75,7 @@
     </section>
     <section id="panel" aria-label="本局信息">
       <div class="numbers">
-        <div class="points"><div class="score-label" id="scoreLabel">冒险得分</div><b id="score">0</b><small id="best"><svg><use href="#prize"/></svg>最高 <span id="record">0</span></small></div>
+        <div class="points"><div class="score-label" id="scoreLabel">冒险得分</div><b id="score">0</b><small><button id="best" aria-haspopup="dialog" title="棋手生涯"><svg aria-hidden="true"><use href="#prize"/></svg><span id="record">最高 0</span><i class="inspect" aria-hidden="true"></i></button></small></div>
         <div class="counters">
           <div><span>余子</span><b id="stock">24</b></div>
           <div><span>连五</span><b id="clears">0</b></div>
@@ -112,20 +113,21 @@
     </div>
   </dialog>
   <noscript>请允许 JavaScript 运行以开始对弈。</noscript>
-  <script src="engine.js?v=1.8.0"></script>
-  <script src="campaign.js?v=1.8.0"></script>
-  <script src="audio.js?v=1.8.0"></script>
-  <script src="impact.js?v=1.8.0"></script>
-  <script src="turns.js?v=1.8.0"></script>
-  <script src="replay.js?v=1.8.0"></script>
-  <script src="rank.js?v=1.8.0"></script>
-  <script src="invite-card.js?v=1.8.0"></script>
-  <script src="moments.js?v=1.8.0"></script>
-  <script src="highlights.js?v=1.8.0"></script>
-  <script src="skill-fx.js?v=1.8.0"></script>
-  <script src="insight.js?v=1.8.0"></script>
-  <script src="recap.js?v=1.8.0"></script>
-  <script src="updates.js?v=1.8.0"></script>
-  <script src="game.js?v=1.8.0"></script>
+  <script src="engine.js?v=1.9.0"></script>
+  <script src="campaign.js?v=1.9.0"></script>
+  <script src="audio.js?v=1.9.0"></script>
+  <script src="impact.js?v=1.9.0"></script>
+  <script src="turns.js?v=1.9.0"></script>
+  <script src="replay.js?v=1.9.0"></script>
+  <script src="rank.js?v=1.9.0"></script>
+  <script src="invite-card.js?v=1.9.0"></script>
+  <script src="moments.js?v=1.9.0"></script>
+  <script src="highlights.js?v=1.9.0"></script>
+  <script src="skill-fx.js?v=1.9.0"></script>
+  <script src="journey.js?v=1.9.0"></script>
+  <script src="insight.js?v=1.9.0"></script>
+  <script src="recap.js?v=1.9.0"></script>
+  <script src="updates.js?v=1.9.0"></script>
+  <script src="game.js?v=1.9.0"></script>
 </body>
 </html>
