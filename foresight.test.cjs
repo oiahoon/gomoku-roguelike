@@ -24,7 +24,7 @@ function legacy(s) {
 
 test('standard defuses the intersection of two future open threes before attacking', () => {
   const s = board('standard','B4 C4 D2 D3','A7 B7 C7');
-  assert.equal(s.aiVersion,2);
+  assert.equal(s.aiVersion,G.aiVersion);
   const r = play(s,'G7');
   assert.equal(r.white.i,cell('D4'));
   assert.equal(r.state.defense,'read');

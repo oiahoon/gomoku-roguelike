@@ -46,10 +46,11 @@ const Game = (() => {
   }
 
   const levels = Object.freeze(['casual', 'standard', 'expert']);
+  const aiVersion = 3;
   function create(seed = Date.now(), level = 'standard') {
     const s = {
       level: levels.includes(level) ? level : 'standard',
-      seed: seed >>> 0, rng: seed >>> 0, w: 7, h: 7, aiVersion:2,
+      seed: seed >>> 0, rng: seed >>> 0, w: 7, h: 7, aiVersion,
       board: Array(49).fill(null), bans: Array(49).fill(null),
       bag: [...Array(18).fill('normal'), 'gold', 'gold', 'anchor', 'anchor', 'lock', 'lock'],
       turn: 0, score: 0, clears: 0, lines: 0, borrow: [],
@@ -262,7 +263,7 @@ const Game = (() => {
     const n = s.board.length;
     // A run predating v1.2 keeps its original policy, including after undo.
     const search = !forecastOnly && (level === 'expert' ||
-      (level === 'standard' && s.aiVersion === 2));
+      (level === 'standard' && s.aiVersion >= 2));
     const canWhite = s.board.map((_, i) => legal(s, i, 'white'));
     const score = new Int32Array(n), wins = new Int16Array(n), blocks = new Int16Array(n);
     const pairs = [], triples = [], seen = new Set();
@@ -285,7 +286,7 @@ const Game = (() => {
         for (const i of gaps) {
           if (white === 4) wins[i]++;
           else score[i] += attack[white];
-          if (white === 3 && !forecastOnly && level === 'expert') {
+          if (white === 3 && !forecastOnly && (level === 'expert' || (level === 'standard' && s.aiVersion === 3))) {
             (threats[i] ??= new Set()).add(i === gaps[0] ? gaps[1] : gaps[0]);
           }
         }
@@ -388,15 +389,44 @@ const Game = (() => {
   // a newly released point. Only ordinary placements on public cells are
   // simulated, not a guess about which special stones are in the hand.
   function preparedCounter(before, after, removed) {
+    // A setup can also create an open three, which takes two more
+    // black moves to score. The white clear consumes their first reply.
+    // Store finish pairs separately for each legal black setup. A fork
+    // or protected end is a forced finish. A single route only costs
+    // white the tempo of having to block it.
+    const routes = [];
     let risk = 0;
     for (const line of windows(before)) {
       let pivot = -1, setup = -1, black = 0;
+      const gaps = [];
       for (const j of line) {
         if (after.board[j] === 'white') break;
         if (after.board[j]) black++;
         else if (before.bans[j] === 'black') break;
-        else if (removed.includes(j)) pivot = j;
-        else setup = j;
+        else {
+          if (removed.includes(j)) pivot = j;
+          else setup = j;
+          gaps.push(j);
+        }
+      }
+      // Include the companion line even if it was open before the
+      // clear. Only a new route through a released point counts here.
+      if (before.aiVersion === 3 && black === 2 && gaps.length === 3) {
+        for (const i of gaps) {
+          if (removed.includes(i) || scan(before, i, false).lines.length) continue;
+          const [a,b] = gaps.filter(j => j !== i);
+          const ends = routes[i] ??= [];
+          const reopen = pivot >= 0;
+          for (const [x,y] of [[a,b],[b,a]]) {
+            const other = ends[x];
+            if (other && other.gap !== y && (other.reopen || reopen)) risk = Math.max(risk, 250);
+            if (reopen || !other) ends[x] = {gap:y,reopen};
+          }
+          if (reopen) {
+            const protectedEnd = !legal(after, a, 'white') || !legal(after, b, 'white');
+            risk = Math.max(risk, protectedEnd ? 250 : 40);
+          }
+        }
       }
       // Exactly three stones and two legal gaps. One gap is available
       // now, the other only after white clears. An earlier five would
@@ -420,7 +450,8 @@ const Game = (() => {
     for (const i of removed) risk = Math.max(risk, visibleGain(after, i, removed));
     // A counter that still needs a setup move is less certain than
     // one ready on the board. Never collect both from the same clear.
-    return setup ? Math.max(risk, preparedCounter(s, after, removed) / 2) : risk;
+    // V3 gives a setup more weight because white is committed to W2.
+    return setup ? Math.max(risk, preparedCounter(s, after, removed) / (s.aiVersion === 3 ? 1.4 : 2)) : risk;
   }
 
   // If W1 makes a four, even the safest promised W2 clear might give
@@ -429,7 +460,7 @@ const Game = (() => {
     const after = {...s, board:s.board.slice(), lastBlack:null};
     after.board[move] = 'white';
     let risk = Infinity;
-    for (const i of ends) risk = Math.min(risk, exposedPoints(after, i, s.aiVersion === 2));
+    for (const i of ends) risk = Math.min(risk, exposedPoints(after, i, s.aiVersion >= 2));
     return risk;
   }
 
@@ -453,7 +484,7 @@ const Game = (() => {
         value += wins[i] * (1e7 + 2400) + blocks[i] * 1e5;
       } else if (winning) {
         value += wins[i]*10000 + (s.bans[i] === 'black' ? 50000 : 0);
-        value -= exposedPoints(s, i, expert && forecastOnly && s.aiVersion === 2)*1000;
+        value -= exposedPoints(s, i, expert && forecastOnly && s.aiVersion >= 2)*1000;
       } else {
         degree.fill(0);
         let danger = 0, paths = 0;
@@ -472,13 +503,17 @@ const Game = (() => {
           const announced = p.threats[i];
           if (announced) borrowPenalty = Math.min(20000, forecastRisk(s, i, announced)*3);
           if (announced && paths) value -= 6000;
+        } else if (p.threats[i] && paths) {
+          // After promising a clear we cannot interrupt black's four. A
+          // regular single-ended attack no longer justifies that risk.
+          value -= 300;
         }
         let dangerLater = 0;
         for (const line of reads) {
           if (i === line.reply) continue;
           // Standard reacts only to forced forks. Expert also values
           // threats that demand a specific reply, including promised moves.
-          const risk = continuation(line, canWhite, i, p.threats[i]);
+          const risk = continuation(line, canWhite, i, expert ? p.threats[i] : null);
           if (expert || risk === forcedFork) dangerLater += risk;
         }
         value -= Math.min(26000, dangerLater);
@@ -506,7 +541,7 @@ const Game = (() => {
         continuation(line, canWhite, -1, false) === forcedFork &&
         (line.reply === pick || continuation(line, canWhite, pick, false) !== forcedFork))) {
         s.defense = 'read';
-      } else if (s.aiVersion===2 && !p.threats[pick] && attackWithoutBorrowRisk > best) {
+      } else if (s.aiVersion >= 2 && !p.threats[pick] && attackWithoutBorrowRisk > best) {
         s.defense = 'counter';
       }
     }
@@ -725,7 +760,7 @@ const Game = (() => {
     return s;
   }
 
-  return Object.freeze({ create, demo, adventure, blocked, legal, threatLines, preview, play, upgrade,
+  return Object.freeze({ aiVersion, create, demo, adventure, blocked, legal, threatLines, preview, play, upgrade,
     levels, milestones, skills, bonuses, offers, fuse, target, supply, decay, streakLeft, streakBonus,
     canExpand, resources, journeyMilestones });
 })();

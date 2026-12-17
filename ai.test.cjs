@@ -194,19 +194,22 @@ test('a defensive reply reports the blocked tactic, cleared on the next turn', (
   assert.notEqual(q.state.defense, 'fork');
 });
 
-test('seed 2: expert denies the two free moves caused by a white forecast', () => {
-  function afterOpening(level) {
+test('seed 2: standard and expert now deny the two free moves caused by a white forecast', () => {
+  function afterOpening(level,version=G.aiVersion) {
     let s = G.create(2, level);
+    s.aiVersion=version;
     for (const i of cells('A2 G1 A3 A1')) s = G.play(s, i).state;
     return s;
   }
-  const attack = afterOpening('standard');
+  const attack = afterOpening('standard',2);
   assert.equal(attack.lastWhite, pos('D6'));
   assert.equal(attack.threat, pos('D7'));
   const after = G.play(attack, pos('A4')).state;
   assert.equal(G.play(after, pos('A5')).black.points, 200);
-  const defense = afterOpening('expert');
-  assert.equal(defense.lastWhite, pos('A5'));
-  assert.equal(defense.threat, null);
-  assert.equal(G.legal(G.play(defense, pos('A4')).state, pos('A5')), false);
+  for(const level of ['standard','expert']) {
+    const defense = afterOpening(level);
+    assert.equal(defense.lastWhite, pos('A5'));
+    assert.equal(defense.threat, null);
+    assert.equal(G.legal(G.play(defense, pos('A4')).state, pos('A5')), false);
+  }
 });

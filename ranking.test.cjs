@@ -154,7 +154,7 @@ test('older daily boards remain readable and guests can withdraw only their own 
 
 test('unsupported nicknames, unfinished runs and forged scores cannot reach the ranking RPC', async () => {
   const {request,calls} = fixture();
-  for (const name of ['','字'.repeat(13),'<p>'])
+  for (const name of ['','字'.repeat(13),'<p>','Joey#4827'])
     assert.equal((await request({...journey,name})).status,400);
   for (const bad of [{score:0},{score:'200'},{score:201},{seed:-1},{starter:'custom'},
     {moves:journey.moves.slice(0,-2)},{moves:'zz'},{moves:'00'.repeat(401)}]) {
@@ -191,11 +191,19 @@ test('ranking refuses a v1.1 line that diverges after the opponent upgrade', asy
   assert.deepEqual(res.body,{error:'replay'});
 });
 
-test('replay accepts a turn 5 redirect and turn 8 interruption against the v1.2 opponent', async () => {
+test('a divergent v1.2 endgame cannot be ranked with the new opponent', async () => {
   const {request} = fixture();
   const moves = '1x222i1j3630106u3239333c6x1f2f0x2x6u1d2j340r6x22231r1d2p3d0o6u1i2o390x1l2c2i2f1i2u061o1u403f6u2r3c1c';
   const res = await request({...journey,seed:7,score:2565,moves});
+  assert.equal(res.status,422);
+  assert.deepEqual(res.body,{error:'replay'});
+});
+
+test('replay accepts a turn 5 redirect and turn 8 interruption against the v1.3 opponent', async () => {
+  const {request} = fixture();
+  const moves = '1x222i1j3630106u3239333c6x1f2f0x2x6u1d2j340r6x22231r1d2p3d0o6u1i2o390x1l2c1o1r1f1i2i2u0u1o303o6u2x1f';
+  const res = await request({...journey,seed:7,score:2080,moves});
   assert.equal(res.status,200);
-  assert.equal(res.body.mine.score,2565);
+  assert.equal(res.body.mine.score,2080);
   assert.equal(res.body.mine.turn,44);
 });

@@ -277,6 +277,7 @@ dialog strong{color:#f6d59a}
 .actions button{min-width:0;gap:4px;padding-inline:6px;white-space:nowrap;font-size:14px}
 .actions button svg{width:16px;height:16px}
 .actions #training:not(.highlight){background:#163939;color:#ebd4a8;box-shadow:none;border:1px solid #c4a97b72;font-weight:400}
+.actions #training.highlight{color:#26332d;transition:none}
 .actions #training:hover{border-color:#ead096}
 .art .sigil,.skill-stat .sigil{width:44px;height:44px;box-shadow:0 0 0 1px var(--tone),0 0 0 4px #fff2bc0d,0 2px 5px #051a1e}
 .option.art, .option.craft{padding:13px 17px;gap:18px;margin-top:13px}

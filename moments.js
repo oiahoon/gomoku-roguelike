@@ -4,11 +4,19 @@ const Moments = (() => {
   'use strict';
   const G = typeof Game !== 'undefined' ? Game : require('./engine.js');
   const drills = {
+    skills:{name:'棋诀共鸣',start:14,goal:'让翻倍棋、留影、揽月和回天同时生效'},
     peak:{name:'一手千钧',seed:15,path:[2,10,26,24],goal:'单手拿到 1,000 分'},
     chain:{name:'连续阻断',seed:12,path:[0,1,2,5],goal:'连续两次打断白棋'}
   };
   function trial(key) {
     if (!Object.hasOwn(drills,key)) return null;
+    if (key==='skills') {
+      // Reuse the crossing puzzle with a fixed loadout. No hidden tile bonus.
+      const s={...G.adventure(15),...G.demo(),drill:key,score:0,clears:0,lines:0,skills:['echo','moon','cross']};
+      s.terrain.fill(null);
+      [s.bag[0],s.bag[1]]=[s.bag[1],s.bag[0]];
+      return s;
+    }
     const {seed,path} = drills[key];
     let s=G.adventure(seed);
     for(const i of path) s=G.play(s,i).state;

@@ -149,3 +149,19 @@ test('a legacy receipt needs a unique match and best selects the highest-scoring
   assert.equal(M.best([first,second]),second);
   assert.equal(M.best([]),null);
 });
+
+test('skill trial activates three skills on the actual crossing and keeps the two rewards distinct', () => {
+  const start=M.trial('skills');
+  assert.equal(start.turn,M.drills.skills.start);
+  const first=checkpoint(start,17);
+  assert.equal(first.board[17],'gold');
+  assert.ok(first.borrow.includes(24));
+  const end=checkpoint(first,24);
+  assert.deepEqual([end.reward,end.turn,end.score-start.score,end.board[24]],[false,16,1800,'normal']);
+  const {black,score}=M.best(M.list([start,first,end]));
+  assert.deepEqual(black.effects,['echo','moon','cross']);
+  assert.deepEqual([score.base,score.multiplier,black.returned],[300,6,7]);
+  const alt=checkpoint(start,17,1), last=checkpoint(alt,24);
+  assert.ok(last.score<end.score);
+  assert.deepEqual(start,M.trial('skills'));
+});

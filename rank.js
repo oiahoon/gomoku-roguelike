@@ -4,6 +4,12 @@ const Rank = (() => {
   const apikey = 'sb_publishable_vme93fBLt0237bL0JjpgeA_fPFPKbDL';
   const key = 'yijing.v1.player';
   const validName = name => typeof name==='string' && /^[\p{L}\p{N}_-]{1,12}$/u.test(name);
+  // Only public results may contain a server-assigned tag. Keep it out of
+  // the editable nickname, even for a returning player with a full-length name.
+  function splitName(full) {
+    const match = typeof full==='string' && /^([\p{L}\p{N}_-]{1,12})(#[0-9]{4,10})?$/u.exec(full);
+    return match ? {base:match[1],tag:match[2]||''} : null;
+  }
   const validToken = token => /^[0-9a-f]{64}$/.test(token);
   const fail = code => {throw new Error(code)};
   let guest;
@@ -56,5 +62,6 @@ const Rank = (() => {
     };
     return Object.hasOwn(notes,error?.message) ? notes[error.message] : '暂时无法连接排行榜。对局已留在本机，请稍后重试。';
   }
-  return Object.freeze({list:b=>request('list',b),withdraw:b=>request('withdraw',b),validName,submit,message});
+  return Object.freeze({list:b=>request('list',b),withdraw:b=>request('withdraw',b),validName,splitName,submit,message});
 })();
+if(typeof module!=='undefined' && module.exports) module.exports=Rank;

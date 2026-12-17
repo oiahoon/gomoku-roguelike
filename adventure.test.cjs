@@ -467,7 +467,7 @@ test('seed 24 walkthrough interrupts C6 before a 1,200-point clear and automatic
     ['G5 E2 F4', 625, 'heal'],
     ['D2 C2 B2', 650, 'gold'],
     ['D3 F3', 275, 'greed'],
-    ['D4 D7 D6 D5', 1200, null],
+    ['D7 D5 D6 D4', 1200, null],
   ]) {
     const before = s.score;
     for (const coord of coords.split(' ')) {

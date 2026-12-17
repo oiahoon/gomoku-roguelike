@@ -23,6 +23,12 @@
 .rankitem small{font-size:12px;margin-top:4px;color:var(--dim)}
 .rankitem:hover,.mine{background:#cee8b315}
 .personal{display:flex;align-items:center;justify-content:space-between;color:#d6f4e6;padding:0 8px;background:#4f9c8424;margin-top:8px;border-radius:6px;font-size:14px}
+.rankitem .rank-name,.personal .rank-name{display:block;white-space:normal;line-height:1.45;overflow-wrap:anywhere}
+.rank-name bdi{unicode-bidi:isolate}
+.rank-name em,.rank-name i{display:inline-block;margin-left:4px;font:600 13px/1.45 system-ui;color:#f8cd84;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rank-name i{color:#a4edd9;font-size:12px}
+.personal>span{min-width:0;padding-block:6px}
+.personal button{flex:none}
 .personal button,.textbtn{font-size:13px;color:var(--gold);padding:4px 6px}
 #rank{color:#fbd99c}
 @media(max-width:600px){

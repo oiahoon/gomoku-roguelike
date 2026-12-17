@@ -5,7 +5,7 @@ const Turns = (() => {
   const pieces={normal:'普通棋',lock:'封锁棋',gold:'翻倍棋',anchor:'永恒棋',temp:'留场棋'};
   const defense={block:'挡住了你的连五',fork:'抢占了两条进攻路线的交点',
     guard:'封住了一条成五路线',read:'提前拆掉了你的连攻机会',
-    counter:'放弃冲四，防你在它清线后借位得分'};
+    counter:'放弃冲四，防你借位得分或做活四'};
   const point=(i,w)=>String.fromCharCode(65+i%w)+(1+Math.floor(i/w));
   function record(move, width) {
     const {black:b,white:w}=move, r=move.beforeExpand || move.state;

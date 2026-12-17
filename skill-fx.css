@@ -1,0 +1,53 @@
+/* Small local brush strokes under the main scoring ribbon. */
+.brush-layer,.brush-layer>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.brush-layer>svg{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.crossing+.brush-layer{z-index:-1}
+.brush-mark{
+  stroke:currentColor;stroke-width:.47;transform-origin:0 0;
+  filter:drop-shadow(0 .2px .28px #001e22);
+}
+.brush-fill{fill:currentColor;stroke:none}
+.brush-line{stroke-width:.47;stroke-dasharray:1;opacity:.78}
+.brush-temp,.brush-spring,.brush-wind{stroke-width:.62}
+
+/* Borrow the width of the loadout button without moving its contents. */
+#build{position:relative}
+#build:has(.skill-tally){opacity:1}
+#build:has(.skill-tally) :is(.charm,.empty-skill,.build-label,.inspect){opacity:0}
+.skill-tally{
+  pointer-events:none;position:absolute;inset:0;display:flex;align-items:center;
+  justify-content:space-evenly;white-space:nowrap;line-height:1;
+  font:600 12px/1 var(--serif);border-radius:inherit;
+  background:linear-gradient(90deg,transparent,#0c3033 22%,#12393a 50%,#0c3033 78%,transparent);
+  box-shadow:inset 0 1px #ffd88541,inset 0 -1px #ffd88541;
+}
+.skill-tally>span{display:flex;align-items:center;gap:4px}
+.skill-tally strong{font:700 13px/1 system-ui,sans-serif;color:#fff3c9;font-variant-numeric:tabular-nums}
+#build #inscriptions .skill-tally .sigil{
+  width:20px;height:20px;
+  box-shadow:0 0 0 1px currentColor,0 0 9px color-mix(in srgb,currentColor 32%,transparent);
+}
+.skill-tally.dense>span{display:grid;justify-items:center;gap:2px}
+.skill-tally.dense strong{font-size:11px}
+#build #inscriptions .skill-tally.dense .sigil{width:15px;height:15px}
+@media(prefers-reduced-motion:no-preference){
+  .brush-line{animation:ink-thread var(--cue) ease-out both}
+  .brush-mark{animation:ink-mark calc(var(--cue)*.68) cubic-bezier(.2,.72,.31,1) calc(var(--cue)*var(--lag)) both}
+  .skill-tally:not(.still)>span{animation:ink-tally calc(var(--cue)*.8) ease-out calc(var(--cue)*var(--lag)) both}
+}
+@keyframes ink-thread{
+  0%{stroke-dashoffset:1;opacity:0}
+  16%{opacity:1}
+  45%{stroke-dashoffset:0;opacity:.86}
+  to{stroke-dashoffset:-1;opacity:0}
+}
+@keyframes ink-mark{
+  0%{opacity:0;transform:scale(.54)}
+  23%{opacity:1;transform:scale(1.07)}
+  50%{opacity:.88;transform:scale(1)}
+  to{opacity:0;transform:scale(1.22)}
+}
+@keyframes ink-tally{
+  from{opacity:0;transform:translateY(3px)}
+  21%{opacity:1;transform:translateY(0)}
+}

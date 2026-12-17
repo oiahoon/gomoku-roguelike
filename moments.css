@@ -56,5 +56,6 @@
 }
 @media(max-width:455px){
   .trial-actions{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+  .trial-actions button:first-child{grid-column:1/-1}
   .trial-actions button{padding:5px}
 }
