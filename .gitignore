@@ -1,0 +1,8 @@
+generated_images/
+*.zip
+node_modules/
+.DS_Store
+.openai/
+dist/
+.tmp/
+.codex/

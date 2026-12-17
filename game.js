@@ -1,0 +1,524 @@
+/* UI, audio sequencing and persistence. The engine owns every move. */
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const icon = id => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;
+  const coord = (i, w = s.w) => String.fromCharCode(65 + i % w) + (1 + Math.floor(i / w));
+  const glyph = {
+    gold: '<path d="m6 16 10 10m0-10L6 26M21 17q1-5 6-5 6 0 6 5c0 4-5 6-11 11h12"/>',
+    anchor: '<path d="M20 20q-5-8-9-8a8 8 0 0 0 0 16q4 0 9-8t9-8a8 8 0 0 1 0 16q-4 0-9-8Z"/>',
+    lock: '<path d="m20 8 12 12-12 12L8 20zM20 2v6m0 24v6M2 20h6m24 0h6"/><circle cx="20" cy="20" r="3" fill="currentColor"/>',
+    temp: '<path d="m16 16 5-5v18m-6 0h12"/>',
+  };
+  const names = {normal:'普通棋',white:'白棋',anchor:'永恒棋',gold:'翻倍棋',lock:'封锁棋',temp:'留场棋'};
+  const powers = {
+    normal:'同色连成五子，得分并回收棋子',
+    gold:'参与连五，整手得分 ×2',
+    lock:'在场时，白棋不能落在上下左右相邻点',
+    anchor:'每次连五后都留在原位，可反复使用',
+    temp:'下次连五后留在原位，随后变为普通棋'
+  };
+  const stone = (type, cls = '') => `<span aria-hidden="true" class="stone ${type} ${cls}">${glyph[type] ?
+    `<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${glyph[type]}</svg>` : ''}</span>`;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const wait = ms => new Promise(resolve => setTimeout(resolve, reduce.matches ? Math.min(30, ms) : ms));
+  const load = (key, fallback) => {
+    try {return JSON.parse(localStorage.getItem('yijing.v1.' + key)) ?? fallback} catch {return fallback}
+  };
+  function save(key, value) {
+    try {localStorage.setItem('yijing.v1.' + key, JSON.stringify(value))} catch { /* still playable without storage */ }
+  }
+  function intro() {
+    let start = Game.create(14793);
+    for (const [i, slot] of [[24,1],[18,0],[30,0],[12,0]]) start = Game.play(start, i, slot).state;
+    start.intro = true;
+    return start;
+  }
+  function valid(state) {
+    return state && !state.demo && [state.w,state.h].every(n => Number.isInteger(n) && n >= 7 && n <= 9)
+      && Number.isInteger(state.turn) && Number.isInteger(state.score) && Number.isInteger(state.seed)
+      && Array.isArray(state.bag) && state.bag.every(t => Object.hasOwn(powers,t))
+      && Array.isArray(state.board) && state.board.length === state.w * state.h
+      && state.board.every(t => t === null || Object.hasOwn(names,t))
+      && Array.isArray(state.bans) && state.bans.length === state.board.length
+      && Array.isArray(state.borrow) && Array.isArray(state.upgrades);
+  }
+  let states = load('history', []);
+  if (!Array.isArray(states) || !states.length || !states.every(valid)) states = [intro()];
+  let s = states.at(-1), trialHistory = [], slot = 0, busy = false, mode = '', isMuted = load('mute',false);
+  let best = Number(load('record',0)) || 0;
+  let lastNotice = null, hover = null, focusAt = 24, activePointer = null;
+  const historyList = () => s.demo ? trialHistory : states;
+  const persist = () => { if (!s.demo) save('history', states); };
+  const isOpening = () => s.turn === 4 && s.intro;
+  const trialDone = () => s.demo && s.turn >= 16;
+  const startGold = () => isOpening() ? 1 : 0;
+  const isTarget = i => isOpening() ? i === 36 : s.demo ? (s.turn === 14 ? i === 17 : s.turn===15 && i === 24 && s.borrow.includes(i)) : false;
+  slot = startGold();
+  const board = $('board'), rays = $('rays'), dlg = $('dialog');
+  function sound() {
+    Sfx.set(!isMuted);
+    $('sound').innerHTML = icon(isMuted ? 'silent' : 'speaker');
+    $('sound').title = isMuted ? '开启音效' : '关闭音效';
+    $('sound').setAttribute('aria-label',$('sound').title);
+  }
+  function phase(title, info, symbol = 'black', danger = false) {
+    $('phase').classList.toggle('danger', danger);
+    $('phase').innerHTML = (symbol === 'black' ? stone('normal') : icon(symbol)) + '<span></span>';
+    $('phase').lastElementChild.textContent = title;
+    $('info').textContent = info;
+  }
+  function status() {
+    if (mode) return phase('选择留场位置','点一颗带光圈的普通黑棋，使它在下次连五后留场。','spark');
+    if (trialDone()) return phase('试炼结束','重试两手棋，或返回原来的对局。','attempt');
+    if (s.over) return phase('棋局已结束', '点「新一局」再战，或悔棋重新布局。','prize');
+    if (s.reward) return phase('获得一次改造机会','点击「选择改造」，选好后继续落子。','spark');
+    if (s.demo) {
+      if (s.turn === 14) return phase('借位试炼 · 第一步','用普通棋下在 D3，让白棋在 F6 连五，腾出 D4。','attempt');
+      if (s.borrow.includes(24) && s.lastBlack === 17) return phase('借位试炼 · 第二步',
+        s.board[17]==='gold' ? '普通棋落在 D4，激活 D3 的翻倍棋。' : '翻倍棋落在 D4，借位同时连成横竖两线。','spark');
+      if (!s.borrow.includes(24)) return phase('借位试炼 · 第二步','这次白棋没有腾出 D4，点「悔棋」再试试。','hint');
+      return phase('借位试炼 · 第二步','尝试用翻倍棋在 D4 收线，看看得分差别。','attempt');
+    }
+    if (isOpening()) return phase('初入弈境 · 你执黑棋',slot === 1 ? '点击 B6 补齐斜线，用翻倍棋拿 200 分。' : '点击 B6 连成五子，试试换用翻倍棋。');
+    if (s.bag.length === 1) return phase('最后一手','本手连五并回收棋子才有机会继续。','hint',true);
+    if (s.threat !== null) {
+      const p = coord(s.threat);
+      return phase('白棋即将在 ' + p + ' 连五',s.intro && s.turn === 5 && p==='B1' && s.bag.includes('lock') && s.bag.indexOf('lock')<3 ? '试试将封锁棋放在 A1，让白棋停一手。' : s.borrow.length ? '金色借位点只留本手。也可封住下一条白线。' :
+        '占住预告点可让白棋停一手。放行会扣 1 颗，也能借位。','hint',true);
+    }
+    if (s.borrow.length) return phase('借位机会 · 仅此一手','在金点连五，连上你上一手的黑棋，得分再翻倍。','spark');
+    if (lastNotice) return phase(...lastNotice);
+    if (s.turn === 0) return phase('黑棋先行','从手中选一颗棋，点击棋盘交叉点落子。');
+    if (s.bag.length < 6) return phase('余子告急','尽快连五补充棋子。白棋无法扣掉最后一颗。','hint',true);
+    let goal = s.clears < 2 ? 2 : 4;
+    phase('轮到你了 · 执黑',s.clears < 4 ? `再完成 ${goal-s.clears} 次连五，就能改造棋子或棋盘。` : '留意白棋的下一步，借位和翻倍棋可以叠加。');
+  }
+
+  // All rendering uses a single square coordinate system, including non-square expansions.
+  const unit = state => 100 / (Math.max(state.w,state.h) + .84);
+  const xy = (i, state = s) => [
+    50 + (i % state.w - (state.w - 1)/2) * unit(state),
+    50 + (Math.floor(i / state.w) - (state.h - 1)/2) * unit(state)
+  ];
+  const loc = (x,y) => `left:${x}%;top:${y}%`;
+  let lastGrid = '';
+  function drawGrid() {
+    const key = s.w + 'x' + s.h;
+    if (key === lastGrid) return;
+    lastGrid = key;
+    const grain = $('grain'), w = 1440;
+    grain.width = grain.height = w;
+    const ctx = grain.getContext('2d');
+    const rand = (() => {let r = 82; return () => (r = r*16807%2147483647)/2147483647})();
+    // Fine, wavy kaya grain. Repaint only when the dimensions change.
+    for (let a = -20; a < w+20; a += .25+rand()*1.85) {
+      const shade = .018 + rand()**4*.16;
+      ctx.strokeStyle = `rgba(132,72,27,${shade})`;
+      ctx.lineWidth = .5 + rand() * 2;
+      ctx.beginPath();
+      for (let y = 0; y <= w; y+=8) {
+        const dx = 3*Math.sin(a*.019+y*.005)+4*Math.cos(a*.012+y*.009)+Math.sin(y*.035+a*.12)*.6;
+        ctx.lineTo(y, a + dx + rand()*.65);
+      }
+      ctx.stroke();
+    }
+    const map = i => xy(i).map(v => v*w/100);
+    const [x0,y0] = map(0), [x1,y1] = map(s.board.length-1);
+    function line(x,y,xx,yy,outer) {
+      ctx.lineWidth = outer ? 4.1 : 2.65;
+      ctx.strokeStyle = outer ? '#5c351a' : '#815432';
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(xx,yy);ctx.stroke();
+    }
+    for(let i=0;i<s.w;i++) line(map(i)[0],y0,map(i)[0],y1,i === 0 || i === s.w-1);
+    for(let i=0;i<s.h;i++) line(x0,map(i*s.w)[1],x1,map(i*s.w)[1],i===0 || i===s.h-1);
+    ctx.fillStyle = '#4b2813';
+    for (let x of [1,s.w-2]) for (let y of [1,s.h-2]) {
+      ctx.beginPath();ctx.arc(...map(y*s.w+x),9,0,2*Math.PI);ctx.fill();
+    }
+    if (s.w%2 && s.h%2) {ctx.beginPath();ctx.arc(w/2,w/2,11,0,2*Math.PI);ctx.fill()}
+  }
+  const cell = i => board.querySelector(`[data-i="${i}"]`);
+  function paint(state = s, animate = null, committed = false) {
+    const size = unit(state);
+    let html = '';
+    for (let i=0; i<state.w; i++) html += `<span class="axis" style="${loc(xy(i,state)[0],xy(0,state)[1]-.62*size)}">${String.fromCharCode(65+i)}</span>`;
+    for (let i=0; i<state.h; i++) html += `<span class="axis" style="${loc(xy(0,state)[0]-.62*size,xy(i*state.w,state)[1])}">${i+1}</span>`;
+    state.board.forEach((type,i) => {
+      const target = !committed && !mode && isTarget(i);
+      const choose = mode === 'temp' && type === 'normal';
+      const banned = state.bans[i], glow = state.borrow.includes(i);
+      const threat = state.threat === i, locked = Game.blocked(state,i);
+      const cls = choose ? 'choose' : type ? 'occupied' : banned === 'black' ? 'illegal' : target ? 'goal' : '';
+      let title = type ? names[type] : banned === 'black' ? '禁黑' : banned === 'white' ? '禁白' : locked ? '封锁点' : '空位';
+      if (threat) title += '，白棋预告';
+      if (glow && !banned) title += '，可借位';
+      if (target) title += '，推荐落点';
+      const recent = i===state.lastWhite || i===state.lastBlack;
+      let inside = type ? stone(type,(i===animate ? 'drop ' : '') + (recent && ['normal','white'].includes(type) ? 'recent' : '')) :
+        (glow && !banned ? '<i class="lit"></i>' : threat ? '<i class="forecast"></i>' :
+        banned ? `<i class="ban ${banned}"></i>` : locked ? '<i class="ward"></i>' : '');
+      html += `<button class="intersection ${cls}" tabindex="${i===focusAt?0:-1}" data-i="${i}" aria-label="${coord(i,state.w)} ${title}" style="${loc(...xy(i,state))};width:${size}%;height:${size}%">${inside}</button>`;
+    });
+    board.innerHTML = html;
+    rays.setAttribute('viewBox','0 0 100 100');
+    rays.innerHTML = !committed && state.threat !== null ? trace(Game.threatLines(state),'#bf4826','threat') : '';
+  }
+  function trace(lines, color, kind = '') {
+    return lines.map(arr => `<path d="M${xy(arr[0]).join(' ')} L${xy(arr.at(-1)).join(' ')}" stroke="${color}" stroke-width="${kind==='sweep' ? .9 : .55}" class="${kind}" ${kind==='threat'?'stroke-dasharray="1.4 1.3" opacity=".78"':'pathLength="1"'}/>`).join('');
+  }
+  function stats() {
+    $('score').textContent = s.score.toLocaleString('en-US');
+    $('stock').textContent = s.bag.length;
+    $('stock').classList.toggle('low', s.bag.length <= 5);
+    $('turn').textContent = s.turn + (s.over || trialDone() ? 0 : 1);
+    $('lines').textContent = s.lines;
+    $('record').textContent = best.toLocaleString('en-US');
+    $('best').style.visibility = s.demo ? 'hidden' : '';
+    $('hand').innerHTML = Array.from({length:3}, (_,idx) => {
+      const type = s.bag[idx];
+      const disabled = !type || s.over || s.reward || trialDone() || busy;
+      return `<button class="pick" data-slot="${idx}" aria-pressed="${idx===slot && !!type}" ${disabled ? 'disabled' : ''}>${type ? stone(type) + names[type] : '空'}</button>`;
+    }).join('');
+    $('power').textContent = powers[s.bag[slot]] || '余子耗尽';
+    $('undo').disabled = busy || (!mode && historyList().length<2);
+    $('undo').innerHTML = icon('back') + (mode ? '返回' : '悔棋');
+    $('training').querySelector('span').textContent = s.reward ? '选择改造' : s.demo ? '返回棋局' : '借位试炼';
+    for (const id of ['restart','rules','training']) $(id).disabled = busy;
+  }
+  function render() {
+    hover = null;
+    $('effects').replaceChildren();
+    drawGrid(); paint(); stats(); status();
+  }
+  function clearHover() {
+    if (hover === null || busy) return;
+    board.querySelector('.ghost')?.remove();
+    for(const el of board.querySelectorAll('.project-lock')) el.classList.remove('project-lock');
+    for (const el of rays.querySelectorAll('.preview')) el.remove();
+    hover = null;
+    status();
+  }
+  function showPreview(i) {
+    if (busy || s.reward || s.over || trialDone() || dlg.open || hover === i) return;
+    clearHover();
+    hover = i;
+    const p = Game.preview(s,i,slot);
+    if (!p) {
+      const t = s.board[i];
+      if (t) phase(coord(i) + ' · ' + names[t],powers[t] || '白棋连五后整线移除，给你留下一回合的借位点。','hint');
+      else phase('禁黑 · '+coord(i),'这里仅允许白棋落子，试试其他交叉点。','hint',true);
+      return;
+    }
+    cell(i).insertAdjacentHTML('beforeend',stone(p.type,'ghost'));
+    if (p.points) rays.innerHTML += trace(p.lines,'#fff1ac','preview');
+    let info = p.stops ? '占住或封锁预告点，白棋本回合停手。' :
+      s.threat === i ? '连五后这里会重开，白棋仍可在此连五。' :
+      p.borrow ? '借位翻倍' + (p.gold ? ' · 翻倍棋再 ×2' : '') :
+      s.bans[i] === 'white' ? '禁白点，只有黑棋可以落在这里。' :
+      p.points ? '同时结算 ' + p.lines.length + ' 条线' + (p.gold ? ' · 翻倍棋 ×2' : '') :
+      p.length === 4 ? '已连四子，留意两端的空位。' : powers[p.type];
+    if (!p.points && s.threat !== null && !p.stops)
+      info = '白棋将在 ' + coord(s.threat) + ' 连五。可以放行，也可阻止。';
+    if (!p.points && p.type==='lock') {
+      const projected = {...s,board:s.board.slice()};
+      projected.board[i]='lock';
+      for (const j of [i-1,i+1,i-s.w,i+s.w]) {
+        if (Game.legal(s,j,'white') && Game.blocked(projected,j)) cell(j).classList.add('project-lock');
+      }
+    }
+    if (s.bag.length === 1 && !p.returned) info = '最后一颗棋，落下后本局结束。';
+    phase(coord(i) + ' · ' + (p.points ? `+${p.points} 分 · 返 ${p.returned} 颗` : names[p.type]),info,p.points ? 'spark' : 'black');
+  }
+
+
+  function burst(ids) {
+    if (reduce.matches) return;
+    for (const i of new Set(ids)) {
+      const [x,y] = xy(i);
+      for(let n=0;n<8;n++) {
+        const fx = document.createElement('span');
+        const a = Math.PI*2*n/8+Math.random(), radius = 18+Math.random()*42;
+        fx.className = 'flare';
+        fx.style.cssText = loc(x,y)+`;--fx:${Math.cos(a)*radius}px;--fy:${Math.sin(a)*radius}px`;
+        $('effects').append(fx);
+      }
+    }
+  }
+  async function settle(result, white = false) {
+    const {lines, removed, points, borrow, gold, returned} = result;
+    if (!lines.length) return;
+    Sfx.play(white ? 'whiteClear' : borrow || lines.length > 1 ? 'borrow' : 'clear');
+    rays.innerHTML = trace(lines,white ? '#fffbed' : '#fff7aa','sweep');
+    for (const j of new Set(lines.flat())) cell(j).querySelector('.stone').classList.add('hit');
+    await wait(220);
+    burst(lines.flat());
+    const label = white ? '白棋连五' :
+      [lines.length > 1 ? `${lines.length} 线齐发` : '五子连珠',gold && '翻倍 ×2',borrow && '借位 ×2'].filter(Boolean).join(' · ');
+    const msg = white ? (result.cost ? '余子 −1' : '末子保护') : '+' + points;
+    const extra = white ? '下一手可借位' : `回收 ${returned} 颗棋子`;
+    $('effects').insertAdjacentHTML('beforeend',`<div class="popup">${label}<b>${msg}</b><small>${extra}</small></div>`);
+    await wait(115);
+    for(const j of removed) cell(j).querySelector('.stone').classList.add('leave');
+    await wait(white ? 600 : 670);
+    $('effects').replaceChildren();
+  }
+  async function play(i, keyboard = false) {
+    if (busy || dlg.open) return;
+    Sfx.unlock();
+    if (mode) {
+      if (s.board[i] === 'normal') upgrade('temp',i);
+      else phase('请选择普通黑棋','带有光圈的黑棋可以获得一次留场机会。','hint');
+      return;
+    }
+    if(s.over || trialDone() || s.reward) return checkDialog();
+    const move = Game.play(s,i,slot);
+    if (!move) {
+      Sfx.play('error');
+      const t = s.board[i];
+      phase(t ? names[t]+' · 已占用' : '禁黑点',t ? powers[t] || '白棋连五后会腾出位置。' : '划掉黑子的交叉点只能下白棋。','hint');
+      return;
+    }
+    const {state:next,black:b,white:w} = move;
+    const before = s;
+    focusAt = i;
+    busy = true;
+    historyList().push(next);
+    if (!s.demo) {
+      best = Math.max(best,next.score);
+      save('record',best);
+      persist(); // atomic checkpoint before optional animation
+    }
+    lastNotice = null;
+    stats();
+    try {
+      const placed = {...before,board:before.board.slice(),borrow:[],lastBlack:i,threat:null};
+      placed.board[i] = b.type;
+      paint(placed,i,true);
+      Sfx.play('black');
+      $('stock').textContent = before.bag.length - 1;
+      if (b.points) {
+        lastNotice = [b.borrow ? '借位反击 · +' + b.points : '五子连珠 · +' + b.points,
+          `移走 ${b.removed.length} 颗，回收 ${b.returned} 颗。${b.lines.flat().some(j => placed.board[j] === 'anchor') ? '永恒棋仍在场。' : '轮到你继续布局。'}`,'spark'];
+        phase(...lastNotice);
+        await wait(100);
+        await settle(b);
+        $('score').textContent = next.score.toLocaleString('en-US');
+        $('lines').textContent = next.lines;
+        $('stock').textContent = before.bag.length + b.net;
+      } else {
+        phase('黑棋 · ' + coord(i),b.stops ? '封住预告点，白棋停一手。' : '白棋正在应手。');
+        if (b.stops) lastNotice = ['封住预告点','白棋本回合停手，轮到你继续落子。','hint'];
+        await wait(230);
+      }
+      if (w) {
+        const response = {...next, board:next.board.slice(),borrow:[],lastWhite:w.i,threat:null};
+        for(const j of w.removed) response.board[j] = 'white';
+        paint(response,w.i,true);
+        Sfx.play('white');
+        if (w.lines.length) {
+          phase('白棋连五','留意腾出的金色落点。','spark');
+          await wait(135);
+          await settle(w,true);
+        } else await wait(145);
+      }
+    } finally {
+      s = next;
+      slot = 0;
+      busy = false;
+      render();
+      checkDialog();
+      if (keyboard && !dlg.open) cell(i)?.focus({preventScroll:true});
+    }
+  }
+
+  // Menus use a native modal so the board cannot take background taps.
+  function modal(title, html, actions, closable = true) {
+    $('close').hidden = !closable;
+    $('dialogTitle').textContent = title;
+    $('body').innerHTML = html;
+    $('body').onclick = e => {
+      const btn = e.target.closest('[data-act]');
+      if (!btn || btn.disabled) return;
+      Sfx.unlock();
+      const fn = actions[btn.dataset.act];
+      if (fn) fn();
+    };
+    if (!dlg.open) dlg.showModal();
+    dlg.scrollTop = 0;
+    (dlg.querySelector('.primary') || dlg.querySelector('button:enabled:not([hidden])'))?.focus({preventScroll:true});
+  }
+  const action = (id,text,primary=false) => `<button data-act="${id}" class="${primary?'primary':'secondary'}">${text}</button>`;
+  const row = (...buttons) => '<div class="dialog-actions">'+buttons.join('')+'</div>';
+  const close = () => dlg.close();
+  function newRun(state) {
+    close();
+    mode = ''; slot = 0; lastNotice = null;focusAt = 24;
+    s = state;
+    if (s.demo) trialHistory = [s]; else states = [s];
+    slot = startGold();
+    persist(); render(); Sfx.play('pick');
+  }
+  function randomRun() {
+    const seed = window.crypto?.getRandomValues?.(new Uint32Array(1))[0] ?? Date.now();
+    newRun(Game.create(seed));
+  }
+  function restart() {
+    if (busy) return;
+    modal('另开一局',`<p>随机开局有 24 颗黑棋。教学局从第 5 手开始。开新局会替换当前对局，最高分保留。</p>
+      <p>当前种子 <strong>${s.seed}</strong>　·　棋盘 ${s.w} × ${s.h}</p>`+
+      row(action('intro','教学局'),action('same','同局重试'),action('random','随机开局',true)),
+      {intro:()=>newRun(intro()),same:()=>newRun(s.demo ? Game.demo() : s.intro ? intro() : Game.create(s.seed)),random:randomRun});
+  }
+  function rules() {
+    if (busy) return;
+    modal('弈境 · 玩法',`<p>你执黑棋，选一颗手中棋子，点击交叉点落子。横、竖、斜任意方向<strong>连成至少五子</strong>，每条线 100 分。连六也算一条，一手多线可叠加。</p>
+    <p>成线后腾出位置，移走的黑棋按 60% 向下取整返还普通棋。普通五连返 3 颗。余子包括手中的棋，用尽且没能补充或无处可下时结束。</p>
+    <div class="help">
+    ${['normal','gold','anchor','lock','temp'].map(t => `<div>${stone(t)}<strong>${names[t]}</strong><span>${powers[t]}</span></div>`).join('')}
+    <div><i class="ban black"></i>禁黑<i class="ban white"></i>禁白<i class="ward"></i>封锁禁白</div>
+    </div>
+    <p><strong>白棋预告</strong>　白棋将连五时，红色虚线标示目标。占住或封锁目标能让白棋停一手。若你的棋结算后移走，白棋仍能落在此处。</p>
+    <p><strong>借位反击</strong>　白棋连五会消失，扣你 1 颗棋，最后 1 颗受保护。下一手在腾出的金点连五，且你上一手的棋也在这些线上，得分再 ×2。同类倍率不重复。</p>
+    <p><strong>成长</strong>　第 2、4 次连五结算后，各选一次改造。单次双线只计一次结算。</p>
+    <p>手机轻点落子，长按仅预览。键盘用 1–3 选棋、方向键移动、回车落子。进度保存在当前浏览器。</p>`+
+    row(action('demo','借位试炼'),action('close','继续下棋',true)),{demo:()=>newRun(Game.demo()),close});
+  }
+  function upgrade(kind, target) {
+    const u = Game.upgrade(s,kind,target);
+    if (!u) return;
+    close(); mode = ''; s = u;
+    states[states.length-1] = u;
+    lastNotice = {gold:['翻倍棋已备好','下一次补棋时留意手中的金色棋子。','spark'],
+      edge:['棋盘已扩张',`当前为 ${s.w} × ${s.h} 棋盘。新边可接长原有棋形。`,'expand'],
+      temp:['留场棋已生效','银环棋子参与下一次结算后仍会留在原地。','spark']}[kind];
+    slot = 0;persist();render();Sfx.play('reward');
+  }
+  function reward() {
+    const gold = s.bag.includes('normal'), temp = s.board.includes('normal');
+    const option = (id,symbol,title,desc,enabled=true) => `<button class="option" data-act="${id}" ${enabled?'':'disabled'}>${icon(symbol)}<span><strong>${title}</strong>${desc}</span></button>`;
+    modal('选择一次改造',`<p>完成了 ${s.clears} 次连五结算。保留当前棋局，选择一项强化。</p>`+
+      option('gold','spark','点石成金',gold ? '将一颗普通棋升为翻倍棋，优先补入手中。' : '库存中已没有普通棋。',gold)+
+      option('temp','attempt','落地生根',temp ? '选一颗在场普通黑棋，让它在下次连五后留下。' : '场上没有可改造的普通黑棋。',temp)+
+      option('edge','expand','开疆拓土','选一个方向，向外增加一整行或一整列。')+
+      row(action('view','看看盘面')),{
+        gold:()=>upgrade('gold'),
+        temp:()=>{mode='temp';close();render()},
+        edge:()=>modal('选择扩张方向',`<p>当前棋盘 ${s.w} × ${s.h}，原有棋形和禁入点保留。</p>`+
+          row(...['向上','向下','向左','向右'].map((v,i)=>action('NSWE'[i],v)))+
+          row(action('back','返回改造')),
+          {N:()=>upgrade('edge','N'),S:()=>upgrade('edge','S'),W:()=>upgrade('edge','W'),E:()=>upgrade('edge','E'),back:reward}),
+        view:close
+      });
+  }
+  function returnToRun() {
+    close(); mode='';lastNotice=null;s=states.at(-1);slot=startGold();focusAt=24;
+    render();checkDialog();
+  }
+  function checkDialog() {
+    if (trialDone()) {
+      const success = s.score>=900;
+      Sfx.play(success?'reward':'pick');
+      modal(success?'借位反击成功':'试炼结束',`<b class="big">${s.score} 分</b>
+        <p>${success ? 'D3 铺垫，翻倍棋落在 D4。一手双线 200 分，翻倍棋 ×2，借位再 ×2，单手拿到 800 分。' :
+        '试试先用普通棋下 D3。让白棋清掉 D4，再用翻倍棋补上十字交点，就能一手拿到 800 分。'}</p><p>试炼不计入最高分，原局已保留。</p>`+
+        row(action('again','再试一次',!success),action('back','返回棋局',success)),{again:()=>newRun(Game.demo()),back:returnToRun});
+    } else if (s.over) {
+      Sfx.play('over');
+      modal(s.over === 'empty' ? '余子已尽' : '无处落子',`<b class="big">${s.score.toLocaleString('en-US')} 分</b><p>共下 ${s.turn} 手，完成 ${s.lines} 条五连，改造 ${s.upgrades.length} 次。</p><p>最高分 ${best}　·　种子 ${s.seed}</p>`+
+        row(action('same','同局重试'),action('new','再来一局',true)) + row(action('close','回看棋盘')),
+        {same:()=>newRun(s.intro?intro():Game.create(s.seed)),new:randomRun,close});
+    } else if(s.reward) { Sfx.play('reward'); reward() }
+  }
+  function undo() {
+    if (busy || dlg.open) return;
+    if (mode) {mode='';render();reward();return}
+    const list = historyList();
+    if (list.length<2) return;
+    list.pop();
+    s = list.at(-1);slot = startGold();lastNotice=null;focusAt=24;
+    persist(); render();Sfx.play('pick');
+  }
+  function pick(k, keyboard = false) {
+    if (busy || s.reward || s.over || trialDone() || !s.bag[k] || dlg.open) return;
+    clearHover();slot=k;Sfx.play('pick');stats();status();
+    if(keyboard) cell(focusAt)?.focus({preventScroll:true});
+  }
+  $('hand').onclick = e => {
+    const b = e.target.closest('[data-slot]');
+    if (b) pick(+b.dataset.slot);
+  };
+  $('undo').onclick = undo;
+  $('rules').onclick = rules;
+  $('restart').onclick = restart;
+  $('training').onclick = () => {
+    if (s.reward) {mode='';render();reward()}
+    else if(s.demo) returnToRun();
+    else newRun(Game.demo());
+  };
+  $('close').onclick = close;
+  dlg.onclick = e => {if(e.target === dlg && !$('close').hidden) close()};
+  $('sound').onclick = () => {
+    isMuted = !isMuted; save('mute',isMuted);sound();
+    if (!isMuted) {Sfx.unlock();Sfx.play('pick')}
+  };
+  document.addEventListener('pointerdown',()=>Sfx.unlock(),{passive:true});
+  const pointAt = e => e.target.closest('[data-i]');
+  board.addEventListener('pointermove', e => {
+    const btn = pointAt(e);
+    if (e.pointerType==='mouse') {
+      if(btn) showPreview(+btn.dataset.i); else clearHover();
+    }
+  });
+  board.addEventListener('pointerleave',clearHover);
+  // Short touches use native click. A long press previews without committing.
+  board.addEventListener('pointerdown',e=>{
+    const btn = pointAt(e);
+    if (!btn || busy || e.pointerType==='mouse' || !e.isPrimary) return;
+    activePointer = {x:e.clientX,y:e.clientY,preview:false};
+    activePointer.timer = setTimeout(()=>{
+      if (activePointer) { activePointer.preview=true; showPreview(+btn.dataset.i) }
+    },310);
+  });
+  board.addEventListener('pointermove',e=>{
+    if (!activePointer || e.pointerType==='mouse') return;
+    if (Math.hypot(e.clientX-activePointer.x,e.clientY-activePointer.y)>12) {
+      clearTimeout(activePointer.timer);activePointer.preview=true;
+    }
+  });
+  board.addEventListener('pointercancel',()=>{clearTimeout(activePointer?.timer);activePointer=null;clearHover()});
+  board.addEventListener('pointerup',()=>{
+    clearTimeout(activePointer?.timer);
+    if (activePointer?.preview) {clearHover();activePointer.ended=performance.now()}
+  });
+  board.oncontextmenu = e=>e.preventDefault();
+  board.onclick = e => {
+    const btn = pointAt(e);
+    const skip = activePointer?.preview && performance.now()-activePointer.ended<500;
+    activePointer=null;
+    if (btn && !skip) play(+btn.dataset.i,e.detail===0);
+  };
+  board.addEventListener('focusin',e=>{
+    const b = pointAt(e);
+    if (b?.matches(':focus-visible')) showPreview(+b.dataset.i);
+  });
+  board.onfocusout = clearHover;
+  document.addEventListener('keydown',e=>{
+    if(dlg.open || e.ctrlKey || e.metaKey || e.altKey || busy) return;
+    if(e.key==='Escape' && mode){undo();return}
+    if(e.key==='Escape') {clearHover();return}
+    if(!/^[123]$|^Arrow(Left|Right|Up|Down)$/.test(e.key)) return;
+    e.preventDefault();Sfx.unlock();
+    if(/^[123]$/.test(e.key)) return pick(+e.key-1,true);
+    const b = e.target.closest('[data-i]');
+    const i = b ? +b.dataset.i : focusAt;
+    const dx = Number(e.key==='ArrowRight') - Number(e.key==='ArrowLeft');
+    const dy = Number(e.key==='ArrowDown') - Number(e.key==='ArrowUp');
+    const j = i + dx + s.w*dy;
+    if (i%s.w+dx < 0 || i%s.w+dx>=s.w || !cell(j)) return;
+    cell(focusAt).tabIndex=-1;focusAt=j;cell(j).tabIndex=0;
+    cell(j).focus({preventScroll:true});
+  });
+  sound();render();checkDialog();
+})();
+
