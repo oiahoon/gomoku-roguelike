@@ -72,6 +72,8 @@ const Sfx = (() => {
   // Pentatonic plucks in D. Upper partials fade first, like a damped string.
   const melodies = {
     clear:      [0.087, [62, 66, 69, 74]],
+    fuse:       [0.055, [74, 69, 74, 81]],
+    resonate:   [0.077, [62, 69, 74, 78, 81]],
     borrow:     [0.068, [66, 69, 71, 74, 78, 81]],
     whiteClear: [0.080, [71, 69, 64]],
     reward:     [0.105, [69, 74, 78]],

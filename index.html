@@ -7,11 +7,12 @@
   <meta name="description" content="弈境 · 单人血战五子棋。连五得分，借白棋消失的空位反击，在同一张棋盘上不断成长。">
   <title>弈境 · 血战五子棋</title>
   <link rel="icon" type="image/svg+xml" href="seal.svg">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=0.2.0">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
+      <symbol id="fusion" viewBox="0 0 24 24"><path d="M3 17h18m-15 3h12M5 14l-2-6 6 2 3-7 3 7 6-2-2 6M9 14h6"/></symbol>
       <symbol id="book" viewBox="0 0 24 24"><path d="M12 6C8 3 5 4 2 4.5v15C6 18 9 18 12 20c3-2 6-2 10-.5v-15C19 4 16 3 12 6v14"/></symbol>
       <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></symbol>
       <symbol id="silent" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/></symbol>
@@ -55,10 +56,15 @@
         <div class="points"><div class="score-label">本局得分</div><b id="score">0</b><small id="best"><svg><use href="#prize"/></svg>最高 <span id="record">0</span></small></div>
         <div class="counters">
           <div><span>余子</span><b id="stock">20</b></div>
-          <div><span>连五</span><b id="lines">0</b></div>
+          <div><span>连五</span><b id="clears">0</b></div>
           <div><span>回合</span><b id="turn">5</b></div>
         </div>
       </div>
+      <button id="build" aria-label="本局棋诀与得分明细">
+        <span class="build-label">棋诀</span>
+        <span id="inscriptions"></span>
+        <span class="inspect" aria-hidden="true"></span>
+      </button>
       <div id="tray">
         <div class="subhead"><i></i><h2>手中棋子</h2><i></i></div>
         <div id="hand" role="group" aria-label="可选棋子"></div>
@@ -70,6 +76,7 @@
       </div>
       <div class="actions">
         <button id="undo"><svg><use href="#back"/></svg>悔棋</button>
+        <button id="fuse"><svg><use href="#fusion"/></svg>炼棋</button>
         <button id="training"><svg><use href="#attempt"/></svg><span>借位试炼</span></button>
       </div>
     </section>
@@ -82,8 +89,8 @@
     </div>
   </dialog>
   <noscript>请允许 JavaScript 运行以开始对弈。</noscript>
-  <script src="engine.js"></script>
-  <script src="audio.js"></script>
-  <script src="game.js"></script>
+  <script src="engine.js?v=0.2.0"></script>
+  <script src="audio.js?v=0.2.0"></script>
+  <script src="game.js?v=0.2.0"></script>
 </body>
 </html>

@@ -161,14 +161,36 @@ test('white with no legal move skips, black with no legal move ends the run', ()
   assert.ok(r.state.bag.length);
 });
 
-test('rewards interrupt exactly the second and fourth clear and resolve once', () => {
-  for (const previous of [0, 1, 2, 3, 4]) {
+test('the first five clears alternate skills with board upgrades, each resolving exactly once', () => {
+  const all = ['root', 'echo', 'moon', 'slant', 'seal', 'edgewise', 'storm', 'forge'];
+  let skills = [];
+  for (let n = 1; n <= 7; n++) {
     const s = fixture();
     put(s, 'A2 B2 C2 D2 C4');
-    s.clears = previous;
+    s.clears = n - 1;
+    s.skills = skills;
+    assert.deepEqual(G.offers(s), []);
     const r = G.play(s, pos('E2')).state;
-    assert.equal(r.reward, previous === 1 || previous === 3);
-    if (r.reward) {
+    assert.equal(r.reward, n <= 5);
+    const snapshot = JSON.stringify(r);
+    const choices = G.offers(r);
+    assert.deepEqual(choices, G.offers(JSON.parse(snapshot)));
+    if ([1, 3, 5].includes(n)) {
+      assert.equal(choices.length, 3);
+      assert.equal(new Set(choices).size, 3);
+      assert.ok(choices.every(id => all.includes(id) && !skills.includes(id)));
+      assert.equal(G.upgrade(r, 'gold'), null);
+      assert.equal(G.upgrade(r, all.find(id => !choices.includes(id))), null);
+      const u = G.upgrade(r, choices[0]);
+      assert.deepEqual(u.skills, [...skills, choices[0]]);
+      assert.equal(u.reward, false);
+      assert.equal(u.rng, r.rng);
+      assert.deepEqual(u.bag, n === 5 ? [...r.bag, ...Array(4).fill('normal')] : r.bag);
+      assert.equal(G.upgrade(u, choices[0]), null);
+      skills = u.skills;
+    } else if (n <= 4) {
+      assert.deepEqual(choices, []);
+      assert.equal(G.upgrade(r, 'root'), null);
       assert.equal(G.upgrade(r, 'temp', pos('A2')), null);
       assert.equal(G.upgrade(r, 'edge', 'NE'), null);
       const u = G.upgrade(r, 'temp', pos('C4'));
@@ -176,13 +198,16 @@ test('rewards interrupt exactly the second and fourth clear and resolve once', (
       assert.equal(G.upgrade(u, 'gold'), null);
       assert.equal(u.reward, false);
       assert.equal(r.board[pos('C4')], 'normal');
-    }
+      assert.deepEqual(u.skills, skills);
+    } else assert.deepEqual(choices, []);
+    assert.equal(JSON.stringify(r), snapshot);
   }
 });
 
 test('next-draw gold preserves the current hand and works for a nearly empty bag', () => {
   const s = fixture();
   s.reward = true;
+  s.clears = 2;
   s.bag = ['normal', 'anchor', 'normal', 'lock', 'normal'];
   assert.deepEqual(G.upgrade(s, 'gold').bag, ['normal', 'anchor', 'normal', 'gold', 'lock']);
   s.bag = ['normal', 'anchor'];
@@ -195,6 +220,7 @@ test('all four expansion directions preserve pieces, bans, past moves, announced
   for (const side of ['N', 'W', 'E', 'S']) {
     const s = G.demo();
     s.reward = true;
+    s.clears = 2;
     s.borrow = [2, 3];
     const u = G.upgrade(s, 'edge', side);
     assert.deepEqual([u.w, u.h], 'WE'.includes(side) ? [8, 7] : [7, 8]);
@@ -223,12 +249,23 @@ test('complete runs: JSON restore replays identically, forecasts match, amounts 
       assert.deepEqual(r.black, p);
       assert.equal(r.state.bag.length, s.bag.length + p.net - (r.white?.cost ?? 0));
       assert.equal(r.state.score, s.score + p.points);
+      assert.equal(r.state.peak, Math.max(s.peak, p.points));
+      for (const id of s.skills) {
+        const hits = Number(p.effects.includes(id));
+        assert.equal(r.state.triggers[id] ?? 0, (s.triggers[id] ?? 0) + hits);
+      }
       if (s.threat !== null && r.state.over !== 'empty') {
         assert.equal(r.white?.i ?? null, p.stops ? null : s.threat);
       }
       s = r.state;
-      assert.ok(s.turn <= 60);
-      if (s.reward) s = G.upgrade(s, 'edge', ['N', 'W', 'E', 'S'][(seed + s.turn) % 4]);
+      // 24 initial stones + 4 at clear 5. Returning at most 60% of each
+      // removal bounds total placements by 28 / (1 - 0.6) = 70.
+      assert.ok(s.turn <= 70);
+      if (s.reward) {
+        const offers = G.offers(s);
+        s = offers.length ? G.upgrade(s, offers[seed % 3]) :
+          G.upgrade(s, 'edge', ['N', 'W', 'E', 'S'][(seed + s.turn) % 4]);
+      }
     }
     assert.ok(s.over === 'empty' || s.over === 'stuck');
   }
@@ -248,5 +285,179 @@ test('curated opening: four legal moves leave a diagonal, gold in slot 1, and a 
   assert.equal(r.state.board[pos('D4')], 'anchor');
   assert.equal(r.state.threat, pos('B1'));
   assert.equal(r.state.bag[1], 'lock');
-  assert.equal(G.play(r.state, pos('A1'), 1).white, null);
+  assert.deepEqual(G.offers(r.state), ['echo', 'slant', 'forge']);
+  for (const id of G.offers(r.state)) {
+    assert.equal(G.play(G.upgrade(r.state, id), pos('A1'), 1).white, null);
+  }
+});
+
+test('fusion charges one net stone from hand, preserves order and cannot be repeated until a clear', () => {
+  const s = fixture();
+  s.bag = ['normal', 'anchor', 'normal', 'lock', 'normal', 'normal', 'gold'];
+  const copy = JSON.stringify(s);
+  for (const type of ['gold', 'lock', 'temp']) {
+    const u = G.fuse(s, type);
+    assert.deepEqual(u.bag, [type, 'anchor', 'lock', 'normal', 'normal', 'gold']);
+    assert.equal(u.turn, s.turn);
+    assert.equal(u.rng, s.rng);
+    assert.equal(u.fused, true);
+    assert.equal(u.fusions, 1);
+  }
+  assert.equal(JSON.stringify(s), copy);
+  for (const bad of ['anchor', 'normal', 'white', '']) assert.equal(G.fuse(s, bad), null);
+  for (const patch of [{ reward: true }, { over: 'stuck' }, { demo: true },
+    { bag: ['gold', 'normal', 'lock', 'normal'] }]) {
+    assert.equal(G.fuse({ ...s, ...patch }, 'gold'), null);
+  }
+  assert.deepEqual(G.fuse({ ...s, bag: ['normal', 'normal'] }, 'lock').bag, ['lock']);
+  const ready = fixture();
+  ready.bans.fill('white');
+  put(ready, 'A1 B1 C1');
+  const u = G.play(G.fuse(ready, 'temp'), pos('D1')).state;
+  assert.equal(G.fuse(u, 'gold'), null);
+  const r = G.play(u, pos('E1')).state;
+  assert.equal(r.board[pos('D1')], 'normal');
+  assert.equal(r.fused, false);
+  const again = G.fuse(G.upgrade(r, G.offers(r)[0]), 'gold');
+  assert.equal(again.fusions, 2);
+});
+
+test('two crossing diagonals award each flat bonus only once, before gold', () => {
+  const s = fixture();
+  s.skills = ['root', 'slant', 'edgewise'];
+  put(s, 'A1 B2 C3 E5 G1 F2 E3 C5');
+  put(s, 'B2', 'temp');
+  put(s, 'C5', 'anchor');
+  s.bag[0] = 'gold';
+  const r = G.play(s, pos('D4'));
+  assert.deepEqual(r.black.effects, s.skills);
+  assert.equal(r.black.points, (2 * 100 + 100 + 120 + 80) * 2);
+  assert.equal(r.state.clears, 1);
+  assert.equal(r.state.lines, 2);
+  assert.equal(r.black.removed.length, 7);
+  assert.deepEqual(r.state.triggers, { root: 1, slant: 1, edgewise: 1 });
+  assert.deepEqual(s.triggers, {});
+});
+
+test('echo leaves only an ordinary pivot behind, changing returns and blocking the promised point', () => {
+  const s = G.demo();
+  s.demo = false;
+  s.skills = ['echo'];
+  const m = G.play(s, pos('F6'));
+  assert.equal(m.black.stops, true);
+  assert.equal(m.black.points, 200);
+  assert.equal(m.white, null);
+  assert.equal(m.black.removed.length, 4);
+  assert.equal(m.black.returned, 2);
+  assert.equal(m.state.lastBlack, pos('F6'));
+  assert.equal(m.state.board[pos('F6')], 'normal');
+  const gold = G.play(s, pos('F6'), 1);
+  assert.equal(gold.white.i, pos('F6'));
+  assert.deepEqual(gold.black.effects, []);
+  assert.deepEqual(G.preview(s, pos('D3')).effects, []);
+});
+
+test('moon grants ×2 for an unprepared opening but only for a scoring move on a freed point', () => {
+  const s = G.play(G.demo(), pos('F6')).state;
+  s.demo = false;
+  s.skills = ['moon'];
+  const p = G.preview(s, pos('D4'));
+  assert.equal(p.strict, false);
+  assert.equal(p.borrow, true);
+  assert.equal(p.borrowFactor, 2);
+  assert.equal(p.points, 400);
+  assert.deepEqual(p.effects, ['moon']);
+  assert.equal(G.preview(s, pos('C3')).borrow, false);
+  assert.equal(G.preview({ ...s, borrow: [] }, pos('D4')).points, 200);
+});
+
+test('strict moon, gold and storm multiply seal points; storm uses stock before the move', () => {
+  const s = G.play(G.demo(), pos('D3')).state;
+  s.demo = false;
+  s.skills = ['moon', 'seal', 'storm'];
+  put(s, 'C4', 'lock');
+  s.bag.length = 9;
+  const p = G.preview(s, pos('D4'));
+  assert.equal(p.borrowFactor, 3);
+  assert.equal(p.strict, true);
+  assert.equal(p.points, (200 + 140) * 2 * 3);
+  s.bag.length = 8;
+  const r = G.play(s, pos('D4'));
+  assert.equal(r.black.points, p.points * 2);
+  assert.equal(r.state.peak, r.black.points);
+  assert.deepEqual(r.black.effects, s.skills);
+});
+
+test('forge changes one refund to gold at the next draw, only when a refund exists', () => {
+  const s = fixture();
+  s.skills = ['forge'];
+  put(s, 'A1 B1 C1 D1');
+  s.bag = ['normal', 'lock', 'temp', 'normal', 'anchor'];
+  const r = G.play(s, pos('E1'));
+  assert.deepEqual(r.state.bag, ['lock', 'temp', 'normal', 'gold', 'anchor', 'normal', 'normal']);
+  assert.deepEqual(r.black.effects, ['forge']);
+  s.bag = ['normal'];
+  assert.deepEqual(G.play(s, pos('E1')).state.bag, ['gold', 'normal', 'normal']);
+  put(s, 'A1 B1', 'temp');
+  put(s, 'C1 D1', 'anchor');
+  const end = G.play(s, pos('E1'));
+  assert.equal(end.state.over, 'empty');
+  assert.equal(end.state.reward, false);
+  assert.deepEqual(end.black.effects, []);
+});
+
+test('v0.1 JSON snapshots can continue, fuse and acquire new skills without backfilling rewards', () => {
+  const s = fixture();
+  for (const k of ['skills', 'fused', 'fusions', 'triggers', 'peak']) delete s[k];
+  s.clears = 2;
+  s.upgrades = ['gold'];
+  s.score = 300;
+  s.reward = true;
+  const upgraded = G.upgrade(s, 'edge', 'E');
+  assert.equal(G.fuse(upgraded, 'lock').fusions, 1);
+  put(upgraded, 'A1 B1 C1 D1');
+  const r = G.play(upgraded, pos('E1', 8)).state;
+  assert.equal(r.score, 400);
+  assert.equal(r.peak, 100);
+  const u = G.upgrade(r, G.offers(r)[0]);
+  assert.equal(u.skills.length, 1);
+  assert.deepEqual(u.upgrades, ['gold', 'edge']);
+});
+
+test('the tutorial can reach all five choices, combine skills and replenish after fusion', () => {
+  let s = G.create(14793);
+  const payouts = [];
+  function move(cell, slot = 0) {
+    const r = G.play(s, pos(cell), slot);
+    assert.ok(r, 'Expected a legal move at ' + cell);
+    if (r.black.points) payouts.push(r.black.points);
+    s = r.state;
+  }
+  function playToChoice(sequence, id) {
+    for (const cell of sequence.split(' ')) move(cell);
+    assert.equal(s.reward, true);
+    s = G.upgrade(JSON.parse(JSON.stringify(s)), id);
+    assert.ok(s, 'Expected choice ' + id);
+  }
+  move('D4', 1);
+  move('E3');
+  move('C5');
+  move('F2');
+  move('B6', 1);
+  s = G.upgrade(s, 'echo');
+  s = G.fuse(s, 'gold');
+  assert.equal(s.bag.length, 20);
+  playToChoice('C3 B2 A1 B1 C1 D1 E1', 'gold');
+  playToChoice('A1 D2 B4 C2 A2 E2', 'edgewise');
+  playToChoice('B2 C2 F2', 'gold');
+  playToChoice('B2 C2 A5', 'moon');
+  assert.deepEqual(payouts, [200, 400, 400, 200, 560]);
+  assert.deepEqual(s.skills, ['echo', 'edgewise', 'moon']);
+  assert.deepEqual(s.triggers, {echo: 4, edgewise: 1});
+  assert.equal(s.score, 1760);
+  assert.equal(s.peak, 560);
+  assert.equal(s.turn, 24);
+  assert.equal(s.bag.length, 6);
+  assert.equal(s.fusions, 1);
+  assert.equal(s.reward, false);
 });

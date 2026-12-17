@@ -244,3 +244,102 @@ dialog strong{color:#f6d59a}
   .intersection>.ban{width:36%}
   body:before{background-size:cover;background-position:13% center}
 }
+
+/* Run progression. Keep the surface compact as more skills are learned. */
+[hidden]{display:none!important}
+#build{
+  width:100%;display:flex;gap:9px;align-items:center;justify-content:space-between;
+  min-height:43px;margin-top:16px;padding:6px 0;
+  font-size:14px;background:transparent;border-radius:0;
+  border-block:1px solid #d3c39040;
+}
+#build:enabled:hover .build-label,#build.await .empty-skill{color:#ffe4a5}
+.build-label{font:600 15px var(--serif);letter-spacing:.08em;color:#ebcc8f;flex-shrink:0}
+.inspect{height:7px;width:7px;border:solid #e1d6bc9c;border-width:1px 1px 0 0;transform:rotate(45deg);margin-right:2px;flex-shrink:0}
+#inscriptions{display:flex;align-items:center;gap:5px;flex:1;justify-content:space-evenly}
+.charm,.sigil,.skill-stat,.summary{display:flex;align-items:center}
+.charm{gap:3px;flex-shrink:0;font-size:14px;color:#faeed4}
+.empty-skill{font-size:14px;color:var(--dim)}
+.sigil{
+  display:inline-flex;justify-content:center;flex-shrink:0;
+  width:25px;height:25px;aspect-ratio:1;color:var(--tone);border-radius:50%;
+  background:radial-gradient(ellipse at top,#ccf4fc1c,#092c2d49 88%);
+  box-shadow:0 0 0 1px color-mix(in srgb,currentColor 60%,transparent);
+}
+.sigil svg,.option .sigil svg{width:76%;height:76%;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.charm.triggered .sigil{background:#62522b;box-shadow:0 0 0 1px #fff8af,0 0 13px #ffd582}
+.charm.triggered{color:#ffe19f}
+#build:not([hidden])+#tray .subhead{margin:14px 0 13px}
+#build:not([hidden])+#tray .subhead i{visibility:hidden}
+#fuse.ready{color:#7ef0cd;border-color:#6fd4b8b3;background:#194039}
+#fuse.ready svg{filter:drop-shadow(0 0 4px #58b190)}
+.actions{gap:7px}
+.actions button{min-width:0;gap:4px;padding-inline:6px;white-space:nowrap;font-size:14px}
+.actions button svg{width:16px;height:16px}
+.actions #training:not(.highlight){background:#163939;color:#ebd4a8;box-shadow:none;border:1px solid #c4a97b72;font-weight:400}
+.actions #training:hover{border-color:#ead096}
+.art .sigil,.skill-stat .sigil{width:44px;height:44px;box-shadow:0 0 0 1px var(--tone),0 0 0 4px #fff2bc0d,0 2px 5px #051a1e}
+.option.art, .option.craft{padding:13px 17px;gap:18px;margin-top:13px}
+.option strong em{font-size:13px;font-style:normal;color:#a9c8c2;font-weight:400;padding-left:6px}
+.craft .stone{width:45px}
+.craft-cost{color:var(--gold)}
+.skill-stat{padding:12px 0;gap:15px;border-bottom:1px solid #bbd1c435}
+.skill-stat div{flex:1}
+.skill-stat div>span{float:right;font-size:14px;color:#c2dbcc}
+.skill-stat p,.receipt div{font-size:14px;color:#caddd5;margin-top:4px}
+.summary{justify-content:space-between;gap:4px;padding:12px 0 16px;color:#d4e4dc;font-size:14px;flex-wrap:wrap}
+.summary b,.receipt b{color:var(--gold);font-size:21px}
+.receipt{margin:5px 0;padding:11px 13px;background:#051f2469;border-radius:7px}
+.receipt b{float:right}
+summary{color:var(--gold);margin:16px 0;cursor:pointer;font-size:15px}
+.popup.surge{background:radial-gradient(ellipse at 50% 110%,#1c5552 0,#102c2b 80%);border-color:#ffecaa;animation-duration:1.12s;max-width:98%;white-space:normal;width:max-content}
+.popup.surge b{filter:drop-shadow(0 0 12px #e4b86c66);text-shadow:0 1px #b87233}
+.born{animation:born .68s ease-out}
+@keyframes born{0%,100%{transform:scale(1)}40%{transform:scale(1.08);box-shadow:0 0 22px #f7d4828f;background-color:#ceb6764d}}
+@media(min-width:861px){
+  #panel{padding-block:21px}
+  .counters{margin-top:13px}
+  #power{margin-top:9px}
+  .notice{margin-top:13px;padding-top:13px;min-height:95px}
+  .actions{margin-top:12px}
+}
+@media(min-width:861px) and (max-height:795px){
+  #panel{padding-block:16px}
+  #build{min-height:39px;margin-top:11px}
+  #score{font-size:46px}
+  .counters b{font-size:26px}
+  .pick{padding-block:8px;gap:6px}
+  #build:not([hidden])+#tray .subhead{margin-block:10px}
+  .notice{margin-top:10px;padding-top:10px;min-height:85px}
+  .actions{margin-top:9px}
+}
+@media(max-width:860px){
+  :root{--size:min(92vw,clamp(298px,calc(100svh - 385px),510px))}
+  main{grid-template-areas:"points" "skills" "arena" "notice" "hand" "actions";grid-template-rows:repeat(6,auto)}
+  .numbers{margin-bottom:9px}
+  #build{grid-area:skills;min-height:39px;margin:0 0 12px;padding:4px 9px;background:#0a25296e;border-radius:5px}
+  #inscriptions{justify-content:center;gap:17px}
+  #build .charm{gap:6px}
+  .actions #training{flex-grow:1.22}
+  #score{font-size:clamp(26px,7.8vw,37px)}
+  #power{margin:6px 0 9px}
+  .notice{min-height:70px;padding-block:6px}
+  #info{text-wrap:balance}
+}
+@media(max-width:860px) and (max-height:745px){
+  :root{--size:min(92vw,clamp(290px,calc(100svh - 401px),510px))}
+  #build{min-height:35px;margin-bottom:10px}
+  #build .sigil{width:22px;height:22px}
+  .legend{margin-top:12px}
+  .notice{min-height:56px;padding-block:3px}
+  #power{margin:5px auto 7px}
+}
+@media(max-width:360px){
+  #inscriptions{gap:9px}
+  #build{padding:4px}
+  #build .charm{gap:3px}
+  #build .sigil{width:21px;height:21px}
+  .summary b{font-size:18px}
+  .option.art,.option.craft{padding:12px;gap:12px}
+  .skill-stat .sigil,.art .sigil{width:36px;height:36px}
+}
