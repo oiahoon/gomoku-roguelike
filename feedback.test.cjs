@@ -51,7 +51,7 @@ function audioFixture() {
 }
 
 const highlights = ['peak','cross','borrow','rescue','streak'];
-const cues = [...highlights,'interrupt','chain','reroute','clear','crossing','resonate',
+const cues = [...highlights,'three','four','fork','interrupt','chain','reroute','clear','crossing','resonate',
   'rare','reward','over','fuse','whiteClear','pick','black','white','error'];
 
 function play(name, quick = false) {

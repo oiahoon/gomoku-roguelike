@@ -4,6 +4,7 @@ const Moments = (() => {
   'use strict';
   const G = typeof Game !== 'undefined' ? Game : require('./engine.js');
   const drills = {
+    tide:{name:'顺水推舟',seed:11,start:5,path:[24,23,25,22,15],goal:'借白棋清线，单手拿到 800 分'},
     skills:{name:'棋诀共鸣',start:14,goal:'让翻倍棋、留影、揽月和回天同时生效'},
     peak:{name:'一手千钧',seed:15,path:[2,10,26,24],goal:'单手拿到 1,000 分'},
     chain:{name:'连续阻断',seed:12,path:[0,1,2,5],goal:'连续两次打断白棋'}
@@ -19,7 +20,7 @@ const Moments = (() => {
     }
     const {seed,path} = drills[key];
     let s=G.adventure(seed);
-    for(const i of path) s=G.play(s,i).state;
+    for(const i of path) s=G.play(s,i,key==='tide' && i===15 ? 2 : 0).state;
     return {...s,demo:true,drill:key};
   }
 

@@ -199,11 +199,20 @@ test('a divergent v1.2 endgame cannot be ranked with the new opponent', async ()
   assert.deepEqual(res.body,{error:'replay'});
 });
 
-test('replay accepts a turn 5 redirect and turn 8 interruption against the v1.3 opponent', async () => {
+test('an old replay that diverges in the v1.4 draft cannot submit its previous score', async () => {
   const {request} = fixture();
   const moves = '1x222i1j3630106u3239333c6x1f2f0x2x6u1d2j340r6x22231r1d2p3d0o6u1i2o390x1l2c1o1r1f1i2i2u0u1o303o6u2x1f';
   const res = await request({...journey,seed:7,score:2080,moves});
+  assert.equal(res.status,422);
+  assert.equal(res.body.error,'replay');
+});
+
+test('a v1.4 redirect, interruption and four bag conversions verify against the live bundle', async () => {
+  const {request} = fixture();
+  const moves = '1x222i1j3630106u3239332x6x1f2f0x2x6u1d2j340r6x22231r1d2p3d0o6u1i2o390x1l2c1o1s1g1j2j2v0v1p313p6u2y1g0o2d23300r2x343p4a4u2c201l1o3r6u33';
+  const res = await request({...journey,seed:7,score:4435,moves});
   assert.equal(res.status,200);
-  assert.equal(res.body.mine.score,2080);
-  assert.equal(res.body.mine.turn,44);
+  assert.equal(res.body.mine.score,4435);
+  assert.equal(res.body.mine.turn,60);
+  assert.equal((await request({...journey,seed:7,score:4436,moves})).status,422);
 });

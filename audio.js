@@ -126,6 +126,11 @@ const Sfx = (() => {
       if (name === 'black') return stone(t, 0.93, 0.75);
       if (name === 'white') return stone(t, 1.22, 0.56);
       const speed = quick ? .5 : 1;
+      if (name==='three' || name==='four' || name==='fork') {
+        const notes = {three:[66,69],four:[69,74,78],fork:[62,74,81]}[name];
+        notes.forEach((n,i)=>pluck(t+(.025+i*.045)*speed,n,.055,.205*speed));
+        return;
+      }
       if (Object.hasOwn(highlights,name)) return highlight(t,name,speed);
       if (name === 'interrupt' || name === 'chain') {
         // A damped low string cuts off the forecast. A rising fifth gives

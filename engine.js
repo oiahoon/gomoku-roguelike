@@ -47,6 +47,10 @@ const Game = (() => {
 
   const levels = Object.freeze(['casual', 'standard', 'expert']);
   const aiVersion = 3;
+  // Saves before 1.4 lack this field. Keep the entire branch, including
+  // undo and pending rewards, on its original economy.
+  const rulesVersion = 2;
+  const current = s => s.adventure && s.rulesVersion === rulesVersion;
   function create(seed = Date.now(), level = 'standard') {
     const s = {
       level: levels.includes(level) ? level : 'standard',
@@ -88,7 +92,7 @@ const Game = (() => {
       s.bag.unshift(starter);
       if (starter !== 'anchor') s.bag[s.bag.indexOf('normal', 9)] = starter;
     }
-    Object.assign(s, {adventure:true, starter, stage:0, terrain:Array(49).fill(null),
+    Object.assign(s, {adventure:true, starter, rulesVersion, stage:0, terrain:Array(49).fill(null),
       streak:0, bestStreak:0,
       dry:0, windCount:0, revived:false, event:event()});
     replenish(s);
@@ -179,13 +183,17 @@ const Game = (() => {
       }
     }
     const ordinary = Math.floor(removed.length * 3 / 5);
-    const healed = owned.includes('heal') ? Math.floor(removed.length * 3 / 4) : ordinary;
+    // A standard five rounds down to 3 under both rates. Guarantee a
+    // tangible first benefit without carrying fractions into endless play.
+    const firstHeal = current(s) && !s.triggers?.heal && removed.length === 5;
+    const healed = owned.includes('heal') ? Math.floor(removed.length * 3 / 4) + Number(firstHeal) : ordinary;
     const spring = owned.includes('spring') && (s.clears + 1) % 3 === 0;
     const patience = owned.includes('patience') && s.dry >= 6;
-    const cross = owned.includes('cross') && lines.length >= 2;
+    const cross = owned.includes('cross') && (lines.length >= 2 || (current(s) && hits.length && streakLeft(s)>0));
+    const crossBonus = cross ? (lines.length >= 2 ? 3 : 1) : 0;
     const greed = owned.includes('greed');
     const gross = hits.length ? Math.max(0, healed + tiles.spring +
-      (spring ? 1 : 0) + (patience ? 2 : 0) + (cross ? 3 : 0) - Number(greed)) : 0;
+      (spring ? 1 : 0) + (patience ? 2 : 0) + crossBonus - Number(greed)) : 0;
     // Deep endless play must eventually spend stones even with all economic
     // skills stacked. A clear that removes stones always costs at least one
     // after clear 28. Retained pieces consume board space and yield nothing.
@@ -231,7 +239,7 @@ const Game = (() => {
     const diverts = canDisrupt && type !== 'lock' && next === i;
     return { i, type, lines, length, removed, returned, net: returned - 1, points, gold,
       borrow, strict, borrowFactor, stops, diverts, flat, effects, tiles, decay:gross - returned,
-      streak, streakBonus:extra };
+      streak, streakBonus:extra, crossBonus, healBonus:healed - ordinary };
   }
 
   // Each two-gap window is a pair of possible moves. After taking one gap
@@ -582,6 +590,14 @@ const Game = (() => {
     return { i, lines, removed, cost, wind, bonus:0 };
   }
 
+  // The fourth clear sets the second stone in each pair. No extra stock.
+  function infusion(s, n) {
+    if (!current(s) || s.demo || n < 6 || n % 2) return null;
+    if (n % 4 === 2) return 'gold';
+    const branch = s.upgrades[1];
+    return branch === 'gold' || branch === 'temp' ? branch : 'lock';
+  }
+
   function stageReward(s, black) {
     s.dry = black.lines.length ? 0 : (s.dry ?? 0) + 1;
     s.streak = black.streak;
@@ -598,6 +614,15 @@ const Game = (() => {
       s.triggers.revive = 1;
       s.event.revive = 4;
       s.bag.push(...Array(s.event.revive).fill('normal'));
+    }
+  }
+
+  function infuse(s, type) {
+    const reserve = s.bag.indexOf('normal',3);
+    const index = reserve < 0 ? s.bag.lastIndexOf('normal') : reserve;
+    if (index >= 0) {
+      s.bag[index] = type;
+      s.event.infused = type;
     }
   }
 
@@ -637,6 +662,10 @@ const Game = (() => {
       s.reply = 'ended';
     }
     const white = s.over ? null : whiteMove(s, black);
+    // Take the white tax first. A conversion must still be in the bag
+    // when the player sees the receipt, even with only one ordinary left.
+    const type = black.points && infusion(s,s.clears);
+    if (type) infuse(s,type);
     let beforeExpand;
     // Resolve the existing forecast on the old board. Then grow the board,
     // even if it would otherwise be full, and only then forecast a new move.
@@ -707,6 +736,16 @@ const Game = (() => {
       const choices = shuffle(draft, eligible).slice(0, 1);
       const scoring = [...skills, 'greed'].filter(available);
       choices.push(...shuffle(draft, scoring).slice(0, 3 - choices.length));
+      if (current(s) && s.clears === 1) {
+        // Keep seeded picks when possible. Defer situational skills to
+        // the second draft and include an accessible scoring route.
+        if (choices[0] === 'revive') choices[0] = 'spring';
+        if (choices[0] === 'land') choices[0] = 'heal';
+        const early = ['edgewise','forge','root'];
+        const pool = shuffle(draft, early.filter(id => !choices.includes(id)));
+        for (const k of [1,2]) if (['moon','storm'].includes(choices[k])) choices[k] = pool.pop();
+        if (!choices.some(id => early.includes(id))) choices[2] = pool.pop();
+      }
       return shuffle(draft, choices);
     }
     const choices = pools.flatMap(pool => shuffle(draft, pool.filter(available)).slice(0, 1));
@@ -760,7 +799,7 @@ const Game = (() => {
     return s;
   }
 
-  return Object.freeze({ aiVersion, create, demo, adventure, blocked, legal, threatLines, preview, play, upgrade,
+  return Object.freeze({ aiVersion, rulesVersion, infusion, create, demo, adventure, blocked, legal, threatLines, preview, play, upgrade,
     levels, milestones, skills, bonuses, offers, fuse, target, supply, decay, streakLeft, streakBonus,
     canExpand, resources, journeyMilestones });
 })();

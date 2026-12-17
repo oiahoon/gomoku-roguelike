@@ -7,13 +7,15 @@
   <meta name="description" content="弈境 · 单人血战五子棋。连五得分，借白棋消失的空位反击，在同一张棋盘上不断成长。">
   <title>弈境 · 血战五子棋</title>
   <link rel="icon" type="image/svg+xml" href="seal.svg">
-  <link rel="stylesheet" href="style.css?v=1.3.0">
-  <link rel="stylesheet" href="social.css?v=1.3.0">
-  <link rel="stylesheet" href="impact.css?v=1.3.0">
-  <link rel="stylesheet" href="turns.css?v=1.3.0">
-  <link rel="stylesheet" href="highlights.css?v=1.3.0">
-  <link rel="stylesheet" href="moments.css?v=1.3.0">
-  <link rel="stylesheet" href="skill-fx.css?v=1.3.0">
+  <link rel="stylesheet" href="style.css?v=1.4.0">
+  <link rel="stylesheet" href="social.css?v=1.4.0">
+  <link rel="stylesheet" href="impact.css?v=1.4.0">
+  <link rel="stylesheet" href="turns.css?v=1.4.0">
+  <link rel="stylesheet" href="highlights.css?v=1.4.0">
+  <link rel="stylesheet" href="moments.css?v=1.4.0">
+  <link rel="stylesheet" href="skill-fx.css?v=1.4.0">
+  <link rel="stylesheet" href="recap.css?v=1.4.0">
+  <link rel="stylesheet" href="update.css?v=1.4.0">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -43,6 +45,7 @@
     <div class="brand">
       <img src="seal.svg" alt="" width="44" height="44">
       <h1>弈境</h1><span class="stamp">连五</span><span class="subtitle">血战五子棋</span>
+      <a href="?updates=1" id="version" aria-haspopup="dialog" aria-controls="dialog" title="查看版本与更新记录"></a>
     </div>
     <nav aria-label="游戏菜单">
       <button id="sound" class="sound" aria-label="关闭音效" title="关闭音效"><svg><use href="#speaker"/></svg></button>
@@ -63,7 +66,7 @@
         </div>
         <div class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       </div>
-      <div class="legend"><span class="sites"><i class="site gold"><svg><use href="#ore"/></svg></i>金脉</span><span class="sites"><i class="site spring"><svg><use href="#water"/></svg></i>泉眼</span><span><i class="ban black"></i>禁黑</span><span><i class="ban white"></i>禁白</span><span><i class="forecast"></i>白棋预告</span><span><i class="lit"></i>借位点</span></div>
+      <div class="legend"><span class="sites"><i class="site gold"><svg><use href="#ore"/></svg></i>金脉</span><span class="sites"><i class="site spring"><svg><use href="#water"/></svg></i>泉眼</span><span><i class="ban black"></i>禁黑</span><span><i class="ban white"></i>禁白</span><span><i class="forecast"></i>白棋预告</span><span><i class="lit"></i>借位加倍</span></div>
       <div class="turn-row">
         <button id="logbook" aria-haspopup="dialog" title="查看最近 8 手"></button>
         <div id="stageDifficulty"></div>
@@ -109,17 +112,20 @@
     </div>
   </dialog>
   <noscript>请允许 JavaScript 运行以开始对弈。</noscript>
-  <script src="engine.js?v=1.3.0"></script>
-  <script src="campaign.js?v=1.3.0"></script>
-  <script src="audio.js?v=1.3.0"></script>
-  <script src="impact.js?v=1.3.0"></script>
-  <script src="turns.js?v=1.3.0"></script>
-  <script src="replay.js?v=1.3.0"></script>
-  <script src="rank.js?v=1.3.0"></script>
-  <script src="invite-card.js?v=1.3.0"></script>
-  <script src="moments.js?v=1.3.0"></script>
-  <script src="highlights.js?v=1.3.0"></script>
-  <script src="skill-fx.js?v=1.3.0"></script>
-  <script src="game.js?v=1.3.0"></script>
+  <script src="engine.js?v=1.4.0"></script>
+  <script src="campaign.js?v=1.4.0"></script>
+  <script src="audio.js?v=1.4.0"></script>
+  <script src="impact.js?v=1.4.0"></script>
+  <script src="turns.js?v=1.4.0"></script>
+  <script src="replay.js?v=1.4.0"></script>
+  <script src="rank.js?v=1.4.0"></script>
+  <script src="invite-card.js?v=1.4.0"></script>
+  <script src="moments.js?v=1.4.0"></script>
+  <script src="highlights.js?v=1.4.0"></script>
+  <script src="skill-fx.js?v=1.4.0"></script>
+  <script src="insight.js?v=1.4.0"></script>
+  <script src="recap.js?v=1.4.0"></script>
+  <script src="updates.js?v=1.4.0"></script>
+  <script src="game.js?v=1.4.0"></script>
 </body>
 </html>

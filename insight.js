@@ -1,0 +1,132 @@
+// Read-only coaching. Keep all scoring, refunds and opponent moves in Game.
+const Insight = (() => {
+  'use strict';
+  const G = typeof Game !== 'undefined' ? Game : require('./engine.js');
+  const axes = [[1,0],[0,1],[1,1],[1,-1]];
+  const byBonus = (a,b) => b.factor - a.factor || b.points - a.points;
+
+  // Include playable holes even when a five is impossible. A five in a new
+  // hole does not necessarily qualify for a bonus. Never inspect the draw.
+  function borrow(s) {
+    if (!s.borrow.length || s.reward || s.over) return [];
+    const hand = s.bag.slice(0,3);
+    const choices = [];
+    for (const i of s.borrow) {
+      let best = null;
+      for (let slot=0; slot<hand.length; slot++) {
+        if (!hand[slot] || hand.indexOf(hand[slot]) !== slot) continue;
+        const p = G.preview(s,i,slot);
+        if (!p) continue;
+        const choice = {i,slot,points:p.points,factor:p.borrowFactor};
+        if (!best || byBonus(choice,best)<0) best = choice;
+      }
+      if (best) choices.push(best);
+    }
+    return choices.sort(byBonus);
+  }
+
+  // If white must follow its forecast, preview a reply using only stones
+  // already visible to the player. A hidden tail might contain no ordinary
+  // stones, in which case white can take the last ordinary in the hand.
+  // Null placeholders let Game resolve that worst case, keep the correct
+  // count for low-stock powers and never suggest a newly drawn stone.
+  function setup(s,i,slot=0) {
+    if (s.threat == null || s.bag.length<2) return null;
+    const p = G.preview(s,i,slot);
+    if (!p || p.points || p.stops || p.diverts) return null;
+    const bag = s.bag.slice(0,3);
+    const visible = bag.map((_,k)=>k).filter(k=>k!==slot);
+    bag.length = s.bag.length;
+    bag.fill(null,3);
+    const {state:next} = G.play({...s,bag},i,slot);
+    const choice = borrow(next)[0];
+    if (!choice || choice.factor<2) return null;
+    // Return the original hand slot even after placement and white's tax.
+    let at = 0;
+    for (const k of visible) {
+      if (next.bag[at] !== bag[k]) continue;
+      if (at++ === choice.slot) return {...choice,slot:k};
+    }
+    return null;
+  }
+
+  // Prefer a guaranteed continuation that preserves a revival. A clear
+  // might return zero, or still leave no legal move after white responds.
+  function last(s) {
+    if (s.bag.length!==1 || s.reward || s.over) return null;
+    const revive = s.adventure && s.skills.includes('revive') && !s.revived;
+    const moves = [];
+    for (let i=0; i<s.board.length; i++) {
+      const p = G.preview(s,i);
+      if (p && (p.points || revive)) moves.push(p);
+    }
+    moves.sort((a,b)=>b.points-a.points);
+    let backup = null;
+    for (const {i,points} of moves) {
+      if (!points && backup) break;
+      const {state} = G.play(s,i);
+      if (state.over) continue;
+      if (!state.event?.revive) return {kind:'save',i,points};
+      if (!backup) backup = {kind:'revive',i,points};
+    }
+    return backup || {kind:'end',i:null,points:moves[0]?.points ?? 0};
+  }
+
+  // Classify the shape at placement, before white replies. A live three
+  // must be able to make a four with two legal ends, even for split threes.
+  // A lone closed four earns no cue, but can be one arm of a fork.
+  function shape(s,i,slot=0) {
+    const p = G.preview(s,i,slot);
+    if (!p || p.points) return null;
+    const placed = {...s,board:s.board.slice()};
+    placed.board[i] = p.type;
+    const black = j => placed.board[j] && placed.board[j]!=='white';
+    const free = j => G.legal(placed,j);
+    const threats = [];
+    for (const [dx,dy] of axes) {
+      const row = [];
+      for (let k=-4; k<=4; k++) {
+        const x = i%s.w+k*dx, y = Math.floor(i/s.w)+k*dy;
+        if (x>=0 && x<s.w && y>=0 && y<s.h) row.push(x+y*s.w);
+      }
+      const center = row.indexOf(i);
+      let open = null;
+      const extensions = [];
+      for (let a=Math.max(center-4,0); a<center && a+5<row.length; a++) {
+        if (!free(row[a]) || !free(row[a+5])) continue;
+        const inner = row.slice(a+1,a+5);
+        const line = inner.filter(black);
+        if (line.length===4) {
+          open = {line,ends:[row[a],row[a+5]],kind:'four'};
+          break;
+        }
+        if (line.length!==3) continue;
+        const gap = inner.find(free);
+        // An extension that clears a crossing line isn't a quiet setup.
+        if (gap!=null && G.preview(placed,gap,slot)?.points===0)
+          extensions.push({line,gap});
+      }
+      if (open) {
+        threats.push(open);
+        continue;
+      }
+      // Several windows of a long broken line can have the same finish.
+      // Count that gap just once, including on a rectangular board.
+      const wins = new Map();
+      for (let a=Math.max(center-4,0); a<=center && a+4<row.length; a++) {
+        const cells = row.slice(a,a+5), line = cells.filter(black);
+        if (line.length!==4) continue;
+        const gap = cells.find(free);
+        if (gap!=null) wins.set(gap,{line,ends:[gap],kind:'closed'});
+      }
+      if (wins.size) threats.push(...wins.values());
+      else if (extensions.length) threats.push({line:extensions[0].line,
+        ends:extensions.map(x=>x.gap),kind:'three'});
+    }
+    if (!threats.length || (threats.length===1 && threats[0].kind==='closed')) return null;
+    return {kind:threats.length>1?'fork':threats[0].kind,
+      lines:threats.map(x=>x.line),ends:threats.flatMap(x=>x.ends)};
+  }
+  return Object.freeze({borrow,setup,last,shape});
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = Insight;

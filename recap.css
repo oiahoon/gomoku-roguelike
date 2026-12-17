@@ -1,0 +1,12 @@
+.recap{
+  margin:16px 0 0;padding:12px 0 3px;border-top:1px solid #b4e2cb38;
+  background:linear-gradient(180deg,#95edd208,transparent)
+}
+.recap>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 9px}
+.recap h3{display:flex;align-items:center;gap:7px;margin:0;font:600 17px/1.5 var(--serif);color:#fbe4b6}
+.recap h3 small{
+  padding:1px 4px;font:500 12px/1.35 var(--serif);letter-spacing:.06em;
+  color:#abe9d3;border:1px solid #94d3bc8c;border-radius:3px
+}
+.recap span{color:#abe9d3;font-size:13px;font-variant-numeric:tabular-nums}
+.recap p{margin-top:5px;font-size:14px;line-height:1.55;text-wrap:pretty}

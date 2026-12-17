@@ -1,0 +1,103 @@
+// Read only the surviving undo branch. Never add counters to saved games or replays.
+const Recap = (() => {
+  'use strict';
+  const G = typeof Game !== 'undefined' ? Game : require('./engine.js');
+  const I = typeof Insight !== 'undefined' ? Insight : require('./insight.js');
+  const pieces = {normal:'普通棋',gold:'翻倍棋',anchor:'永恒棋',lock:'封锁棋',temp:'留场棋'};
+  const fmt = n => n.toLocaleString('en-US');
+
+  function style(moves) {
+    let stops=0, recovered=0, gold=0, bonus=0, chain=0;
+    const borrow=[], multiple=[];
+    for(const {before,after,gain} of moves) {
+      if(after.reply==='interrupted') stops++;
+      if(!gain) continue;
+      if(after.lines-before.lines>1) multiple.push(gain);
+      const r=after.receipt;
+      if(r?.turn!==after.turn || r.points!==gain) continue; // Earlier saves may lack a receipt.
+      if(r.borrowFactor===2 || r.borrowFactor===3) borrow.push(gain);
+      if(r.gold===true) gold++;
+      if(Number.isSafeInteger(r.returned) && r.returned>0) recovered+=r.returned;
+      if(Number.isSafeInteger(r.streakBonus) && r.streakBonus>0) {
+        chain++;
+        bonus+=r.streakBonus;
+      }
+    }
+    const total = hits => hits.length+' 手共得 '+fmt(hits.reduce((a,b)=>a+b,0))+' 分';
+    if(multiple.length) return ['一手多线',total(multiple)];
+    if(borrow.length && (borrow.length>1 || borrow[0]>=1000)) return ['借位反击',total(borrow)];
+    if(recovered>=24 && gold*2<moves.filter(m=>m.gain).length) return ['以战养战','连五回收 '+recovered+' 颗'];
+    if(chain>=2) return ['连续抢攻',chain+' 手获连击加分 · 共 +'+fmt(bonus)];
+    if(stops>=2) return ['封锁抢先','白棋被阻断 '+stops+' 次'];
+    if(borrow.length) return ['借位反击',total(borrow)];
+    if(gold) return ['翻倍得分','翻倍棋参与 '+gold+' 次连五'];
+    if(recovered) return ['以战养战','连五回收 '+recovered+' 颗'];
+    if(stops) return ['封锁抢先','白棋被阻断 1 次'];
+    const first=moves.find(m=>m.gain);
+    return first ? ['稳扎稳打','第 '+first.after.turn+' 手首次得分'] : ['起手布局','尚未连五'];
+  }
+
+  const coord=(i,w)=>String.fromCharCode(65+i%w)+(1+Math.floor(i/w));
+  function tip(moves,end) {
+    const last=moves.at(-1).before;
+    // A score alone does not guarantee another turn. Insight checks refunds,
+    // white's reply, stage gifts, board capacity and resurrection together.
+    const rescue=I.last(last);
+    if(rescue && rescue.kind!=='end') {
+      const move=pieces[last.bag[0]]+'下 '+coord(rescue.i,last.w);
+      return '悔棋后用'+move+'，'+(rescue.points?'可得 '+fmt(rescue.points)+' 分，':'')+'还能继续下。';
+    }
+
+    // The last eight placements match the journal. Match the hand *after*
+    // any fusion and use the coordinates *before* a possible expansion.
+    const recent=moves.slice(-8).reverse();
+    for(const {before:s,after,gain} of recent) {
+      if(gain || !s.borrow.length) continue;
+      for(const p of I.borrow(s)) {
+        if(p.factor<2 || G.play(s,p.i,p.slot).state.over) continue;
+        return '第 '+after.turn+' 手若用'+pieces[s.bag[p.slot]]+'下 '+coord(p.i,s.w)+'，可借位得 '+fmt(p.points)+' 分。';
+      }
+    }
+    if(end.over==='stuck') return '棋盘变挤时，优先用普通棋连五腾出空位。第 2、4 次连五还可以选扩盘。';
+    // Only suggest protecting the hole if a lock was in hand or craftable,
+    // the opponent can no longer fill the hole and the finish remains legal.
+    for(const {before:s,after,gain} of recent) {
+      const a=after.action;
+      if(gain || a?.turn!==after.turn || a.defense!=='block' || !G.legal(s,a.at)) continue;
+      const slot=s.bag.slice(0,3).indexOf('lock');
+      const ready=slot<0 ? G.fuse(s,'lock') : s;
+      if(!ready || ready.bag.length<2) continue;
+      const next=G.play(ready,a.i,Math.max(slot,0))?.state;
+      if(!next || !G.blocked(next,a.at) || !G.preview(next,a.at)?.points) continue;
+      return '第 '+after.turn+' 手'+(slot<0?'先炼出':'换用')+'封锁棋下 '+coord(a.i,s.w)+
+        '，白棋就堵不住 '+coord(a.at,s.w)+'，下一手可连五。';
+    }
+    if(!end.clears) return '先连成两端都有空位的四子。白棋一手只能挡住一头。';
+    let dry=0;
+    for(let i=moves.length-1;i>=0 && !moves[i].gain;i--) dry++;
+    if(dry>=6) return '最后 '+dry+' 手没得分。余子紧时，试着把连五的缺口留在禁白点，白棋就无法封堵。';
+    const lost=moves.filter(({after})=>after.action?.turn===after.turn && after.action.cost===1).length;
+    if(lost>=2 && !moves.some(m=>m.after.reply==='interrupted'))
+      return '白棋清线扣了 '+lost+' 颗。试着用封锁棋占住预告点，让白棋停一手。';
+    if(end.skills?.includes('echo')) return '先让翻倍棋入线，再用普通棋收尾。「留影」加的基础分也能翻倍。';
+    if(moves.some(m=>m.after.receipt?.borrowFactor>1)) return '下次借位前，试着把翻倍棋铺进这条线。两种倍率可以相乘。';
+    return '白棋预告连五时，先在它将腾出的空位旁铺一子。下一手借位连上这颗棋，可拿至少两倍分。';
+  }
+
+  function html(history) {
+    const end=history?.at(-1);
+    if(!end?.over || end.demo) return '';
+    const moves=[];
+    for(let i=1;i<history.length;i++) {
+      const before=history[i-1],after=history[i];
+      if(after.turn!==before.turn+1) continue; // Fusion repeats the placement's receipt.
+      moves.push({before,after,gain:after.score-before.score});
+    }
+    if(!moves.length) return '';
+    const [title,detail]=style(moves);
+    return '<section class="recap" aria-label="本局复盘"><div><h3><small>复盘</small>'+title+'</h3><span>'+detail+
+      '</span></div><p>'+tip(moves,end)+'</p></section>';
+  }
+  return Object.freeze({html});
+})();
+if(typeof module !== 'undefined' && module.exports) module.exports=Recap;

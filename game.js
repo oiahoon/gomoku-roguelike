@@ -48,7 +48,7 @@
       'M17 3c0 9-8 9-5 15-3-1-4-4-4-6C0 22 7 29 16 29S31 21 24 11q0 5-3 6 3-8-4-14ZM12 24l4-5 4 5-4 4Z'],
     root: ['长生',`永恒棋或留场棋参与连五，基础分加 ${Game.bonuses.root}。`,'留场',
       'M16 28V13Q5 14 5 4q10-1 11 9 1-10 11-9 0 10-11 9m0 7-10 7m10-7 10 7M8 19l-4 2m20-2 4 2'],
-    moon: ['揽月','借白棋刚腾出的点连五就得 ×2，连上上一手则提升至 ×3。','借位',
+    moon: ['揽月','在白棋刚腾出的点连五就得 ×2，连上上一手则提升至 ×3。','借位',
       'M23 24A12 12 0 0 1 11 4 13 13 0 1 0 28 21l-5 3ZM22 4q0 6 6 7-6 0-6 6-1-6-6-6 5-1 6-7Z'],
     seal: ['镇山',`封锁棋参与连五，基础分加 ${Game.bonuses.seal}。`,'封锁',
       'M2 24 13 6l7 13 4-6 6 11H2ZM9 13l4 3 4-3M7 28h18'],
@@ -105,7 +105,7 @@
       <span class="pace">${s.clears}/${target} · 补 ${Game.supply(s)} 颗</span><i class="inspect"></i>`;
     $('route').setAttribute('aria-label',`${Campaign.stage(s.stage)}，连五 ${s.clears} / ${target} 次，补给 ${Game.supply(s)} 颗，查看历程`);
     const left = !s.over && Game.streakLeft(s);
-    $('stageDifficulty').innerHTML = '<span class="pace-level">'+(oldOpponent()?'旧版':'白棋')+' · ' + levels[s.level][0] + (decay ? '　回收 −'+decay : '') + '</span>' +
+    $('stageDifficulty').innerHTML = '<span class="pace-level">'+(legacyRun()?'旧版':'白棋')+' · ' + levels[s.level][0] + (decay ? '　回收 −'+decay : '') + '</span>' +
       (left ? `<span class="pulse" title="剩余 ${left} 手内再次连五，可延续连击">${s.streak>1?Number(s.streak)+' 连击':'连击机会'}
        <i aria-hidden="true">${[1,2,3].map(i=>'<u class="'+(left>=i?'lit':'')+'"></u>').join('')}</i>
        ${left} 手内 +${Game.streakBonus(s)}</span>` : '');
@@ -189,6 +189,8 @@
   }
   function nextGoal() {
     const n = s.clears+1;
+    const piece = Game.infusion(s,n);
+    if (piece) return '下次连五'+(Game.target(s)===n?'补 '+Game.supply(s)+' 颗，':'')+'可将一颗普通棋转为'+names[piece]+'。';
     if (n === Game.target(s)) return `再连五 1 次，补 ${Game.supply(s)} 颗${n===6 || n===10?'并自动扩盘':''}。`;
     if (Game.journeyMilestones.includes(n)) return '下次连五可领悟棋诀，试试续航路线。';
     if (n===2 || n===4) return '下次连五可改造棋子或扩张棋盘。';
@@ -199,13 +201,14 @@
   function displayBonus(state) {
     const e = state.event;
     return [e?.stage && '过境 +'+Number(e.stage)+' 颗',e?.land && '开源 +'+Number(e.land)+' 颗',
-      e?.revive && '绝处逢生 +'+Number(e.revive)+' 颗',e?.edge && `扩盘 ${state.w}×${state.h}`].filter(Boolean).join(' · ');
+      infusionName(state) && '转为'+infusionName(state),e?.revive && '绝处逢生 +'+Number(e.revive)+' 颗',e?.edge && `扩盘 ${state.w}×${state.h}`].filter(Boolean).join(' · ');
   }
   async function celebrate(state) {
     const e = state.event;
     if (!e?.stage && !e?.revive) return;
     const name = e.stage ? '进入' + Campaign.stage(state.stage) : '绝处逢生';
     const detail = [`补给 +${e.stage+e.land+e.revive} 颗`, e.edge && `扩盘 ${state.w} × ${state.h}`,
+      infusionName(state) && '普通棋转为'+infusionName(state),
       state.level!==s.level && '白棋升至'+levels[state.level][0], Game.decay(state) && '每次回收 −'+Game.decay(state),
       state.unlocks?.length && '解锁'+state.unlocks.join('、')+'棋袋'].filter(Boolean).join(' · ');
     lastNotice = [name,detail,'mountain'];
@@ -253,6 +256,18 @@
     return `<div class="gain"><span>${label}</span><strong>+${fmt(r.points)} 分</strong></div>`;
   }
 
+  const updatedRun = () => s.adventure && s.rulesVersion===Game.rulesVersion;
+  const oldEconomy = () => !s.demo && s.adventure && !updatedRun();
+  const infusionName = state => Object.hasOwn(powers,state.event?.infused) ? names[state.event.infused] : '';
+  function supplyPlan() {
+    if (!updatedRun() || s.demo) return '';
+    const n=Math.max(6,2*Math.ceil((s.clears+1)/2));
+    const next=Game.infusion(s,n);
+    const branch=s.upgrades.length<2 ? '第 4 次连五时的改造决定另一种棋。点石成金对应翻倍棋，落地生根对应留场棋，扩盘对应封锁棋。' :
+      '本局第 8、12、16…次转成'+names[Game.infusion(s,8)]+'。';
+    return '<p><strong>棋袋改造</strong>　从第 6 次连五起，每两次连五就转化一颗普通棋。第 6、10、14…次转成翻倍棋。'+branch+
+      ' 优先改造手牌后的第一颗普通棋，没有普通棋则跳过。下次在第 '+n+' 次转成'+names[next]+'。</p>';
+  }
   const known = id => allSkills.includes(id);
   const own = id => s.skills?.includes(id);
   const skillPending = () => s.reward && Game.offers(s).length>0;
@@ -265,6 +280,9 @@
     return [base, p.gold && '×2 翻倍', p.borrowFactor > 1 && '×'+p.borrowFactor+' 借位',p.effects.includes('storm') && '×2 破釜',p.effects.includes('greed') && '×2 贪狼', p.streakBonus && '+ '+Number(p.streakBonus)+' 连击'].filter(Boolean).join(' ');
   }
   function describeSkill(id) {
+    if (updatedRun() && id==='heal') return '移走的黑棋按 75% 回收，向下取整。'+
+      (s.triggers?.heal ? '首次加成已用。' : '若尚未触发，移走 5 颗按返 4 颗计算。');
+    if (updatedRun() && id==='cross') return '单线连击多回收 1 颗，多线连五多回收 3 颗。两者取高。';
     if (id==='patience') return codex[id][1]+` 已积 ${Math.min(6,s.dry)} / 6 手。`;
     if (id==='revive' && s.revived) return '本局已经触发，补回了 4 颗。';
     if(id==='storm') return `余子 ≤ 8 时连五 ×2，目前 ${s.bag.length} 颗。`;
@@ -379,7 +397,10 @@
     state.peak = runningPeak;
     // Old saves keep their original opponent and record, even after undo.
     if (!Game.levels.includes(state.level)) state.level = 'casual';
-    if (untouched) state.aiVersion=Game.aiVersion;
+    if (untouched) {
+      state.aiVersion=Game.aiVersion;
+      if (state.adventure) state.rulesVersion=Game.rulesVersion;
+    }
     state.skills ??= [];
     state.triggers ??= {};
     state.fusions ??= 0;
@@ -387,12 +408,14 @@
   });
   let s = states.at(-1), trialHistory = [], slot = 0, busy = false, mode = '', isMuted = load('mute',false);
   const oldOpponent = () => !s.demo && s.aiVersion!==Game.aiVersion && (s.adventure || s.level!=='casual');
-  const opponentNote = () => oldOpponent() ?
+  const legacyRun = () => oldEconomy() || oldOpponent();
+  const opponentNote = () => oldEconomy() ?
+    '<p class="note">本局沿用旧版规则，悔棋也会保留。点「同局重试」可体验新棋袋。只有新版能完整复盘的成绩可以登榜。</p>' : oldOpponent() ?
     '<p class="note">本局沿用旧版白棋。「同局重试」会从头挑战新版白棋。'+
     (s.adventure?'棋谱可按新版复盘时才能登榜。':'')+'</p>' : '';
-  let lastNotice = null, hover = null, focusAt = 24, activePointer = null;
+  let shapeNotice = null, lastNotice = null, hover = null, focusAt = 24, activePointer = null;
   let quick = load('quick', false) === true, confirmMove = load('confirmMove', false) === true;
-  let pendingAt = null;
+  let pendingAt = null, coach = load('coach',true)!==false;
   document.body.classList.toggle('quick',quick);
   const historyList = () => s.demo ? trialHistory : states;
   const persist = () => { if (!s.demo) save('history', states); };
@@ -417,6 +440,13 @@
     $('phase').lastElementChild.textContent = title;
     $('info').textContent = info;
   }
+  const coaching = () => s.drill ? showHints : s.demo || coach;
+  const shapeTitle = {three:'活三',four:'活四',fork:'双重威胁'};
+  const hints = new WeakMap();
+  function inspect(state) {
+    if(!hints.has(state)) hints.set(state,{holes:Insight.borrow(state),last:Insight.last(state)});
+    return hints.get(state);
+  }
   function status() {
     if (mode) return phase('选择留场位置','点一颗带光圈的普通黑棋，使它在下次连五后留场。','spark');
     if (s.drill) return drillStatus();
@@ -439,9 +469,20 @@
       return phase('借位试炼 · 第二步','尝试用翻倍棋在 D4 收线，看看得分差别。','attempt');
     }
     if (isOpening()) return phase('初入弈境 · 你执黑棋',slot === 1 ? '点击 B6 补齐斜线，用翻倍棋拿 200 分。' : '点击 B6 连成五子，试试换用翻倍棋。');
-    if (s.bag.length === 1 && own('revive') && !s.revived) return phase('绝处逢生 · 待命','若余子耗尽，将补回 4 颗。','spark');
-    if (s.bag.length === 1) return phase('最后一手',s.adventure && s.clears+1 === Game.target(s)
-      ? '这手连五就能拿到过境补给。' : '本手连五并回收棋子才有机会继续。','hint',true);
+    const {holes,last}=inspect(s), best=holes[0];
+    if (last) {
+      if (last.kind==='revive') return phase('绝处逢生 · 待命','余子耗尽时补回 4 颗，仍需有空位。','spark');
+      if (last.kind==='end') return phase('最后一手 · 无法续局',last.points ?
+        '仍可再得 '+fmt(last.points)+' 分。也可悔棋调整。' : '本手无法得分。可悔棋调整，或落子结算。','hint',true);
+      return phase('最后一手 · 还有机会',coach ? coord(last.i)+' 可得 '+fmt(last.points)+' 分并续局。' :
+        '本手仍有可续局的连五。','hint',true);
+    }
+    if (coach && best?.points && !(s.threat!=null && s.bag[slot]==='lock' && board.querySelector('.lock-point'))) {
+      const pos=coord(best.i), type=names[s.bag[best.slot]];
+      const next=s.threat!=null?'白棋瞄准 '+coord(s.threat)+'。':'';
+      return phase(pos+(best.factor>1?' · 借位 ×'+best.factor:' · 可连五，未借位'),
+        type+'可得 '+fmt(best.points)+' 分。'+(next || (best.factor>1?'仅此一手。':'没有连上上一手。')),'spark');
+    }
     if (s.threat !== null) {
       const p = coord(s.threat);
       const locking = s.bag[slot]==='lock';
@@ -453,8 +494,8 @@
         canLock ? '占点让白棋改走，换封锁棋可让它停手。' :
         fuseReady() ? '占点让白棋改走，也可炼一颗封锁棋。' :
         own('wind') ? '借东风生效，白棋连五不扣余子。' :
-        s.borrow.length ? '金色借位点只留本手。占预告点可迫使白棋改走。' :
-        '占住红圈迫使白棋改走，放行可借位。';
+        coach ? '试着预览别处，找找清线后能借位的点。' :
+        '占住红圈可迫使白棋改走。';
       return phase((s.reply==='interrupted'?'你可再下 · 白棋瞄准 ':'白棋预告 · ')+p,tip,'hint',true);
     }
     if (s.reply==='interrupted' && !lastNotice) {
@@ -462,7 +503,9 @@
       return phase((chain>1?'连续阻断 ×'+chain:'成功阻断')+' · 再落一子','白棋停一手。下一颗照常消耗余子。','spark');
     }
     if (s.reply==='blocked') return phase('白棋无处可下','本手跳过白棋，轮到你落子。','hint');
-    if (s.borrow.length) return phase('借位机会 · 仅此一手',own('moon') ? '揽月生效，金点连五 ×2，连上上一手 ×3。' : '在金点连五，连上你上一手的黑棋，得分再翻倍。','spark');
+    if (s.borrow.length && !lastNotice) return phase('白棋已清线',coach ?
+      (holes.length ? '新空位暂不能连五，可以继续布局。' : '新空位都禁黑，试试其他方向。') :
+      '在新空位连五并连上上一手，可获借位加倍。','hint');
     if (lastNotice) return phase(...lastNotice);
     if (s.turn === 0 && s.adventure) return phase('你执黑棋 · 连五得分','连五经过金脉加 100 分，经过泉眼补 1 颗。');
     if (s.turn === 0) return phase(levelName(s)+'局 · 黑棋先行',levels[s.level][1]);
@@ -532,25 +575,29 @@
   function paint(state = s, animate = null, committed = false) {
     rays.classList.remove('muted-threat');
     const size = unit(state);
+    const holes = !committed && state.borrow.length && coaching() ? inspect(state).holes : [];
     let html = '';
     for (let i=0; i<state.w; i++) html += `<span class="axis" style="${loc(xy(i,state)[0],xy(0,state)[1]-.62*size)}">${String.fromCharCode(65+i)}</span>`;
     for (let i=0; i<state.h; i++) html += `<span class="axis" style="${loc(xy(0,state)[0]-.62*size,xy(i*state.w,state)[1])}">${i+1}</span>`;
     state.board.forEach((type,i) => {
       const target = !committed && !mode && isTarget(i);
       const choose = mode === 'temp' && type === 'normal';
-      const banned = state.bans[i], glow = state.borrow.includes(i);
+      const banned = state.bans[i], glow = !type && state.borrow.includes(i) && banned!=='black';
+      const hole=glow && holes.find(p=>p.i===i);
       const threat = state.threat === i, locked = Game.blocked(state,i);
       const cls = choose ? 'choose' : type ? 'occupied' : banned === 'black' ? 'illegal' : target ? 'goal' : '';
       let title = type ? names[type] : banned === 'black' ? '禁黑' : banned === 'white' ? '禁白' : locked ? '封锁点' : '空位';
       if (threat) title += '，白棋预告';
-      if (glow && !banned) title += '，可借位';
+      if (glow) title += hole?.factor>1 ? '，借位 ×'+hole.factor : hole?.points ? '，可连五，无借位加成' : '，新空位';
       const tile = state.terrain?.[i];
       if (tile) title += '，'+tileName(tile);
       if (target) title += '，推荐落点';
       const recent = i===state.lastWhite || i===state.lastBlack;
       let inside = type ? stone(type,(i===animate ? 'drop ' : '') + (recent && ['normal','white'].includes(type) ? 'recent' : '')) :
-        (glow && !banned ? '<i class="lit"></i>' : threat ? '<i class="forecast"></i>' :
+        (threat ? '<i class="forecast"></i>' :
         banned ? `<i class="ban ${banned}"></i>` : locked ? '<i class="ward"></i>' : '');
+      if (glow) inside=(hole?.factor>1 ? '<i class="lit multiple">×'+hole.factor+'</i>' :
+        '<i class="vacated'+(hole?.points?' finish':'')+'"></i>')+inside;
       if (tile) inside += tileIcon(tile);
       html += `<button class="intersection ${cls}" tabindex="${i===focusAt?0:-1}" data-i="${i}" aria-label="${coord(i,state.w)} ${title}" style="${loc(...xy(i,state))};width:${size}%;height:${size}%">${inside}</button>`;
     });
@@ -560,6 +607,17 @@
   }
   function trace(lines, color, kind = '') {
     return lines.map(arr => `<path d="M${xy(arr[0]).join(' ')} L${xy(arr.at(-1)).join(' ')}" stroke="${color}" stroke-width="${kind==='sweep' ? .9 : .55}" class="${kind}" ${kind==='threat'?'stroke-dasharray="1.4 1.3" opacity=".78"':'pathLength="1"'}/>`).join('');
+  }
+  // Draw on the same coordinate system as the five-line preview. No wait
+  // is added to the turn, and repainting after white removes transient ink.
+  function traceShape(shape,preview) {
+    const cls=preview?'preview':'shape-pulse';
+    const color=shape.kind==='three'?'#75dfc7':'#fff0a2';
+    const ends=shape.ends.map(i=>{
+      const [x,y]=xy(i);
+      return `<circle class="shape-end ${shape.kind} ${cls}" cx="${x}" cy="${y}" r="${unit(s)*.18}"/>`;
+    }).join('');
+    rays.innerHTML+=trace(shape.lines,color,'shape-line '+cls)+ends;
   }
   // Use the real preview: a lock cleared by its own five cannot interrupt.
   function markLocks() {
@@ -606,6 +664,7 @@
     $('undo').disabled = busy || (!mode && historyList().length<2);
     $('undo').innerHTML = icon('back') + (mode ? '返回' : '悔棋');
     loadout();
+    $('version').setAttribute('aria-disabled',String(busy));
     for (const id of ['restart','rules','training','rank']) $(id).disabled = busy;
   }
   function render() {
@@ -617,6 +676,7 @@
     pendingAt = null;
     if (hover === null || busy) return;
     board.querySelector('.ghost')?.remove();
+    board.querySelector('.prepares')?.classList.remove('prepares');
     board.querySelector('.armed')?.classList.remove('armed');
     rays.classList.remove('muted-threat');
     for(const el of board.querySelectorAll('.project-lock')) el.classList.remove('project-lock');
@@ -636,7 +696,11 @@
       return;
     }
     cell(i).insertAdjacentHTML('beforeend',stone(p.type,'ghost'));
+    const guidance=coaching() && !p.points && (s.bag.length>1 || inspect(s).last?.kind==='revive');
+    const setup=guidance && Insight.setup(s,i,slot);
+    const shape=guidance && !setup && Insight.shape(s,i,slot);
     if (p.points) rays.innerHTML += trace(p.lines,'#fff1ac','preview');
+    else if (shape) traceShape(shape,true);
     let info = s.bans[i] === 'white' ? '禁白点，只有黑棋可以落在这里。' :
       p.length === 4 ? '已连四子，留意两端的空位。' : powers[p.type];
     if (p.points) {
@@ -657,8 +721,15 @@
       } else if (p.removed.includes(i) && (i===s.threat || (p.type==='lock' &&
           Math.abs(i%s.w-s.threat%s.w)+Math.abs(Math.floor(i/s.w)-Math.floor(s.threat/s.w))===1))) {
         info='此棋将被回收，白棋仍在 '+target+' 连五。';
-      } else if(!p.points) info='白棋将在 '+target+' 连五。放行后可借位。';
+      } else if(!p.points) info='白棋将在 '+target+' 连五并清线。';
     }
+    if (setup) {
+      cell(setup.i)?.classList.add('prepares');
+      info='按现有手牌，'+names[s.bag[setup.slot]]+'下 '+coord(setup.i)+' 借位 ×'+setup.factor+'，得 '+fmt(setup.points)+' 分。';
+    } else if (shape && s.threat===null && !s.terrain?.[i]) {
+      info=({three:'再补一颗可做活四。',four:'两端都能成五，看看白棋挡哪边。',fork:'一手形成两处威胁，留意白棋的选择。'})[shape.kind];
+    } else if (!p.points && s.borrow.includes(i) && s.threat===null && !s.terrain?.[i])
+      info='白棋刚腾出这里，这一手还不能成五。';
     if (!p.removed.includes(i) && p.type==='lock') {
       const projected = {...s,board:s.board.slice()};
       projected.board[i]='lock';
@@ -666,15 +737,17 @@
         if (Game.legal(s,j,'white') && Game.blocked(projected,j)) cell(j).classList.add('project-lock');
       }
     }
-    if (s.bag.length === 1 && !p.returned) {
-      if (s.adventure && p.points && s.clears+1 === Game.target(s)) info = '达到过境目标，补给可续局。';
-      else if (own('revive') && !s.revived) info = '将触发绝处逢生，余子 +4。';
-      else info = '最后一颗棋，落下后本局结束。';
+    if (s.bag.length === 1) {
+      const resolution=Game.play(s,i,slot).state;
+      if (resolution.over) info = '落子后本局结束。'+(resolution.over==='stuck'?'已无合法空位。':'余子耗尽。');
+      else if (s.adventure && p.points && s.clears+1 === Game.target(s)) info = '达到过境目标，补给可续局。';
+      else if (resolution.event?.revive) info = '将触发绝处逢生，余子 +4。';
+      else info = '可续局 · 应手后还有 '+resolution.bag.length+' 颗。';
     }
     if (arm) {pendingAt = i;cell(i).classList.add('armed')}
     if (s.drill==='peak' && showHints && i===drillTarget() && s.turn===4 && p.type==='gold')
       info='先让白棋在 E2 连五，下一手借 E3 反击。';
-    const preview = p.points ? `+${p.points} 分 · 返 ${p.returned} 颗` : names[p.type];
+    const preview = p.points ? `+${p.points} 分 · 返 ${p.returned} 颗` : setup ? '借位铺垫' : shape ? shapeTitle[shape.kind] : names[p.type];
     phase(coord(i) + ' · ' + preview + (arm ? ' · 再点落子' : ''), info,p.points ? 'spark' : 'black');
   }
 
@@ -718,7 +791,7 @@
     const label = white ? '白棋连五' : enhanced ? [result.streakBonus && result.streak+' 连击',ribbon,combo(result)].filter(Boolean).join(' · ') || '五子连珠' :
       [lines.length > 1 ? `${lines.length} 线齐发` : '五子连珠',gold && '翻倍 ×2',borrow && '借位 ×2'].filter(Boolean).join(' · ');
     const msg = white ? (result.cost ? '余子 −1' : own('wind') ? '借东风' : '末子保护') : '+' + points;
-    const extra = white ? '下一手可借位' : `${tiles ? tiles+'<br>' : ''}${enhanced ? breakdown(result)+'<br>' : ''}回收 ${returned} 颗棋子${result.decay?' · 已减 '+result.decay+' 颗':''}`;
+    const extra = white ? '清线腾出 '+removed.length+' 个位置' : `${tiles ? tiles+'<br>' : ''}${enhanced ? breakdown(result)+'<br>' : ''}回收 ${returned} 颗棋子${result.decay?' · 已减 '+result.decay+' 颗':''}`;
     if ((ribbon || result.streakBonus) && !reduce.matches) $('effects').insertAdjacentHTML('beforeend','<div class="ripple"></div>');
     $('effects').insertAdjacentHTML('beforeend',`<div class="popup${enhanced?' surge':''}${ribbon?' exceptional':''}">${label}<b>${msg}</b><small>${extra}</small></div>`);
     await wait(115);
@@ -799,7 +872,17 @@
         $('stock').textContent = before.bag.length + b.net;
       } else {
         const cue={interrupted:'阻断预告，白棋停一手。',redirected:'预告点被占，白棋正在改走。',blocked:'白棋无处可下。',ended:'余子已尽。'};
-        phase('黑棋 · ' + coord(i),cue[next.reply] || '白棋正在应手。');
+        const shape=coaching() && !next.over && !b.stops && Insight.shape(before,i,slot);
+        if (shape) {
+          traceShape(shape,false);
+          Sfx.play(shape.kind,quick || reduce.matches);
+          const ends=shape.ends.filter(j=>Game.legal(next,j));
+          const finish=ends.find(j=>Game.preview(next,j)?.points);
+          if (finish!=null) shapeNotice=lastNotice=[shapeTitle[shape.kind]+' · 机会还在',coord(finish)+' 可连五。','spark'];
+          else if (!w?.lines.length) shapeNotice=lastNotice=[coord(i)+' · 落子形成'+shapeTitle[shape.kind],
+            next.lastWhite!=null?'白棋应在 '+coord(next.lastWhite)+'，留意新的空位。':'白棋本手未落子。','hint'];
+        }
+        phase((shape?shapeTitle[shape.kind]:'黑棋')+' · '+coord(i),cue[next.reply] || '白棋正在应手。');
         await wait(next.reply==='interrupted'?110:230);
       }
       const chain=Moments.chain(historyList());
@@ -829,12 +912,16 @@
           await indicate(w.i);
         }
         if (w.lines.length) {
-          phase('白棋连五','留意腾出的金色落点。','spark');
+          phase('白棋连五','清线后，留意新腾出的空位。','spark');
           await wait(135);
           await settle(w,true);
         } else if (next.reply!=='redirected') await wait(145);
       }
-      if (next.adventure) await celebrate(next);
+      if (next.adventure) {
+        if(infusionName(next) && !next.event.stage && lastNotice)
+          lastNotice[1]='普通棋转为'+infusionName(next)+' · '+lastNotice[1];
+        await celebrate(next);
+      }
     } finally {
       if (move.beforeExpand) focusAt = Math.floor(i/before.w)*next.w+i%before.w;
       s = next;
@@ -958,12 +1045,13 @@
   function trialMenu() {
     const option=(id,symbol,title,hint)=>`<button class="option route" data-act="${id}">${icon(symbol)}<span><strong>${title}</strong>${hint}</span></button>`;
     modal('两手试炼','<p>每题两手，随时可以返回原局。试炼不计入纪录、解锁或排名。</p>'+
+      option('tide','water','顺水推舟','同一个落点，为什么能从 200 分变成 800 分？')+
       option('skills','spark','棋诀共鸣','一手触发三门棋诀，看看 1,800 分是怎么算的。')+
       option('peak','spark','一手千钧','借白棋清线，用一颗普通棋拿 1,200 分。')+
       option('chain','attempt','连续阻断','抓住两个预告点，让白棋连续停两手。')+
       option('lock','hint','封锁试炼','试试普通棋和封锁棋有什么区别。')+
       option('borrow','grid','借位试炼','借位补上十字交点，同时连成两线。')+
-      row(action('back','返回棋局',true)),{skills:()=>startDrill('skills'),peak:()=>startDrill('peak'),chain:()=>startDrill('chain'),
+      row(action('back','返回棋局',true)),{tide:()=>startDrill('tide'),skills:()=>startDrill('skills'),peak:()=>startDrill('peak'),chain:()=>startDrill('chain'),
         lock:()=>lockTrial(),borrow:()=>newRun(Game.demo()),back:close});
   }
   function startDrill(key) {
@@ -972,6 +1060,7 @@
   }
   function drillTarget() {
     if(trialDone()) return null;
+    if(s.drill==='tide') return drillStep()===0 ? 27 : s.borrow.includes(26) && Game.legal(s,26) ? 26 : null;
     if(s.drill==='skills') return drillStep()===0 ? 17 : s.borrow.includes(24) && s.lastBlack===17 ? 24 : null;
     if(s.drill==='chain') return s.threat;
     return s.turn===4 ? 34 : s.borrow.includes(18) && s.lastBlack===34 ? 18 : null;
@@ -982,6 +1071,14 @@
     const title=info.name+' · 第'+(drillStep()===0?'一':'二')+'手';
     if(!showHints) return phase(title,info.goal+'。','attempt');
     const target=drillTarget();
+    if (s.drill==='tide') {
+      if(drillStep()===0) return phase(title,'先下金脉 G4，放行白棋。也可先堵 F6 作比较。','attempt');
+      if(target!==26) return phase('换一种铺法','点悔棋，尝试下 G4。','hint');
+      const p=Game.preview(s,26,slot);
+      if(!p?.points) return phase('换一种铺法','点悔棋，尝试下 G4。','hint');
+      return phase(p.borrow?'F4 · 借位 ×2':'F4 · 只能连五',
+        (s.bag[slot]==='gold'?'翻倍棋下 F4，可得 '+p.points+' 分。':'选第三颗翻倍棋，下在 F4。'),'spark');
+    }
     if(s.drill==='skills'){
       if(drillStep()===0) return phase(title,s.bag[slot]==='gold'?'翻倍棋下 D3，等白棋腾出 D4。':'先选翻倍棋，再点 D3。','spark');
       if(target===24 && s.board[17]==='gold') return phase('棋诀共鸣 · 第二手','普通棋下 D4，借位连成十字，触发三门棋诀。','spark');
@@ -1000,6 +1097,19 @@
   function drillResult() {
     const isPeak=s.drill==='peak', count=Moments.chain(trialHistory);
     const items=Moments.list(trialHistory), top=Moments.best(items);
+    if(s.drill==='tide') {
+      const ok=top?.i===26 && top.points===800 && top.black.borrow;
+      const blocked=trialHistory[1]?.action?.i===40;
+      const reason=ok?'金脉让基础分升到 200。F4 连上 G4，借位和翻倍棋各翻一倍。':
+        blocked?'堵住 F6 后，白棋改走 F1。F4 仍能连五，但连不上你的 F6，也没经过 G4 金脉。':
+        '先用普通棋下 G4，等白棋腾出 F4，再选第三颗翻倍棋下 F4。';
+      return modal(ok?'试炼成功 · 顺水推舟':'再试一次',
+        '<b class="big">'+fmt(s.score)+' 分</b><p>'+reason+'</p>'+
+        '<div class="tide-compare"><span>堵 F6，再下 F4<b>100 × 2 = 200</b></span><span>铺 G4，再下 F4<b>200 × 2 × 2 = 800</b></span></div>'+
+        '<p class="note">两条路线都用翻倍棋收尾。试炼不计入排名，原局已保留。</p>'+bestLink(top)+
+        row(action('again',ok?'换种下法':'再试一次',!ok),action('back','返回棋局',ok)),
+        {back:returnToRun,again:()=>startDrill('tide'),best:()=>review(items,top,drillResult)});
+    }
     if(s.drill==='skills') {
       const ok=top?.black.gold && ['echo','moon','cross'].every(id=>top.black.effects.includes(id));
       const detail=ok ?
@@ -1051,13 +1161,13 @@
       <ol class="route-list"><li><span>境界</span><span>连五</span><span>补给</span><span>白棋</span></li>${rows}</ol>
       <p>下一次补给在第 ${Game.target(s)} 次连五，额外获得 ${Game.supply(s)} 颗。进入无尽后，每 7 次连五补给一次。累计连五 15、21、28 次后，每次回收分别减少 1、2、3 颗。</p>
       <p>每次过境都会补充金脉与泉眼。连五经过金脉，基础分加 100，经过泉眼多拿 1 颗。每处用一次，白棋不消耗。</p>`+
-      opponentNote()+row(action('share','分享战绩'),action('back','继续本局',true)),{share:shareDialog,back:close});
+      supplyPlan()+opponentNote()+row(action('share','分享战绩'),action('back','继续本局',true)),{share:shareDialog,back:close});
   }
   function rankBoard() {return s.daily || 'journey'}
   const compatible=new WeakMap();
   function eligible() {
     if(s.demo || !s.adventure || !s.over || s.score<=0 || (s.daily && s.daily!==Campaign.day())) return false;
-    if(!oldOpponent()) return true;
+    if(!legacyRun()) return true;
     if(!compatible.has(s)) {
       try {Replay.encode(states);compatible.set(s,true)} catch {compatible.set(s,false)}
     }
@@ -1253,18 +1363,35 @@
       <p id="levelTip" aria-live="polite"></p>` + note + controls, actions);
     select(selected);
   }
+  const versionLink = $('version');
+  versionLink.textContent='v'+Updates.version;
+  versionLink.setAttribute('aria-label','v'+Updates.version+' · 查看更新记录');
+  versionLink.classList.toggle('fresh',load('seenVersion','')!==Updates.version);
+  function updates(viaRules=false) {
+    if (busy) return;
+    save('seenVersion',Updates.version);
+    versionLink.classList.remove('fresh');
+    modal('版本更新',Updates.html()+row(action('back',viaRules?'返回玩法':'返回棋局'),
+      action('tide','试试顺水推舟',true)),{back:viaRules?rules:close,tide:()=>startDrill('tide')});
+  }
+  versionLink.onclick=e=>{
+    if(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();updates();
+  };
   function rules() {
     if (busy) return;
-    modal('弈境 · 玩法 v1.3.0',`<div class="preferences">
+    modal('弈境 · 玩法',`<button class="release-link" data-act="updates">${icon('journal')}v${Updates.version} · 查看更新记录</button><div class="preferences">
       <label><input id="quick" type="checkbox" ${quick?'checked':''}><span>快节奏<small>缩短应手和结算动画</small></span></label>
       <label><input id="confirmMove" type="checkbox" ${confirmMove?'checked':''}><span>落子确认<small>先预览，再点原位落子</small></span></label>
     </div>
+    <label class="coach-option"><input id="coach" type="checkbox" ${coach?'checked':''}> 战术提示 <small>预演借位与棋形，提示末子走法</small></label>
     <p>你执黑棋，选一颗手中棋子，点击交叉点落子。横、竖、斜任意方向<strong>连成至少五子</strong>，每条线 100 分。连六也算一条，一手多线可叠加。</p>
     <p>成线后腾出位置，移走的黑棋按 60% 向下取整返还普通棋。普通五连返 3 颗。余子包括手中的棋，用尽且没能补充或无处可下时结束。</p>
     <p><strong>白棋预告</strong>　红色虚线表示白棋下一手想连五。用普通棋占住预告点，白棋会另选位置，可能从另一端连五。</p>
     <p><strong>封锁阻断</strong>　选中封锁棋后，青色标记显示可以阻断的位置。落在预告点或上下左右紧邻点，白棋停一手。若封锁棋随连五被移走，阻断失效。连续落子照常消耗余子。</p>
+    <p><strong>借位预演</strong>　悬停或长按看放行后的反击，只用手中已知的棋。白棋清线后，空圈是刚腾出的点，青点可连五，金色数字是借位倍率。活三、活四与双重威胁按白棋应手前的棋形提示，不额外加分。</p>
     <p><strong>高光回看</strong>　点棋盘下方的应手记录，可回看连五前的棋形、落点与每项加分。战绩图也可以切换到本局最佳一手。</p>
-    <div class="dialog-actions trial-actions">`+action('skills','棋诀共鸣')+action('peak','一手千钧')+action('chain','连续阻断')+action('practice','封锁试炼')+action('demo','借位试炼')+`</div>
+    <div class="dialog-actions trial-actions">`+action('tide','顺水推舟')+action('skills','棋诀共鸣')+action('peak','一手千钧')+action('chain','连续阻断')+action('practice','封锁试炼')+action('demo','借位试炼')+`</div>
     <div class="help">
     ${['normal','gold','anchor','lock','temp'].map(t => `<div>${stone(t)}<strong>${names[t]}</strong><span>${powers[t]}</span></div>`).join('')}
     <div><i class="ban black"></i>禁黑<i class="ban white"></i>禁白<i class="ward"></i>封锁禁白</div>
@@ -1276,14 +1403,20 @@
     <p><strong>棋袋</strong>　冒险单局连五 1、3、6 次，分别解锁流光、守势和长青。每日挑战固定平衡棋袋，按北京时间换盘，纪录保存在本机。</p>
     <p><strong>在线排行</strong>　山海行或当日挑战结束后，点「提交成绩」公开战绩。同榜重名自动追加随机编号。排行榜按最佳得分排序，同分手数少者在前。可悔棋，服务器复盘最终走法。自由、教学、试炼只记本机。超出 320 手或 400 个操作的棋局只在本地结算。</p>
     <p><strong>白棋难度</strong>　标准会提前拆双活三，冲四前先判断你能否抢先连五。高手还会推演清线后的棋形，防你借位做活四或同时威胁两条线。白棋只看公开局面，不看手牌和棋袋。自由对局可换难度「同盘重开」。教学局固定为休闲，与休闲共用纪录。试炼不计入纪录。</p>
-    ${opponentNote()}
+    ${supplyPlan()}${opponentNote()}
     <p><strong>手记</strong>　点棋盘下方的应手记录，查看最近 8 手。白棋没有合法位置时会自动跳过。</p>
-    <p><strong>借位反击</strong>　白棋连五会消失，扣你 1 颗棋，最后 1 颗受保护。下一手在腾出的金点连五，且你上一手的棋也在这些线上，得分再 ×2。同类倍率不重复。</p>
+    <p><strong>借位反击</strong>　白棋连五会消失，扣你 1 颗棋，最后 1 颗受保护。下一手在腾出的空位连五，且你上一手的棋也在这些线上，得分再 ×2。同类倍率不重复。</p>
     <p><strong>棋诀</strong>　第 1、3、5 次连五各选一门，持续到本局结束。冒险在第 8、12、18 次还能再选。自由对局与教学局在第 5 次选定后补 4 颗。点击棋诀栏查看触发次数和分数明细。</p>
     <p><strong>改造</strong>　第 2、4 次连五可强化棋子或定向扩盘。单手多线只算一次结算。</p>
     <p><strong>炼棋</strong>　可用手中两颗普通棋合成一颗特殊棋，不占回合，连五后恢复机会。试炼局使用固定棋谱，暂停成长和炼棋。</p>
     <p>默认轻点落子，长按可滑动预览，松开不落子。开启落子确认后，点别处可换预览位置。键盘用 1–3 选棋、方向键移动、回车直接落子。设置和进度保存在当前浏览器。</p>`+
-    row(action('close','继续下棋',true)),{skills:()=>startDrill('skills'),peak:()=>startDrill('peak'),chain:()=>startDrill('chain'),practice:()=>lockTrial(),demo:()=>newRun(Game.demo()),close});
+    row(action('close','继续下棋',true)),{updates:()=>updates(true),tide:()=>startDrill('tide'),skills:()=>startDrill('skills'),peak:()=>startDrill('peak'),chain:()=>startDrill('chain'),practice:()=>lockTrial(),demo:()=>newRun(Game.demo()),close});
+    $('coach').onchange = e => {
+      coach=e.target.checked;
+      if (!coach && shapeNotice===lastNotice) lastNotice=null;
+      save('coach',coach);
+      render();
+    };
     $('quick').onchange = e => {
       quick = e.target.checked;
       save('quick',quick);
@@ -1304,7 +1437,7 @@
       edge:['棋盘已扩张',`当前为 ${s.w} × ${s.h} 棋盘。新边可接长原有棋形。`,'expand'],
       temp:['留场棋已生效','银环棋子参与下一次结算后仍会留在原地。','spark']}[kind];
     if (kind==='edge' && u.event?.land) lastNotice[0] += ' · 开源 +2 颗';
-    if (learned) lastNotice = [`习得${skillName(kind)}${!s.adventure && s.clears===5?' · 补 4 颗':''}`,codex[kind][1],'spark'];
+    if (learned) lastNotice = [`习得${skillName(kind)}${!s.adventure && s.clears===5?' · 补 4 颗':''}`,describeSkill(kind),'spark'];
     slot = 0;persist();render();Sfx.play('reward');
     if (kind==='edge') lightNewEdge(target);
     if (learned) {
@@ -1315,11 +1448,13 @@
   function reward() {
     if (skillPending()) return skillChoice();
     const gold = s.bag.includes('normal'), temp = s.board.includes('normal');
+    const branch = updatedRun() && s.clears===4;
+    const later = type => branch ? ' 第 8、12、16…次连五时，可将普通棋转为'+names[type]+'。' : '';
     const option = (id,symbol,title,desc,enabled=true) => `<button class="option" data-act="${id}" ${enabled?'':'disabled'}>${icon(symbol)}<span><strong>${title}</strong>${desc}</span></button>`;
-    modal('选择一次改造',`${rewardReceipt()}<p>第 ${s.clears} 次连五，选择一项强化。</p>`+
-      option('gold','spark','点石成金',gold ? '将一颗普通棋升为翻倍棋，优先补入手中。' : '库存中已没有普通棋。',gold)+
-      option('temp','attempt','落地生根',temp ? '选一颗在场普通黑棋，让它在下次连五后留下。' : '场上没有可改造的普通黑棋。',temp)+
-      option('edge','expand','开疆拓土','选一个方向，向外增加一整行或一整列。')+
+    modal('选择一次改造',`${rewardReceipt()}<p>第 ${s.clears} 次连五，选择一项强化。${branch?'这次也决定后续普通棋的转化方向。':''}</p>`+
+      option('gold','spark','点石成金',gold ? '将一颗普通棋升为翻倍棋，优先补入手中。'+later('gold') : '库存中已没有普通棋。',gold)+
+      option('temp','attempt','落地生根',temp ? '选一颗在场普通黑棋，让它在下次连五后留下。'+later('temp') : '场上没有可改造的普通黑棋。',temp)+
+      option('edge','expand','开疆拓土','选一个方向，向外增加一整行或一整列。'+later('lock'))+
       row(action('view','看看盘面')),{
         gold:()=>upgrade('gold'),
         temp:()=>{mode='temp';close();render()},
@@ -1336,7 +1471,7 @@
     const actions = {view: close};
     const choices = options.map(id => {
       actions[id] = () => upgrade(id);
-      return `<button class="option art" data-act="${id}">${sigil(id)}<span><strong>${skillName(id)} <em>${codex[id][2]}</em></strong>${codex[id][1]}</span></button>`;
+      return `<button class="option art" data-act="${id}">${sigil(id)}<span><strong>${skillName(id)} <em>${codex[id][2]}</em></strong>${describeSkill(id)}</span></button>`;
     }).join('');
     modal('领悟棋诀',`${rewardReceipt()}${celebrationText()}<p>第 ${s.clears} 次连五，选一项。${gifts}</p>` + choices +
       row(action('view','看看盘面')), actions);
@@ -1364,7 +1499,7 @@
   function showBuild() {
     if (busy) return;
     if (s.drill==='skills') {
-      const arts=s.skills.map(id=>`<div class="skill-stat">${sigil(id)}<div><strong>${skillName(id)}</strong><p>${codex[id][1]}</p></div></div>`).join('');
+      const arts=s.skills.map(id=>`<div class="skill-stat">${sigil(id)}<div><strong>${skillName(id)}</strong><p>${describeSkill(id)}</p></div></div>`).join('');
       return modal('试炼棋诀',arts+row(action('close','继续试炼',true)),{close});
     }
     if (s.demo) return;
@@ -1374,7 +1509,7 @@
       row(action('all','棋诀图鉴'),action('share','分享战绩'),action('close','返回棋局',true)),{all:allArts,share:shareDialog,best:()=>review(items,top,showBuild),close});
   }
   function allArts() {
-    const list = (s.adventure ? allSkills : Game.skills).map(id => `<div class="skill-stat">${sigil(id)}<div><strong>${skillName(id)}</strong><span>${own(id)?'已习得':codex[id][2]}</span><p>${codex[id][1]}</p></div></div>`);
+    const list = (s.adventure ? allSkills : Game.skills).map(id => `<div class="skill-stat">${sigil(id)}<div><strong>${skillName(id)}</strong><span>${own(id)?'已习得':codex[id][2]}</span><p>${describeSkill(id)}</p></div></div>`);
     modal('棋诀图鉴',`<p>每次选一门，本局最多${s.adventure ? '六' : '三'}门。同一棋诀在一手中只触发一次，先加基础分，再计算倍率。</p>${list.join('')}`+row(action('back','本局棋诀'),action('close','返回棋局',true)),{back:showBuild,close});
   }
   function fuseDialog() {
@@ -1428,11 +1563,11 @@
       modal(s.over === 'empty' ? '余子已尽' : '无处落子',
         `<b class="big">${s.score.toLocaleString('en-US')} 分</b><p>${summary}</p>
         <p>${levelName(s)}最高分 ${high(s)}　·　种子 ${s.seed}</p>`+
-        (oldOpponent() && s.adventure && compatible.get(s)===false ?
-          '<p class="note">本局白棋的走法与新版不同，成绩保留在本机。同局重试可挑战新版白棋。</p>' : opponentNote())+
+        (legacyRun() && s.adventure && compatible.get(s)===false ?
+          '<p class="note">旧局无法按新版规则复盘，成绩保留在本机。同局重试可挑战新版。</p>' : opponentNote())+
         (s.adventure ? row(mayPost ? action('post','提交成绩',true) : '',action('rank','在线排行')) : '')+
         row(action('same','同局重试'),action('share','分享战绩'),action('new','新一局',!mayPost))+
-        bestLink(top)+pastChoices() + (s.adventure ? collection() : '') + row(action('close','回看棋盘')),
+        Recap.html(states)+bestLink(top)+pastChoices() + (s.adventure ? collection() : '') + row(action('close','回看棋盘')),
         {best:()=>review(items,top,checkDialog),same:retryRun,new:restart,post:postScore,rank:()=>leaderboard(rankBoard()),share:shareDialog,close});
     } else if(s.reward) { Sfx.play('reward'); reward() }
   }
@@ -1562,9 +1697,10 @@
   // A shared position only opens a prompt. Refresh should resume the run.
   const params = new URLSearchParams(location.search);
   const request = Campaign.fromQuery(params);
-  const demoLink = ['1','lock','peak','chain','borrow','skills'].includes(params.get('tutorial'));
+  const updatesLink=params.get('updates')==='1';
+  const demoLink = ['1','lock','peak','chain','borrow','skills','tide'].includes(params.get('tutorial'));
   const rankLink = ['journey','daily'].includes(params.get('rank'));
-  if (request || demoLink || params.get('mode')==='adventure' || rankLink) {
+  if (request || demoLink || params.get('mode')==='adventure' || rankLink || updatesLink) {
     if (request?.adventure) journeyMenu(request);
     else if (request) classicMenu(request);
     else if (demoLink && params.get('tutorial')==='lock') lockTrial();
@@ -1572,8 +1708,9 @@
     else if (demoLink && params.get('tutorial')!=='1') startDrill(params.get('tutorial'));
     else if (demoLink) tutorialMenu();
     else if (rankLink) leaderboard(params.get('rank')==='daily' ? Campaign.day() : 'journey');
+    else if (updatesLink) updates();
     else journeyMenu();
-    for (const key of ['seed','level','mode','daily','starter','tutorial','goal','rank']) params.delete(key);
+    for (const key of ['seed','level','mode','daily','starter','tutorial','goal','rank','updates']) params.delete(key);
     try {
       history.replaceState(null, '', location.pathname + (params.size ? '?' + params : '') + location.hash);
     } catch { /* Local files can disallow History API changes. */ }
