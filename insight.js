@@ -127,6 +127,61 @@ const Insight = (() => {
     return {kind:threats.length>1?'fork':threats[0].kind,
       lines:threats.map(x=>x.line),ends:threats.flatMap(x=>x.ends)};
   }
-  return Object.freeze({borrow,setup,last,shape});
+  // Two-ply threats provable from the board. No access to the white AI,
+  // PRNG state or future draws. A legal, unblocked gap survives any one
+  // reply if white must play elsewhere or if there are two distinct ends.
+  function escape(s) {
+    if (!s.adventure || s.demo || s.over || s.reward || s.bag.length<2 ||
+        (s.bag.length>8 && s.dry<5)) return null;
+    const hand=s.bag.slice(0,3), pairs=new Map();
+    for (const [dx,dy] of axes) {
+      for(let a=0; a<s.board.length; a++) {
+        const y=Math.floor(a/s.w)+4*dy;
+        if(a%s.w+4*dx>=s.w || y<0 || y>=s.h) continue;
+        const gaps=[];
+        let possible=true;
+        for(let j=a,k=0; k<5; k++,j+=dx+dy*s.w) {
+          if(s.board[j]==='white' || (!s.board[j] && s.bans[j]==='black')) {
+            possible=false;
+            break;
+          }
+          if(!s.board[j]) gaps.push(j);
+        }
+        if(!possible) continue;
+        if(gaps.length===1) return null; // An immediate five needs no detour.
+        if(gaps.length!==2) continue;
+        for (const i of gaps) {
+          if(!pairs.has(i)) pairs.set(i,new Set());
+          pairs.get(i).add(i===gaps[0]?gaps[1]:gaps[0]);
+        }
+      }
+    }
+    if(!pairs.size) return null;
+    const lock=hand.indexOf('lock');
+    const craft=lock<0 && s.bag.length>=3 && !!G.fuse(s,'lock');
+    let best=null, score=-Infinity;
+    for(const [i,gaps] of pairs) {
+      const nearby=j=>Math.abs(i%s.w-j%s.w)+Math.abs(Math.floor(i/s.w)-Math.floor(j/s.w))===1;
+      for(let slot=0;slot<hand.length+Number(craft);slot++) {
+        const fuse=slot===hand.length;
+        const type=fuse?'lock':hand[slot];
+        if(!fuse && hand.indexOf(type)!==slot) continue;
+        const stops=type==='lock' && s.threat!=null && (i===s.threat || nearby(s.threat));
+        const forced=s.threat!=null && i!==s.threat && !stops;
+        for(const j of gaps) {
+          const kind=!G.legal(s,j,'white') ? 'safe' : type==='lock' && nearby(j) ? 'lock' :
+            stops ? 'stop' : forced && j!==s.threat ? 'forecast' : gaps.size>1 ? 'fork' : null;
+          if(!kind) continue;
+          const value=(fuse?-100:0)+(s.terrain[j]==='spring'?8:0)+(s.terrain[i]==='spring'?8:0)+
+            (type==='lock'?-2:0)+(stops?3:0)+gaps.size+(type==='anchor'?1:0);
+          if(value<=score) continue;
+          score=value;
+          best={i,slot:fuse?0:slot,type,fuse,kind,ends:kind==='fork'?[...gaps]:[j]};
+        }
+      }
+    }
+    return best;
+  }
+  return Object.freeze({borrow,setup,last,shape,escape});
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Insight;

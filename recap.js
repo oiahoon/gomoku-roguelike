@@ -72,6 +72,14 @@ const Recap = (() => {
       return '第 '+after.turn+' 手'+(slot<0?'先炼出':'换用')+'封锁棋下 '+coord(a.i,s.w)+
         '，白棋就堵不住 '+coord(a.at,s.w)+'，下一手可连五。';
     }
+    for(const {before:s,after,gain} of recent) {
+      if(gain || !s.adventure) continue;
+      const plan=I.escape(s);
+      if(!plan || (plan.i===after.action?.i && plan.type===after.action?.type)) continue;
+      const move=(plan.fuse?'先炼出':'用')+pieces[plan.type]+'下 '+coord(plan.i,s.w);
+      const gaps=plan.ends.slice(0,2).map(j=>coord(j,s.w)).join(' 或 ');
+      return '第 '+after.turn+' 手若'+move+'，下一手可在 '+gaps+' 连五。';
+    }
     if(!end.clears) return '先连成两端都有空位的四子。白棋一手只能挡住一头。';
     let dry=0;
     for(let i=moves.length-1;i>=0 && !moves[i].gain;i--) dry++;
