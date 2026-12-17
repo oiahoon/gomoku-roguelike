@@ -1,8 +1,9 @@
 // Newest first. Version links, the dialog and cache-key checks share this entry.
 const Updates = (() => {
   'use strict';
-  const version = '1.9.0';
+  const version = '1.10.0';
   const past = [
+    ['1.9.0','棋手生涯','五种模式分开记个人纪录，支持同盘再战。算分分步展示，新增前三手引导。'],
     ['1.8.0','棋逢对手','白棋随境界换打法，留意它擅长抢攻、封路还是稳守。'],
     ['1.7.0','借势回春','用借位或多线连五，让续航棋诀也能打出高分。'],
     ['1.6.0','流派成型','第 4 次选择落地生根，此后留场棋参与连五加 90 基础分。选择扩盘则可改造出封锁棋。'],
@@ -17,11 +18,11 @@ const Updates = (() => {
     const history=past.map(([v,title,detail])=>
       '<div><b>v'+v+'　'+title+'</b><p>'+detail+'</p></div>').join('');
     return '<section class="release"><div class="release-head"><b>v'+version+'</b>当前版本</div>'+
-      '<h3>棋手生涯</h3><p>点「最高」回看个人纪录，带着目标分再战同一盘棋。</p></section>'+
-      '<div class="changes"><p><strong>个人纪录</strong>　山海行、每日和三档自由对局分别记录。正式终局会显示突破，纪录只保存在本机。</p>'+
-      '<p><strong>算分更直观</strong>　依次看清基础分、倍率和连击。初次冒险跟着前三手提示就能开局。</p>'+
-      '<p><strong>一起上线</strong>　余子告急时可点破局提示。第 4 次改造决定棋袋走向，白棋会随境界换打法。</p>'+
-      '<p><strong>两手试炼</strong>　试试「借势回春」，用续航棋诀拿到 1,000 分。试炼会保留原局。</p></div>'+
+      '<h3>绝境借位</h3><p>只剩两颗棋，先让白棋连五，最后一颗也能扳回局面。</p></section>'+
+      '<div class="changes"><p><strong>快速收官</strong>　冒险最后 1～2 颗已无法得分时，可一键代下。手数照计，支持悔棋。</p>'+
+      '<p><strong>破局提示</strong>　连续 5 手无分且只剩 2～4 颗时，额外寻找白棋清线后的借位机会。</p>'+
+      '<p><strong>高手抢攻</strong>　僵持 4 手后白棋更愿意冲四。第 10、15、21 次连五各补 4 颗。旧局沿用原规则。</p>'+
+      '<p><strong>两手试炼</strong>　挑战真实残局，用最后一颗棋回收 7 颗。原局会保留。</p></div>'+
       '<details class="past"><summary>往期更新</summary>'+history+'</details>';
   }
   return Object.freeze({version,html});

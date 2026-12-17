@@ -17,6 +17,39 @@ function position(black, white, skills = []) {
 }
 const crossroads = () => position('E3 E4 E7','F4 B6 D6 E6 C7',['echo','edgewise','moon']);
 
+test('after four misses the expert can press for a four instead of cutting a quiet three', () => {
+  const s = {...position('A1 B1','A7 B7 C7'), level:'expert', stage:3, clears:10, dry:3};
+  const reply = patch => G.play({...s,...patch},index('C1')).state;
+  const now = reply({});
+  assert.equal(now.dry,4);
+  assert.deepEqual([now.replyAt,now.threat],[index('E7'),index('D7')]);
+  assert.equal(reply({daily:'2026-12-17'}).replyAt,now.replyAt);
+  assert.equal(reply({bag:['normal','lock','anchor']}).replyAt,now.replyAt);
+  for (const patch of [{dry:2},{rulesVersion:18},{intro:true},{demo:true}]) {
+    const t = reply(patch);
+    assert.deepEqual([t.replyAt,t.threat,t.defense],[index('E1'),null,'guard']);
+  }
+  // D7 remains committed even if a cut has become urgent in the meantime.
+  const follow = G.play(now,index('D1'));
+  assert.equal(follow.white.i,now.threat);
+  assert.equal(follow.white.lines.length,1);
+  assert(G.preview(follow.state,index('E1')).points);
+});
+
+test('late pressure cannot override a mandatory block, an open fork or an anticipated fork', () => {
+  for (const [black,move,cut] of [
+    ['B4 C4 F4','E4','D4'],
+    ['B3 C3','D3','E3'],
+    ['A2 C2','E2','D2'],
+  ]) {
+    const s = {...position(black,'A7 B7 C7'),level:'expert',stage:3,clears:10,dry:6};
+    const result = G.play(s,index(move));
+    assert.equal(result.white.i,index(cut));
+    assert.equal(result.state.threat,null);
+    assert.deepEqual(result.white,G.play({...s,rulesVersion:18},index(move)).white);
+  }
+});
+
 test('styles rotate by stage in both journeys, including endless stages, never in legacy or trial games', () => {
   const s=G.adventure(777);
   const cycle=['attack','guard','steady'];

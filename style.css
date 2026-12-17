@@ -528,3 +528,6 @@ dialog .unlock{color:#ffdc95;margin:4px 0;font-weight:600}
 .gain strong{font:600 22px Georgia,var(--serif);color:#ffda91;white-space:nowrap}
 @media(max-width:380px){.gain{font-size:13px}.gain strong{font-size:19px}}
 @media(max-width:860px) and (min-height:765px){.journey main{padding-bottom:8px}}
+.actions #training.closing{background:linear-gradient(116deg,#bde5d2,#78c6b4);box-shadow:inset 0 0 0 3px #a7d6c3,inset 0 0 0 4px #21483959;border-color:#c1f2de;color:#0b3434}
+.finish-note{font-size:14px;color:#a0e7d1}
+@media(max-width:380px){.actions #training.closing{gap:4px;padding-inline:3px}.actions #training.closing svg{width:16px}}

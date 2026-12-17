@@ -62,7 +62,7 @@ test('starters share a seeded board and trade ordinary stones for one extra anch
 
 test('stages count scoring turns, increase white difficulty and continue beyond the fifth goal', () => {
   const stages = [3, 6, 10, 15, 21, 28, 35, 42];
-  const grants = [3, 4, 5, 6, 7, 6, 5, 4];
+  const grants = [3, 4, 4, 4, 4, 6, 5, 4];
   for (let n = 1; n <= 42; n++) {
     const s = setup([], n - 1);
     const goal = stages[s.stage];
@@ -81,6 +81,28 @@ test('stages count scoring turns, increase white difficulty and continue beyond 
     assert.equal(u.w + u.h, n === 6 || n === 10 ? 15 : 14);
   }
   assert.equal(G.supply(setup([], 200)), 1);
+});
+
+test('the new supply cap changes only new journey stock, not existing draws or endless rewards', () => {
+  assert.equal(G.adventure(1).rulesVersion, 19);
+  for (const [clear, legacy] of [[10,5],[15,6],[21,7],[28,6]]) {
+    const s = setup([], clear - 1);
+    s.bag = ['normal', 'gold', 'anchor', 'normal', 'lock'];
+    put(s, 'A1 B1 C1 D1');
+    const amount = clear === 28 ? 6 : 4;
+    const now = move(s, 'E1').state;
+    assert.equal(now.event.stage, amount);
+    assert.deepEqual(move({...s, daily:'2026-12-17'}, 'E1').state.bag, now.bag);
+    assert.equal(G.supply({...s, rulesVersion:undefined}), legacy);
+    for (const rulesVersion of [2, 16, 17, 18]) {
+      const old = move({...s, rulesVersion}, 'E1').state;
+      assert.equal(old.event.stage, legacy);
+      assert.deepEqual(old.bag, now.bag.concat(Array(legacy-amount).fill('normal')));
+      assert.equal(old.rng, now.rng);
+    }
+    for (const patch of [{demo:true},{intro:true},{adventure:false}])
+      assert.equal(G.supply({...s,...patch}), legacy);
+  }
 });
 
 test('late decay only takes actual returns and caps even stacked bonuses in endless play', () => {

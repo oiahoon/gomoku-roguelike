@@ -83,3 +83,53 @@ test('interrupt advice needs a playable, surviving lock and an actual white repl
   assert(G.preview(s,36).points);
   assert.deepEqual(I.interrupts(s),[]);
 });
+
+function endgame() {
+  const s=line(4);
+  s.board.fill(null);
+  // White is about to free C4. F4 is only useful *after* that happens.
+  for(const i of [2,9,16,23]) s.board[i]='white';
+  for(const i of [21,22,24]) s.board[i]='normal';
+  s.threat=30;
+  s.bag[1]='gold';
+  s.dry=5;
+  return s;
+}
+test('late rescue finds a borrow hidden behind a white stone, with two to four stones left',()=>{
+  const s=endgame();
+  const expected={i:25,slot:0,type:'normal',fuse:false,kind:'borrow',ends:[23],points:400};
+  for(const stock of [2,3,4]){
+    const a={...s,bag:s.bag.slice(0,stock)};
+    assert.deepEqual(I.escape(a),expected);
+    verify(a,'borrow');
+    const {state}=G.play(a,25,0);
+    assert.equal(G.preview(state,23,0).points,expected.points);
+  }
+  assert.equal(I.escape({...s,dry:4}),null);
+  assert.equal(I.escape({...s,bag:[...s.bag,'normal']}),null);
+  assert.equal(I.escape({...s,bag:['normal']}),null);
+  assert.equal(I.escape({...s,threat:null}),null);
+  s.bans[23]='black';
+  assert.equal(I.escape(s),null);
+});
+test('late borrow uses only public stones and yields to an existing two-step route or immediate five',()=>{
+  const s=endgame(),expected=I.escape(s);
+  s.rng++;
+  Object.defineProperty(s.bag,'3',{get(){throw Error('hidden draw read')}});
+  assert.deepEqual(I.escape(s),expected);
+  s.board.fill('normal',35,38);
+  s.bans[39]='white';
+  assert.equal(I.escape(s).kind,'safe');
+  assert.deepEqual(I.escape(s),I.escape({...s,dry:0}));
+  s.board[38]='normal';
+  assert.equal(I.escape(s),null);
+});
+test('Moon allows an off-line move to prepare an already complete opening',()=>{
+  const s=endgame();
+  s.board[25]='normal';
+  s.bans[26]='black';
+  assert.equal(I.escape(s),null);
+  s.skills=['moon'];
+  verify(s,'borrow');
+  assert.deepEqual(I.escape(s),{i:0,slot:0,type:'normal',fuse:false,kind:'borrow',ends:[23],points:400});
+});

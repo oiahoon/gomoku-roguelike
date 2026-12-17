@@ -10,7 +10,11 @@ const Game = (() => {
   const resources = Object.freeze(['heal', 'spring', 'revive', 'wind', 'land', 'patience', 'greed', 'cross']);
   const goals = [3, 6, 10, 15, 21];
   const target = s => goals[s.stage] ?? (21 + (s.stage - goals.length + 1) * 7);
-  const supply = s => s.stage < goals.length ? s.stage + 3 : Math.max(1, 11 - s.stage);
+  const lateGamePacing = s => s.adventure && s.rulesVersion >= 19 && !s.demo && !s.intro;
+  function supply(s) {
+    if (s.stage >= goals.length) return Math.max(1, 11 - s.stage);
+    return lateGamePacing(s) ? Math.min(4, s.stage + 3) : s.stage + 3;
+  }
   const decay = s => s.adventure ? Math.min(3, Math.max(0, s.stage - 3)) : 0;
   // Only black placements advance the three-move window. Old saves start
   // their first chain on the next clear, without awarding retroactive points.
@@ -49,7 +53,7 @@ const Game = (() => {
   const aiVersion = 3;
   // Saves before 1.4 lack this field. Keep the entire branch, including
   // undo and pending rewards, on its original economy.
-  const rulesVersion = 18;
+  const rulesVersion = 19;
   const current = s => s.adventure && s.rulesVersion >= 2;
   function create(seed = Date.now(), level = 'standard') {
     const s = {
@@ -231,7 +235,7 @@ const Game = (() => {
     }
     // A sustain skill can power a tactical finish. Wind already activated
     // on white's previous clear, so never credit a second skill trigger.
-    const link = s.adventure && s.rulesVersion>=17 && (!s.demo || s.drill==='link') &&
+    const link = s.adventure && s.rulesVersion>=17 && (!s.demo || s.drill==='link' || s.drill==='last') &&
       (borrow || lines.length>=2) && returned>0 ?
       (effects.find(id=>['heal','spring','cross','patience'].includes(id)) ||
         (borrow && owned.includes('wind') && s.windCount>0 ? 'wind' : null)) : null;
@@ -512,6 +516,9 @@ const Game = (() => {
     let attackWithoutBorrowRisk = -Infinity;
     const reads = p.triples.length && !winning ? readThreats(p, n) : [];
     const mustBlock = !winning && level !== 'casual' && blocks.some((v,i) => v && canWhite[i]);
+    // stageReward has already counted the current black placement. After
+    // four misses, press for a four without ignoring a cut or forced fork.
+    const press = expert && lateGamePacing(s) && s.dry >= 4 && !mustBlock;
     for (let i = 0; i < n; i++) {
       if (!canWhite[i] || (winning && !wins[i]) || (mustBlock && !blocks[i])) continue;
       let value = score[i];
@@ -552,6 +559,7 @@ const Game = (() => {
           if (expert || risk === forcedFork) dangerLater += risk;
         }
         value -= Math.min(26000, dangerLater);
+        if (press && announced && !danger && dangerLater < forcedFork) value += 10000;
         // Explain an avoided four only when the counter alone made the
         // difference. Do not sample the RNG to reconstruct an alternative.
         if (borrowPenalty) {

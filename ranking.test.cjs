@@ -215,9 +215,17 @@ test('v1.4 history divergent after rival changes stays local', async () => {
   assert.equal(res.body.error,'replay');
 });
 
-test('v1.8 ranking replays an interruption, skill link and five conversions, plus a redirected game',async()=>{
+test('pre-1.10 late-game boards that diverge cannot submit superseded scores',async()=>{
+  const {request}=fixture();
+  const moves='202o1c3c426u201x1c2i0r356x1x1c2i0t336u2p251y27371q3o6x1c3c1i0y1g2g2x6u2i0o2x2r291n0z1k09113o6u1o0d290t021n4c1k1w2b3h132a0r023n2x1t4525554t3f6u1p1x4z504t053q524c064346';
+  const result=await request({...journey,seed:4,score:4500,moves});
+  assert.equal(result.status,422);
+  assert.equal(result.body.error,'replay');
+});
+
+test('v1.10 ranking replays a 97-turn endgame with interruptions, a link and seven conversions',async()=>{
   for(const [seed,score,turn,moves] of [
-    [4,4500,76,'202o1c3c426u201x1c2i0r356x1x1c2i0t336u2p251y27371q3o6x1c3c1i0y1g2g2x6u2i0o2x2r291n0z1k09113o6u1o0d290t021n4c1k1w2b3h132a0r023n2x1t4525554t3f6u1p1x4z504t053q524c064346'],
+    [7,4075,97,'1i1c222k12306u3c0q202i303i6x2f2o2k1w1b036w21406x213i316w2i303i1i30002v27473i2c2f6s2l2i6w1i1l6s1u1r2c6s3o4c2u133g1l492c33032i0u6w2c202o516s2r3i306s0c102x1r2c316s3o4c4933364i4c4f460903063a2d272v1i46103i6w2u464c4a6s4i4f2i3o3l3x'],
     [304,940,32,'1i2o230y396u3q3u3t3l3i6x3i3l3u1j242q0e2k22306u1j2m2j2s21111g0a1m04171r']
   ]) {
     const {request}=fixture();

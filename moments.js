@@ -4,6 +4,7 @@ const Moments = (() => {
   'use strict';
   const G = typeof Game !== 'undefined' ? Game : require('./engine.js');
   const drills = {
+    last:{name:'绝境借位',seed:1,start:73,goal:'用最后两颗棋借位连五，回收 7 颗'},
     link:{name:'借势回春',seed:90,start:17,goal:'靠生生不息和借位反击，单手拿到 1,000 分'},
     tide:{name:'顺水推舟',seed:11,start:5,path:[24,23,25,22,15],goal:'借白棋清线，单手拿到 800 分'},
     skills:{name:'棋诀共鸣',start:14,goal:'让翻倍棋、留影、揽月和回天同时生效'},
@@ -12,6 +13,21 @@ const Moments = (() => {
   };
   function trial(key) {
     if (!Object.hasOwn(drills,key)) return null;
+    if (key==='last') {
+      // Snapshot of a real turn-73 position, frozen so that the puzzle
+      // survives future AI changes. White is already committed to C6.
+      const board=['.....wbw','.b...wb.','.w....ww','.aw..bbw',
+        '.aw..b..','.w..bw..','.bwbbbbw','.bw.....'].join('').split('')
+        .map(c=>({b:'normal',w:'white',a:'anchor'})[c]||null);
+      const bans=Array(64).fill(null), terrain=Array(64).fill(null);
+      bans[2]=bans[38]='white'; bans[18]=bans[43]='black';
+      terrain[8]=terrain[45]='gold'; terrain[9]='spring';
+      return {...G.adventure(1),demo:true,drill:key,rulesVersion:19,turn:73,w:8,h:8,
+        board,bans,terrain,stage:3,level:'expert',clears:13,lines:13,dry:9,revived:true,
+        upgrades:['gold','gold'],bag:['normal','normal'],lastBlack:44,lastWhite:58,
+        threat:42,rng:560318174,skills:['spring','revive','patience','land','heal'],
+        triggers:{spring:4,patience:2,land:1,heal:1,revive:1}};
+    }
     if (key==='link') {
       // Freeze the puzzle's opening at v1.7, including its skill choices.
       let s={...G.adventure(90),rulesVersion:17};

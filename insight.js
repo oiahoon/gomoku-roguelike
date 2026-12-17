@@ -127,6 +127,33 @@ const Insight = (() => {
     return {kind:threats.length>1?'fork':threats[0].kind,
       lines:threats.map(x=>x.line),ends:threats.flatMap(x=>x.ends)};
   }
+  // A strict borrow must connect the setup to an announced opening. Fill
+  // the opening first to find the other gap, then let setup() verify the
+  // real order, visible hand and white tax. With Moon, an already complete
+  // line at the opening allows a setup anywhere.
+  function borrowStarts(s) {
+    const starts=new Set(), board=s.board.slice(), trial={...s,board};
+    for(const hole of new Set(G.threatLines(s).flat())) {
+      if(s.bans[hole]==='black') continue;
+      board[hole]=null;
+      if(s.skills.includes('moon') && G.preview(trial,hole)?.points) return null;
+      board[hole]='normal';
+      for(const [dx,dy] of axes) for(const step of [-1,1]) {
+        let x=hole%s.w, y=Math.floor(hole/s.w);
+        while(true) {
+          x+=dx*step; y+=dy*step;
+          if(x<0 || x>=s.w || y<0 || y>=s.h) break;
+          const i=y*s.w+x;
+          if(board[i] && board[i]!=='white') continue;
+          if(i!==s.threat && G.preview(trial,i)?.points) starts.add(i);
+          break;
+        }
+      }
+      board[hole]=s.board[hole];
+    }
+    return starts;
+  }
+
   // Two-ply threats provable from the board. No access to the white AI,
   // PRNG state or future draws. A legal, unblocked gap survives any one
   // reply if white must play elsewhere or if there are two distinct ends.
@@ -156,9 +183,10 @@ const Insight = (() => {
         }
       }
     }
-    if(!pairs.size) return null;
+    const late=s.threat!=null && s.dry>=5 && s.bag.length<=4;
+    if(!pairs.size && !late) return null;
     const lock=hand.indexOf('lock');
-    const craft=lock<0 && s.bag.length>=3 && !!G.fuse(s,'lock');
+    const craft=lock<0 && s.bag.length>=3 && !!G.fuse({...s,bag:hand},'lock');
     let best=null, score=-Infinity;
     for(const [i,gaps] of pairs) {
       const nearby=j=>Math.abs(i%s.w-j%s.w)+Math.abs(Math.floor(i/s.w)-Math.floor(j/s.w))===1;
@@ -182,17 +210,22 @@ const Insight = (() => {
     }
     // Keep the two-step prompt and the hover preview in agreement. Before
     // spending a stone on fusion, try the visible hand against the forecast.
-    if (best && s.threat!=null) {
+    // When the board has no ordinary two-gap route, a pending white
+    // clear can still open a line. Reserve this broader hint for late play.
+    if (s.threat!=null && (best || late)) {
       let alt=null;
       const consider=(i,slot)=>{
         const p=setup(s,i,slot);
         if(p && (!alt || p.points>alt.points))
           alt={i,slot,type:hand[slot],fuse:false,kind:'borrow',ends:[p.i],points:p.points};
       };
-      if(!best.fuse) consider(best.i,best.slot);
-      else for(let slot=0;slot<hand.length;slot++) {
-        if(hand.indexOf(hand[slot])!==slot) continue;
-        for(let i=0;i<s.board.length;i++) if(G.legal(s,i)) consider(i,slot);
+      if(best && !best.fuse) consider(best.i,best.slot);
+      else {
+        const starts=best ? null : borrowStarts(s);
+        for(let slot=0;slot<hand.length;slot++) {
+          if(hand.indexOf(hand[slot])!==slot) continue;
+          for(let i=0;i<s.board.length;i++) if(starts ? starts.has(i) : G.legal(s,i)) consider(i,slot);
+        }
       }
       if(alt) return alt;
     }
