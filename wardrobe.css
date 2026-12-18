@@ -1,0 +1,97 @@
+/* Materials are shared by the sample tiles and the real board. The grid,
+   glyphs, last-move dots, skill outlines and animated layers stay intact. */
+[data-inlay="bamboo"]{
+  --tint:#96bf99;--edge:#143e34;--rim:#d9eea8;
+  --timber:repeating-linear-gradient(86deg,#49844c09 0 2%,transparent 5% 12%),radial-gradient(ellipse at 35% 15%,#f6f6ca,transparent 76%),linear-gradient(110deg,#b8cf99,#dbe5b6 57%,#a0bf8e)
+}
+[data-inlay="snow"]{
+  --tint:#95bcce;--edge:#203950;--rim:#d7f4ff;
+  --timber:linear-gradient(158deg,#fff8,transparent 32% 63%,#779ec323),radial-gradient(ellipse at 71% 16%,#f8fffc,transparent 73%),linear-gradient(60deg,#a8cbd8,#c4dde6)
+}
+[data-inlay="lacquer"]{
+  --tint:#c57565;--edge:#5d191e;--rim:#ffd593;
+  --timber:radial-gradient(ellipse at 25% 29%,#ffe6c4,transparent 77%),linear-gradient(123deg,#df9883,#efb8a2 57%,#d79180)
+}
+[data-inlay="lapis"]{
+  --tint:#517cbd;--edge:#142c5e;--rim:#ffdf84;
+  --timber:linear-gradient(129deg,transparent 24%,#d8c79f33 30%,transparent 31%),radial-gradient(ellipse at 30% 20%,#ecf3ea,transparent 76%),linear-gradient(33deg,#9cb5da,#c4d8dc 64%,#98b5e0)
+}
+[data-inlay="maple"]{
+  --tint:#c47437;--edge:#623123;--rim:#ffdc7e;
+  --timber:repeating-linear-gradient(173deg,#ad512308 0 2%,transparent 6% 10%),radial-gradient(ellipse at 65% 39%,#ffdfa0,transparent 76%),linear-gradient(140deg,#efa15a,#edba76 59%,#d88a57)
+}
+[data-inlay="stars"]{
+  --tint:#9079b2;--edge:#362059;--rim:#fff1ca;
+  --timber:linear-gradient(132deg,transparent 24%,#fbe5ef55 46%,transparent 59%),radial-gradient(ellipse at 17% 11%,#f1e8fb,transparent 82%),linear-gradient(123deg,#b1a2da,#ddc5e4 70%,#b2aedc)
+}
+main[data-inlay] #wood{background:var(--timber)}
+main[data-inlay] .frame{background:linear-gradient(142deg,var(--tint),var(--edge) 25% 72%,var(--tint));border-color:var(--rim)}
+main[data-inlay] .corners{--metal:var(--rim)}
+main[data-inlay] #board .axis{color:#5e4934}
+[data-jade="bamboo"]{--ink-top:#30776c;--ink-low:#051d1e;--pearl:#bddece;--glint:#6ec79f}
+[data-jade="snow"]{--ink-top:#4c708f;--ink-low:#07162d;--pearl:#c7e4f4;--glint:#c9edff}
+[data-jade="lacquer"]{--ink-top:#a5413c;--ink-low:#390e1d;--pearl:#f2cdbe;--glint:#e7906c}
+[data-jade="lapis"]{--ink-top:#234497;--ink-low:#070e36;--pearl:#e4cf92;--glint:#ffd881}
+[data-jade="maple"]{--ink-top:#995030;--ink-low:#36181a;--pearl:#f6c688;--glint:#ffbc66}
+[data-jade="stars"]{--ink-top:#6e4395;--ink-low:#1c0d33;--pearl:#d7c3f5;--glint:#f5d8ff}
+:is(main[data-jade] :is(#board,#hand),.kit-swatch:not([data-jade=""])) .stone.normal{
+  background:radial-gradient(ellipse 39% 23% at 30% 18%,#fff5,transparent),
+    radial-gradient(circle at 46% 38%,transparent 49%,#0004 64%,var(--glint) 80%),
+    radial-gradient(ellipse at 45% 32%,var(--ink-top),var(--ink-low) 65%)
+}
+:is(main[data-jade] #board,.kit-swatch:not([data-jade=""])) .stone.white{
+  background:radial-gradient(ellipse 46% 27% at 30% 21%,#fff,transparent),
+    radial-gradient(ellipse at 40% 34%,white,#fffcf3 41%,var(--pearl) 69%,#fffcee 84%)
+}
+
+.kit-link{width:100%;padding:6px 9px;margin-top:9px;justify-content:flex-start;
+  text-align:left;line-height:1.5;font-size:14px;color:var(--gold);
+  border:1px solid #b6e1d133;background:linear-gradient(110deg,#75c5b016,#79a5950b)}
+.kit-link span{flex:1;min-width:0;overflow-wrap:anywhere}
+.kit-link .inspect{flex:none;margin-right:3px}
+#wardrobe{--kit-gold:#f7d593;--kit-line:#f4d3943b;--kit-green:#a4e4cd}
+.kit-preview,.kit-grid button{display:flex;text-align:left;border:1px solid var(--kit-line);border-radius:8px}
+.kit-preview{align-items:center;gap:16px;padding:13px 16px;background:linear-gradient(103deg,#071e21,#0b23257d),url('mountains.webp') center 48%/cover}
+.kit-preview b{font:600 21px/1.4 var(--serif);letter-spacing:.12em;color:var(--kit-gold)}
+#wardrobe small{display:block;font:13px/1.4 system-ui;color:var(--dim);margin-top:3px}
+.kit-swatch{position:relative;flex:none;width:48px;height:40px;overflow:hidden;border-radius:5px;
+  background:var(--timber,linear-gradient(145deg,#fbe0a4,#d29850));border:2px solid var(--edge,#224644);
+  box-shadow:0 0 0 1px var(--rim,#ffe4a5)}
+.kit-swatch:before{content:"";position:absolute;inset:0;
+  background:linear-gradient(90deg,#69452288 1px,transparent 1px) center/33% 100%,
+    linear-gradient(#69452288 1px,transparent 1px) center/100% 42%}
+.kit-swatch .stone{position:absolute;width:44%;top:10%;left:13%;box-shadow:0 2px 3px #24140880,inset 1px 1px 2px #fff3}
+.kit-swatch .white{left:46%;top:35%}
+.kit-preview .kit-swatch{width:79px;height:62px}
+.kit-tabs{display:flex;margin:4px 0 12px;border-bottom:1px solid var(--kit-line)}
+.kit-tabs button{flex:1;font-size:15px;color:var(--dim);border-radius:0;padding:4px}
+.kit-tabs button[aria-pressed=true]{color:var(--kit-gold);box-shadow:inset 0 -2px var(--kit-gold)}
+.kit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.kit-grid button{justify-content:flex-start;gap:12px;padding:9px 10px;min-height:64px;background:#071f2155}
+.kit-grid button[aria-pressed=true]{background:#b7fee511;border-color:var(--kit-green)}
+.kit-grid button[aria-pressed=true] small{color:var(--kit-green)}
+.kit-grid button:disabled{opacity:1;background:#00171930;border-color:#b5d9dd20}
+.kit-grid button:disabled strong{color:#c0cfc7}
+.kit-grid button:disabled :is(.kit-swatch,.kit-stamp){opacity:.64}
+.kit-grid strong{display:flex;align-items:center;gap:5px;font:600 16px/1.25 var(--serif)}
+.kit-grid strong svg{width:13px;height:13px;color:#afc5bf}
+.kit-grid button[data-act="kitReset"]{justify-content:center;font-size:14px;color:var(--kit-gold)}
+.kit-stamp{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:9px;border:1px solid #efa978;
+  color:#ffe7b9;background:linear-gradient(125deg,#b65738,#833d34);box-shadow:inset 0 0 0 3px #80301a,inset 0 0 0 4px #ffcf958a;
+  font:600 22px/1 var(--serif)}
+@media(hover:hover){.kit-grid button:enabled:hover{background:#ebd0891c;border-color:var(--kit-gold)}}
+@media(max-width:420px){
+  .kit-preview{padding:10px;gap:13px}
+  .kit-preview .kit-swatch{width:62px;height:49px}
+  .kit-grid button{gap:8px;padding:7px;min-height:58px}
+  .kit-grid :is(.kit-swatch,.kit-stamp){width:38px;height:32px}
+  .kit-grid .kit-stamp{width:32px;font-size:18px}
+  #wardrobe small{font-size:12px}
+  .kit-grid strong{font-size:15px}
+}
+@media(max-width:360px){
+  .kit-grid{gap:5px}
+  .kit-grid button{padding:5px;gap:6px}
+  .kit-grid .kit-swatch{width:32px;height:28px}
+  .kit-grid .kit-stamp{width:28px;height:28px;font-size:16px}
+}

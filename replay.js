@@ -3,16 +3,18 @@
 const Replay = (() => {
   'use strict';
   const G = typeof Game !== 'undefined' ? Game : require('./engine.js');
+  const F = typeof Festival !== 'undefined' ? Festival : require('./festival.js');
   const starters = ['plain','gold','lock','anchor'];
   const fusions = ['gold','lock','temp'], edges = ['N','E','S','W'];
   const FUSE = 243, SKILL = 246, GOLD = 249, EDGE = 250, TEMP = 254;
   const TEMP_DRAW = TEMP + 81; // Beyond the largest legal board index.
   const maxTurns = 320, maxActions = 400;
   const token = n => n.toString(36).padStart(2,'0');
-  function initial({seed, starter}) {
+  function initial({seed, starter},daily) {
     if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff || !starters.includes(starter))
       throw Error('Invalid opening');
-    return G.adventure(seed, starter);
+    const s=G.adventure(seed,starter);
+    return daily===undefined ? s : F.open(s,daily);
   }
   function step(s, code) {
     if (s.over || !Number.isInteger(code) || code < 0) return null;
@@ -34,7 +36,9 @@ const Replay = (() => {
     const moves = input?.moves;
     if (typeof moves !== 'string' || !moves.length || moves.length > maxActions*2 ||
         moves.length % 2 || /[^a-z0-9]/.test(moves)) throw Error('Invalid replay');
-    let s = initial(input);
+    // On the server only the validated board determines the rules. Ignore
+    // any daily or festival fields supplied alongside a journey submission.
+    let s = initial(input,input.board==='journey' ? undefined : input.board);
     for (let j = 0; j < moves.length; j += 2) {
       s = step(s, parseInt(moves.slice(j,j+2),36));
       if (!s) throw Error('Illegal action');
@@ -100,7 +104,7 @@ const Replay = (() => {
   function encode(states) {
     if (!Array.isArray(states) || states.length < 2 || states.length > maxActions+1)
       throw Error('Invalid history');
-    let current = initial(states[0]);
+    let current = initial(states[0],states[0].daily);
     if (!matches(current,states[0])) throw Error('Invalid opening');
     let moves = '';
     for (let j=1; j<states.length; j++) {

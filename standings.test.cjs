@@ -98,3 +98,23 @@ test('network errors remain distinguishable from a real empty board and can be r
   fails=false;
   assert.equal((await c.read(board().board)).count,0);
 });
+
+test('weekly boards start on Monday in Beijing and cross the calendar year',()=>{
+  const {monday,week}=require('./standings.js');
+  assert.equal(monday('2026-12-20'),'2026-12-14');
+  assert.equal(week('2026-12-21'),'week:2026-12-21');
+  assert.equal(week('2027-01-03'),'week:2026-12-28');
+  assert.equal(week(day(Date.parse('2026-12-20T15:59:59Z'))),'week:2026-12-14');
+  assert.equal(week(day(Date.parse('2026-12-20T16:00:00Z'))),'week:2026-12-21');
+});
+test('the weekly calendar separates scored, played, future and absent days',()=>{
+  const {calendar}=require('./standings.js');
+  const dates=['2026-12-14','2026-12-15','2026-12-16'];
+  const days=calendar(dates[0],'2026-12-18',{dates,played:[...dates,'2026-12-17']});
+  assert.equal(days.length,7);
+  assert.deepEqual(days.filter(d=>d.used).map(d=>d.date),dates);
+  assert.deepEqual(days[3],{date:'2026-12-17',played:true,used:false,future:false});
+  assert.equal(days[4].played,false);
+  assert.equal(days[5].future,true);
+  assert(!calendar(dates[0],'2026-12-18',null).some(d=>d.used || d.played));
+});
