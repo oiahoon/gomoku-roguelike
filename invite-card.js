@@ -9,6 +9,52 @@ const InviteCard = (() => {
   const full = 2 * Math.PI;
   const value = n => Number.isSafeInteger(n) && n >= 0 ? n : 0;
 
+  // A returned personal best can belong to a previous, better run. Only
+  // display the exact finish and board the player is sharing. A game may
+  // stay open across the Beijing midnight boundary.
+  function standing(s, result) {
+    const mine=result?.mine, board=result?.board;
+    if (!mine || typeof board!=='string' || s?.adventure!==true ||
+        !['empty','stuck'].includes(s.over) || s.demo || s.intro || s.drill || s.lockTrial ||
+        !value(s.score) || !value(s.turn) || mine.score!==s.score || mine.turn!==s.turn ||
+        !value(result.count) || !value(mine.rank) || mine.rank>result.count ||
+        !Number.isInteger(s.seed) || s.seed<0 || s.seed>0xffffffff) return null;
+    const C=typeof Campaign!=='undefined' ? Campaign : require('./campaign.js');
+    if (typeof s.starter!=='string' || !Object.hasOwn(C.starters,s.starter)) return null;
+    const row=Array.isArray(result.leaders) && result.leaders.find(r=>r?.rank===mine.rank);
+    for (const entry of [mine,row]) {
+      if (entry && (entry.score!==s.score || entry.turn!==s.turn ||
+          (entry.clears!==undefined && entry.clears!==s.clears) ||
+          (entry.streak!==undefined && entry.streak!==s.bestStreak) ||
+          (entry.seed!==undefined && entry.seed!==s.seed) ||
+          (entry.starter!==undefined && entry.starter!==s.starter))) return null;
+    }
+    let label, date='';
+    if (s.daily) {
+      if (!C.isDay(board) || board!==s.daily || board>C.day() ||
+          s.starter!=='plain' || C.daily(board).seed!==s.seed) return null;
+      label='每日同盘';
+      date=board;
+    } else if (board==='journey') {
+      label='历史总榜';
+    } else {
+      date=C.day();
+      if (board!=='day:'+date) return null;
+      label='今日榜';
+    }
+    const crown=label==='今日榜' && mine.rank===1;
+    const place='第 '+mine.rank.toLocaleString('en-US')+' 名';
+    const count='共 '+result.count.toLocaleString('en-US')+' 人上榜';
+    return {label,date,crown,place,count};
+  }
+
+  function rankText(state,ranking) {
+    const result=standing(state,ranking);
+    if (!result) return '';
+    const {label,date,crown,place,count}=result;
+    return [date, label+' '+place, count, crown && '今日棋圣'].filter(Boolean).join(' · ');
+  }
+
   // A moment uses the board before any clears or expansions. Old saves without
   // a usable snapshot keep the normal invitation, including the skill list.
   function usable(m) {
@@ -21,7 +67,10 @@ const InviteCard = (() => {
         m.board[i] && m.board[i]!=='white'));
   }
 
-  function draw({score, clears, turn, bestStreak, mode, stage, seed, site, skills, board, w, h, moment}) {
+  function draw(options) {
+    const {score, clears, turn, bestStreak, mode, stage, seed, site, skills, moment}=options;
+    let {board,w,h}=options;
+    const rank=standing(options,options.ranking);
     const shot = usable(moment) ? moment : null;
     if (shot) ({board,w,h} = shot);
     const canvas = document.createElement('canvas');
@@ -262,10 +311,25 @@ const InviteCard = (() => {
       const arts = Array.isArray(skills) ? skills.slice(0,6).join('  ·  ') : '';
       text(arts || '黑棋先行，连五得分',540,1170,34,pale,'center',892,sans);
     }
-    ornament(254,1267,-143);
-    ornament(826,1267,143);
-    text('同一盘棋，你能得几分？',540,1267,49,gold,'center',548,serif,700);
-    text(site,540,1351,34,paper,'center',895,sans);
+    if (rank) {
+      // Use the invitation's band so the board, score and best move retain
+      // their scale. Never paint a nickname, token or other player details.
+      const {label,date,crown,place,count}=rank;
+      const title=(crown?'今日棋圣':label)+'  ·  '+place;
+      const detail=[date!==stage && date,crown && label,count].filter(Boolean).join('   ·   ');
+      const size=crown?55:50;
+      ctx.font='700 '+size+'px '+serif;
+      const gap=Math.min(ctx.measureText(title).width,700)/2+28;
+      ornament(540-gap,1249,gap-448);
+      ornament(540+gap,1249,448-gap);
+      text(title,540,1249,size,gold,'center',700,serif,700);
+      text(detail,540,1313,32,pale,'center',880,sans);
+    } else {
+      ornament(254,1267,-143);
+      ornament(826,1267,143);
+      text('同一盘棋，你能得几分？',540,1267,49,gold,'center',548,serif,700);
+    }
+    text(site,540,rank?1366:1351,34,paper,'center',895,sans);
     return canvas;
   }
 
@@ -274,5 +338,6 @@ const InviteCard = (() => {
       canvas.toBlob(file => file ? resolve(file) : reject(Error('无法生成战绩图片。')), 'image/png');
     });
   }
-  return Object.freeze({draw,blob});
+  return Object.freeze({draw,blob,rankText});
 })();
+if (typeof module !== 'undefined' && module.exports) module.exports = InviteCard;

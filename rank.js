@@ -1,4 +1,4 @@
-/* Only loaded on demand. Local games never require a network connection. */
+/* Snapshots load in the background. Local games never require a network connection. */
 const Rank = (() => {
   const url = 'https://xpbxkocguklfjyfsxjbr.supabase.co/functions/v1/ranking';
   const apikey = 'sb_publishable_vme93fBLt0237bL0JjpgeA_fPFPKbDL';
@@ -53,9 +53,9 @@ const Rank = (() => {
     const notes={
       storage:'浏览器无法保存选手身份。请允许本地存储后再试。',
       name:'请填写 1 至 12 个汉字、字母、数字、下划线或短横线。',
-      finish:'冒险或每日挑战结束并获得分数后可以登榜。',
+      finish:'冒险或每日同盘结束并获得分数后可以登榜。',
       history:'此存档无法按新版规则复盘，原有本机记录保留。新局可参榜。',
-      day:'每日榜已按北京时间换日。旧局得分会保留在本机。',
+      day:'每日同盘已按北京时间换日。旧局得分会保留在本机。',
       rate:'操作过于频繁，请稍等一分钟再试。',
       replay:'服务器复盘未通过。请刷新到最新版本再试。',
       length:'超过 320 手，仅记录本机成绩。'

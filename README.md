@@ -1,8 +1,20 @@
-# 弈境 · 血战五子棋 v1.16.0
+# 弈境 · 血战五子棋 v1.17.0
 
-[开始游戏](https://gomoku.miaowu.org/) · [结算演示](https://gomoku.miaowu.org/?showcase=skills) · [绝境借位](https://gomoku.miaowu.org/?tutorial=last) · [借势回春](https://gomoku.miaowu.org/?tutorial=link) · [棋手生涯](https://gomoku.miaowu.org/?career=1) · [版本更新](https://gomoku.miaowu.org/?updates=1) · [顺水推舟](https://gomoku.miaowu.org/?tutorial=tide) · [棋诀共鸣](https://gomoku.miaowu.org/?tutorial=skills) · [山海行](https://gomoku.miaowu.org/?mode=adventure) · [今日挑战](https://gomoku.miaowu.org/?daily=today) · [冒险总榜](https://gomoku.miaowu.org/?rank=journey) · [每日榜](https://gomoku.miaowu.org/?rank=daily) · [教学局](https://gomoku.miaowu.org/?tutorial=1)
+[开始游戏](https://gomoku.miaowu.org/) · [结算演示](https://gomoku.miaowu.org/?showcase=skills) · [绝境借位](https://gomoku.miaowu.org/?tutorial=last) · [借势回春](https://gomoku.miaowu.org/?tutorial=link) · [棋手生涯](https://gomoku.miaowu.org/?career=1) · [版本更新](https://gomoku.miaowu.org/?updates=1) · [顺水推舟](https://gomoku.miaowu.org/?tutorial=tide) · [棋诀共鸣](https://gomoku.miaowu.org/?tutorial=skills) · [山海行](https://gomoku.miaowu.org/?mode=adventure) · [今日挑战](https://gomoku.miaowu.org/?daily=today) · [今日榜](https://gomoku.miaowu.org/?rank=today) · [历史总榜](https://gomoku.miaowu.org/?rank=journey) · [每日同盘](https://gomoku.miaowu.org/?rank=daily) · [教学局](https://gomoku.miaowu.org/?tutorial=1)
 
 一款浏览器里的单人五子棋 Roguelike。你执黑棋，连成五子就能得分、清线、回收棋子。白棋也会连五。你可以提前封住它，或者等它清线，借腾出的空位反击。棋子耗尽且无法补充，或轮到你时无处可下，本局结束。
+
+## v1.17 · 今日榜与每日同盘
+
+点「排行」默认打开今日榜。山海行终局提交一次，今日榜和历史总榜分别更新。例如昨天最高 8,600 分，今天第一局提交 4,200 分，今日榜记 4,200 分，历史总榜仍保留 8,600 分。更新前的成绩保留在原榜，不会追补到今日榜。
+
+| 榜单 | 哪些成绩可以参加 | 时间规则 |
+| --- | --- | --- |
+| [今日榜](https://gomoku.miaowu.org/?rank=today) | 普通山海行，每人每天取最佳成绩 | 按提交时的北京时间计入当天，可查看往日榜单 |
+| [历史总榜](https://gomoku.miaowu.org/?rank=journey) | 普通山海行，每人取历次最佳成绩 | 长期保留 |
+| [每日同盘](https://gomoku.miaowu.org/?rank=daily) | 从[今日挑战](https://gomoku.miaowu.org/?daily=today)进入，所有人使用相同种子和平衡棋袋 | 北京时间零点换盘，可查过往榜单，跨日续玩只记本机成绩 |
+
+局中排名根据最近读取的榜单估算。终局登榜后可查看正式名次、排名变化和与上一名的分差。参与人数按各榜实际登榜人数计算。今日榜第一名可获得「今日棋圣」，分享战绩时可带上本局对应的名次和上榜人数。详情见[邀请好友和登榜](#邀请好友和登榜)。
 
 ## v1.16 · 万象归一
 
@@ -22,7 +34,7 @@
 | 孤注一掷 | 破釜 + 贪狼 | 落子前余子不超过 3 颗时连五 | 180 |
 | 斗转星移 | 镇山 + 回天 | 封锁棋参与连击或一手多线 | 140 |
 
-## 从 v0.5 到 v1.16
+## 从 v0.5 到 v1.17
 
 | 版本 | 变化 |
 | --- | --- |
@@ -47,6 +59,7 @@
 | v1.14 | 灵棋觉醒。灵棋首次参与连五决定形态，下一次参与连五时兑现。 |
 | v1.15 | 盘上异象。前三次过境带来限时目标。 |
 | v1.16 | 万象归一。单手万分演出、十幕结算演示和个人高光分享。 |
+| v1.17 | 山海行一次提交参与今日榜和历史总榜。原每日挑战榜更名为每日同盘。新增自愿自动登榜、排名反馈和战绩图名次。 |
 
 ## 落子生花 · 十幕结算演示
 
@@ -139,9 +152,11 @@
 - **分享高光**　在新版山海行或每日挑战中回看一手连五，点「分享回放 → 复制回放链接」。`?highlight=` 链接仅含复盘所需的规则号、开局种子、棋袋和截至该手的操作。持有链接的人可以还原此前走法，链接不含后续走法、分数、昵称、登榜凭据或存档。对方在本机重新计算得分，观看不替换原局。上限为 320 手、400 次操作，规则号不兼容时无法回放。
 - **同盘挑战**　点「邀请」或「分享战绩」，可复制链接、复制带链接的文字，或保存 1080 × 1440 的 PNG 战绩图。发图时记得附上挑战链接。生成邀请不需要登榜。
 - **目标分**　山海行、每日挑战和自由对局有分数时，链接会带上当时的得分。好友从同一开局出发，挑战期间可以看到分差。带目标分的邀请会固定棋袋或难度，未解锁的棋袋可在该局借用。链接不含走法和存档。点「开始挑战」才会替换本机正在进行的对局。
-- **在线排行**　山海行和当天的每日挑战分榜计分。终局得分大于零时，点「提交成绩」，填入公开昵称，再点「确认登榜」。每个访客每榜保留一条最佳成绩，按分数从高到低、手数从少到多、提交时间从早到晚排序。榜单显示前 30 名和自己的名次，点一名棋手即可挑战同盘。
+- **手动登榜**　终局得分大于零时，点「提交成绩」，填写公开昵称，再点「确认登榜」。普通山海行同时参与今日榜和历史总榜。固定开局的每日挑战仅参加当天的每日同盘。
+- **自动登榜**　默认关闭。只有在提交时主动勾选自动登榜，并且这次手动提交成功，之后符合条件的终局才会使用该昵称自动提交。可随时在「排行」中关闭。已有成绩仍保留，需要移除时在对应榜单单独撤下。
+- **排名与分享**　每个访客每榜保留一条最佳成绩。分数高者在前，同分时手数少者优先，再按达成时间先后排序。每榜显示前 30 名和自己的名次，点一名棋手即可挑战同盘。分享战绩图只使用与本局匹配的正式排名，不展示访客凭据或昵称。
 - **同名编号**　昵称可用 1 至 12 个汉字、字母、数字、短横线或下划线。同一榜单内不区分大小写。先上榜的人保留原名，同名者由服务器分配随机四位编号，例如 `棋友#0482`。编号不计入昵称长度，不能手填。重复提交同名的更好成绩沿用原编号。撤榜后释放名字，其他人已有的编号保持不变。历史同名按现存成绩的达成时间区分。
-- **管理成绩**　首次提交时，浏览器在本机保存随机访客凭据。可在原浏览器的榜单中「撤下」成绩，保留本机纪录。换设备或清除网站数据后无法管理原成绩。昵称、分数、手数、连五次数、最长连击和开局信息会公开。棋谱用于服务器核分，榜单数据库不保存棋谱。
+- **管理成绩**　首次提交时，浏览器在本机保存随机访客凭据。在原浏览器选择「撤下」只移除当前榜单的成绩。其他榜单和本机纪录仍然保留。换设备或清除网站数据后无法管理原成绩。昵称、分数、手数、连五次数、最长连击和开局信息会公开。棋谱用于服务器核分，榜单数据库不保存棋谱。
 - **参榜范围**　允许重试和悔棋，服务器只核对最终走法。跨日续玩的旧每日挑战、超过 320 手或 400 个操作的对局只在本机结算。落子、炼棋和领取奖励各计一次操作。自由对局、教学局和试炼不参榜。
 - **旧存档**　已落子的旧版存档保留原来的白棋和成长规则，悔棋也会保留。点「同局重试」可从头体验新规则。未落子的开局直接启用新规则。旧棋谱能用当前规则完整复盘才可提交，走法不同的旧局成绩保留在本机。已上榜的成绩保留。
 
@@ -289,6 +304,12 @@ python3 -m http.server 8000
 node --test *.test.cjs
 ```
 
+单独检查榜单日期、客户端、战绩图和核分函数时，可运行以下命令。测试通过模拟请求验证核分，不向线上榜单写入成绩。
+
+```bash
+node --test campaign.test.cjs rank*.test.cjs standings.test.cjs
+```
+
 ### 冒险节奏
 
 运行 `node scripts/arc-balance.cjs 125` 可对照 v1.11 至 v1.16 的逐步变化。四种棋袋、两种策略，每套规则 1,000 局，另测 500 局优先配对。详见[开发计划和验收记录](ROADMAP.md)。
@@ -366,6 +387,7 @@ LEVELS=1 TACTICAL=1 node scripts/balance.cjs 500
 - `highlights.js`、`highlights.css` 结算明细无法还原时的备用动画。
 - `audio.js` 用 Web Audio 合成棋子和结算音效。
 - `rank.js` 访客凭据、在线排行请求与错误提示。
+- `standings.js` 榜单缓存、局中预估、日期和分差。
 - `replay.js` 将最终走法编码，按相同规则重建整局并核分。
 - `invite-card.js` 在本机绘制战绩图。
 - `index.html`、`style.css`、`social.css`、`seal.svg` 和 `mountains.webp` 为页面、主题和本地美术资源。
@@ -378,7 +400,7 @@ GitHub Pages 从 `main` 分支根目录自动发布静态文件，`.nojekyll` �
 
 单机游玩无需数据库。在线排行使用 Supabase Postgres 与 `ranking` Edge Function，前端和函数必须使用相同版本的规则。本地运行默认连接线上榜单，调试写入前请切换到测试项目。
 
-独立部署时，在 `rank.js` 中填写自己项目的函数地址和可公开的 publishable key，修改 `supabase/functions/ranking/handler.js` 的 `okOrigin` 和 `campaign.js` 的 `shareSite`。服务端密钥只在函数环境中使用。使用已登录的 Supabase CLI 连接目标项目，应用仓库内的数据库迁移，再生成并部署函数。
+独立部署时，在 `rank.js` 中填写自己项目的函数地址和可公开的 publishable key，修改 `supabase/functions/ranking/handler.js` 的 `okOrigin` 和 `campaign.js` 的 `shareSite`。服务端密钥只在函数环境中使用。使用已登录的 Supabase CLI 连接目标项目。先应用数据库迁移，再生成并部署核分函数，最后发布前端。
 
 ```bash
 supabase link --project-ref "$PROJECT_REF"
@@ -389,4 +411,11 @@ supabase functions deploy ranking
 
 `PROJECT_REF` 填入目标项目编号。`scripts/edge.cjs` 合并引擎、棋谱校验和请求处理代码，生成的 `supabase/functions/ranking/index.ts` 不入库。更新这些文件后需重新生成并部署函数。数据库表启用行级安全，浏览器不能直接写榜。函数校验项目公开密钥，按访客和网络来源限制写入频率。复盘可拦截篡改分数和非法走法，无法排除自动下棋或多浏览器参赛。
 
-在测试库上依次应用两份迁移后可运行 `supabase/tests/nicknames.sql`。该脚本在事务内验证重名、最佳成绩、撤榜和榜外玩家的编号，结束时回滚。
+v1.17 的迁移 `supabase/migrations/20261218073546_daily_boards.sql` 扩展现有榜单标识，保留已有数据。`ranking` 函数核分后调用仅供服务端执行的 `yijing_rank_v2`。普通冒险只提交到 `journey`，数据库在同一事务中分别更新历史最佳和北京时间的 `day:YYYY-MM-DD` 最佳。返回的 `today` 含当日榜单结果。客户端只能读取或撤下日期榜成绩，不能指定写入日期。单独的 `YYYY-MM-DD` 保留给每日同盘。
+
+在独立测试库中依次应用仓库内的迁移后，将 `TEST_DATABASE_URL` 设为该测试库的管理员连接地址，再运行 SQL 验收。脚本通过事务回滚测试数据。
+
+```bash
+psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/nicknames.sql
+psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/daily_boards.sql
+```

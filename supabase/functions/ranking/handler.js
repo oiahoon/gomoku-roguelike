@@ -21,6 +21,21 @@ const rankingHandler = (() => {
     return origin==='https://oiahoon.github.io' || origin==='https://gomoku.miaowu.org' ||
       /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
   }
+  // "day:" identifies an ordinary adventure's submission date. Bare dates
+  // identify fixed-seed challenges. The client never selects a submission date.
+  function validDate(date) {
+    return /^20\d\d-\d\d-\d\d$/.test(date) && Number.isFinite(Date.parse(date)) &&
+      new Date(date).toISOString().slice(0,10)===date;
+  }
+  // Keep internal player IDs and any future private RPC fields off the wire,
+  // including in the second result of an atomic dual-board submission.
+  const row=({name,score,rank,turn,clears,streak,seed,starter})=>
+    ({name,score,rank,turn,clears,streak,seed,starter});
+  function publicBoard({board,leaders,mine,changed,count,previousRank,ahead}) {
+    return {board,leaders:leaders.map(row),mine:mine?{...row(mine),baseName:mine.baseName}:null,
+      changed,count,previousRank:previousRank??null,
+      ahead:ahead?{score:ahead.score,turn:ahead.turn,rank:ahead.rank}:null};
+  }
   return async function handle(req) {
     const origin = req.headers.get('origin') || '';
     const headers = {'Content-Type':'application/json; charset=UTF-8','Cache-Control':'no-store','Vary':'Origin',
@@ -47,10 +62,12 @@ const rankingHandler = (() => {
       d = JSON.parse(await new Blob(chunks).text());
     } catch {return fail(400,'format')}
     const today = new Date(Date.now()+8*3600000).toISOString().slice(0,10);
-    const validDay = typeof d?.board==='string' && /^20\d\d-\d\d-\d\d$/.test(d.board) &&
-      d.board<=today && Number.isFinite(Date.parse(d.board)) && new Date(d.board).toISOString().startsWith(d.board);
-    if (!['list','submit','withdraw'].includes(d?.op) || (d.board!=='journey' && !validDay) ||
+    if (!['list','submit','withdraw'].includes(d?.op) || typeof d.board!=='string' ||
       typeof d.token!=='string' || !/^[a-f0-9]{64}$/.test(d.token)) return fail(400,'input');
+    const datedAdventure=d.board.startsWith('day:');
+    const date=datedAdventure?d.board.slice(4):d.board;
+    if (d.board!=='journey' && (!validDate(date) || date>today || (datedAdventure && d.op==='submit')))
+      return fail(400,'input');
     let entry = null;
     const player = await sha('yijing.player.'+d.token);
     try {
@@ -62,15 +79,24 @@ const rankingHandler = (() => {
       }
       if (d.op==='submit') {
         if (typeof d.name!=='string' || !/^[\p{L}\p{N}_-]{1,12}$/u.test(d.name)) return fail(400,'name');
-        if (validDay && (d.board!==today || d.seed!==Number(today.replaceAll('-','')) || d.starter!=='plain'))
+        if (d.board!=='journey' && (d.board!==today || d.seed!==Number(today.replaceAll('-','')) || d.starter!=='plain'))
           return fail(400,'day');
         if (!Number.isSafeInteger(d.score) || d.score < 1) return fail(422,'replay');
         let s;
         try {s=Replay.verify(d)} catch {return fail(422,'replay')}
         entry = {name:d.name,score:s.score,turn:s.turn,clears:s.clears,streak:s.bestStreak,seed:s.seed,starter:s.starter};
       }
-      const result = await rpc('yijing_rank',{b:d.board,p:player,entry,withdraw:d.op==='withdraw'});
-      return send(200,result);
+      const result = await rpc('yijing_rank_v2',{b:d.board,p:player,entry,withdraw:d.op==='withdraw'});
+      if (result?.error==='day') return fail(422,'day'); // Midnight between replay and SQL.
+      if (result?.board!==d.board) return fail(503,'unavailable');
+      const response=publicBoard(result);
+      if (entry && d.board==='journey') {
+        // SQL assigns the actual Beijing day at write time, even across midnight.
+        const b=result.today?.board;
+        if (typeof b!=='string' || !b.startsWith('day:') || !validDate(b.slice(4))) return fail(503,'unavailable');
+        response.today=publicBoard(result.today);
+      }
+      return send(200,response);
     } catch (err) {
       console.error('Ranking service unavailable',err.name);
       return fail(503,'unavailable');

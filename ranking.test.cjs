@@ -18,7 +18,7 @@ const daily = {...journey,board:'2026-12-17',seed:20261217,
   moves:'202o231x261u6u000306090f0i0l0o0u0x101316191o1r1u1x'};
 const midnight = Date.parse('2026-12-16T16:00:00Z');
 
-function fixture({now=midnight,limit=0,unavailable=false,legacy=false}={}) {
+function fixture({now=midnight,limit=0,unavailable=false,legacy=false,rankResult}={}) {
   const calls = [], logs = [];
   const env = {SUPABASE_URL:'https://rpc.invalid',
     SUPABASE_PUBLISHABLE_KEYS:JSON.stringify({default:'test-public'}),
@@ -35,10 +35,14 @@ function fixture({now=midnight,limit=0,unavailable=false,legacy=false}={}) {
       calls.push({url,method:init.method,headers:init.headers,args});
       if (unavailable) return new Response('internal error',{status:500});
       if (url.endsWith('/yijing_allowed')) return Response.json(args.ceiling !== limit);
-      if (!url.endsWith('/yijing_rank')) throw Error('Unexpected RPC');
+      if (!url.endsWith('/yijing_rank_v2')) throw Error('Unexpected RPC');
+      if (rankResult) return Response.json(rankResult);
       const row = args.entry && {...args.entry,rank:1};
-      return Response.json({leaders:row?[row]:[],board:args.b,mine:row,
-        changed:args.withdraw || !!args.entry});
+      const result={leaders:row?[row]:[],board:args.b,mine:row,count:row?1:0,
+        previousRank:null,ahead:null,changed:args.withdraw || !!args.entry};
+      if (row && args.b==='journey') result.today={...result,
+        board:'day:'+new Date(now+8*3600000).toISOString().slice(0,10)};
+      return Response.json(result);
     }
   });
   assert.equal(typeof handle,'function');
@@ -100,10 +104,10 @@ test('reading a leaderboard uses a hashed guest ID, without a write or a quota c
     const {request,calls} = fixture({legacy});
     const res = await request({op:'list',board:'journey',token});
     assert.equal(res.status,200);
-    assert.deepEqual(res.body,{board:'journey',leaders:[],mine:null,changed:false});
+    assert.deepEqual(res.body,{board:'journey',leaders:[],mine:null,changed:false,count:0,previousRank:null,ahead:null});
     assert.equal(calls.length,1);
     const [call] = calls;
-    assert.equal(call.url,'https://rpc.invalid/rest/v1/rpc/yijing_rank');
+    assert.equal(call.url,'https://rpc.invalid/rest/v1/rpc/yijing_rank_v2');
     assert.equal(call.method,'POST');
     assert.deepEqual(call.args,{b:'journey',p:player,entry:null,withdraw:false});
     assert.equal(call.headers.Authorization,legacy?'Bearer test-role':undefined);
@@ -117,6 +121,10 @@ test('verified submissions derive score, turns and clears from game inputs, with
   assert.equal(res.status,200);
   assert.equal(res.body.mine.score,200);
   assert.equal(res.body.mine.rank,1);
+  assert.equal(res.body.today.board,'day:2026-12-17');
+  assert.equal(res.body.today.count,1);
+  assert.equal(res.body.today.previousRank,null);
+  assert.equal(res.body.today.mine.score,200);
   const entry = {name:journey.name,score:200,turn:24,clears:1,streak:1,seed:24,starter:'plain'};
   assert.deepEqual(calls.map(c=>c.args),[
     {k:hash('network.2026-12-17.192.0.2.1'),ceiling:30},
@@ -139,7 +147,8 @@ test('daily boards switch at UTC+8 midnight and accept only the matching plain o
     assert.equal(result.status,400);
     assert.deepEqual(result.body,{error:'day'});
   }
-  assert.equal(calls.filter(c=>c.url.endsWith('/yijing_rank')).length,1);
+  assert.equal(calls.filter(c=>c.url.endsWith('/yijing_rank_v2')).length,1);
+  assert(!('today' in res.body));
 });
 
 test('older daily boards remain readable and guests can withdraw only their own result', async () => {
@@ -148,8 +157,94 @@ test('older daily boards remain readable and guests can withdraw only their own 
   assert.equal(read.status,200);
   const res = await request({...daily,op:'withdraw',p:'someone else',entry:{score:1}});
   assert.equal(res.status,200);
-  assert.deepEqual(res.body,{board:daily.board,leaders:[],mine:null,changed:true});
+  assert.deepEqual(res.body,{board:daily.board,leaders:[],mine:null,changed:true,count:0,previousRank:null,ahead:null});
   assert.deepEqual(calls.at(-1).args,{b:daily.board,p:player,entry:null,withdraw:true});
+});
+
+test('dated adventure boards allow reading and independent withdrawal only, including past leap days',async()=>{
+  for(const board of ['day:2026-12-17','day:2026-12-16','day:2024-02-29']) {
+    const {request,calls}=fixture();
+    assert.equal((await request({...journey,board})).status,400);
+    assert.equal((await request({...daily,board})).status,400);
+    assert.equal(calls.length,0);
+    for(const op of ['list','withdraw']) {
+      const result=await request({...journey,board,op,entry:journey,p:'someone else',withdraw:true});
+      assert.equal(result.status,200);
+      assert.equal(result.body.board,board);
+      assert(!('today' in result.body));
+      assert.deepEqual(calls.at(-1).args,{b:board,p:player,entry:null,withdraw:op==='withdraw'});
+    }
+  }
+});
+
+test('both date namespaces reject invalid or future dates before making an RPC',async()=>{
+  const {request,calls}=fixture({now:midnight-1});
+  for(const prefix of ['','day:']) {
+    for(const date of ['2026-12-17','2025-02-29','2026-04-31','2026-01-00','2026-1-4',
+      '2026-01-04T00:00:00Z','2026-01-04\n','day:day:2026-12-16','']) {
+      const result=await request({op:'list',board:prefix+date,token});
+      assert.equal(result.status,400,prefix+date);
+    }
+  }
+  assert.equal(calls.length,0);
+});
+
+test('one verified adventure submission can improve today while keeping a stronger all-time result',async()=>{
+  const mine={rank:2,name:'棋手',baseName:'棋手',score:2400,turn:40,player,seed:98,starter:'gold',clears:6,streak:2};
+  const ahead={rank:1,name:'棋客',score:2800,turn:39,player:'hidden'};
+  const first={rank:1,score:journey.score,name:journey.name,baseName:journey.name,turn:24,player,
+    seed:journey.seed,starter:journey.starter,clears:1,streak:1};
+  const rankResult={board:'journey',leaders:[ahead,mine],mine,count:34,previousRank:2,
+    changed:false,ahead,token,player,
+    today:{board:'day:2026-12-17',leaders:[first],mine:first,
+      count:1,previousRank:null,changed:true,ahead:null,player}};
+  const {request,calls}=fixture({rankResult});
+  const {status,body}=await request({...journey,today:'day:2026-01-01',boardOverride:'2026-01-01'});
+  assert.equal(status,200);
+  assert.equal(calls.filter(c=>c.url.endsWith('/yijing_rank_v2')).length,1);
+  assert.equal(calls.at(-1).args.b,'journey');
+  assert.equal(calls.at(-1).args.entry.score,200);
+  assert.deepEqual(body.ahead,{rank:1,score:2800,turn:39});
+  assert.equal(body.previousRank,2);
+  assert.equal(body.mine.score,2400);
+  assert.equal(body.count,34);
+  assert.equal(body.changed,false);
+  assert.equal(body.today.board,'day:2026-12-17');
+  assert.equal(body.today.changed,true);
+  assert.equal(body.today.mine.score,200);
+  assert.equal(body.today.mine.baseName,journey.name);
+  assert.equal(body.today.mine.seed,journey.seed);
+  assert.equal(body.today.mine.starter,journey.starter);
+  assert.equal(body.today.mine.clears,1);
+  assert.equal(body.today.mine.streak,1);
+  assert.equal(body.today.previousRank,null);
+  for(const value of [player,token,'hidden','2026-01-01']) {
+    assert(!JSON.stringify(body).includes(value));
+  }
+  assert(!JSON.stringify(calls).includes('2026-01-01'));
+});
+
+test('crossing midnight during verification defers to SQL for the adventure date and rejects stale challenges',async()=>{
+  const {request}=fixture({rankResult:{error:'day'}});
+  const late=await request(daily);
+  assert.equal(late.status,422);
+  assert.deepEqual(late.body,{error:'day'});
+  const allowed=fixture({now:midnight-1,rankResult:{board:'journey',leaders:[],
+    today:{board:'day:2026-12-17',leaders:[]}}});
+  const journeyResult=await allowed.request(journey);
+  assert.equal(journeyResult.status,200);
+  assert.equal(journeyResult.body.today.board,'day:2026-12-17');
+});
+
+test('partial or mismatched dual-board responses never report a successful submission',async()=>{
+  const old={board:'journey',leaders:[]};
+  for(const rankResult of [old,{...old,board:'other'},{...old,today:{board:daily.board,leaders:[]}},
+    {...old,today:{board:'day:2026-02-30',leaders:[]}}]) {
+    const {request}=fixture({rankResult});
+    const res=await request(journey);
+    assert.equal(res.status,503);
+    assert.deepEqual(res.body,{error:'unavailable'});
+  }
 });
 
 test('unsupported nicknames, unfinished runs and forged scores cannot reach the ranking RPC', async () => {
@@ -239,6 +334,6 @@ test('ranking rejects v1.10 totals and accepts only current scores for the same 
     assert.equal(res.body.mine.clears,clears);
     assert.equal(res.body.mine.streak,streak);
     assert.equal((await request({...journey,seed,score:score+1,moves})).status,422);
-    assert.equal(calls.filter(c=>c.url.endsWith('/yijing_rank')).length,1);
+    assert.equal(calls.filter(c=>c.url.endsWith('/yijing_rank_v2')).length,1);
   }
 });

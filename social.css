@@ -72,3 +72,45 @@
   header h1{font-size:24px}
   header #restart svg{display:none}
 }
+
+/* Standings sit in the same strip as a friend's challenge, never on the board. */
+#duel.race:not([hidden]){display:flex;align-items:center;justify-content:space-evenly;gap:4px;border-block:1px solid #f4d29426;background:#09222670;padding:0}
+#duel.race button{display:block;min-width:0;min-height:34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:3px 4px;font-size:13px;letter-spacing:0}
+#duel.race button:hover{background:#fff1c30d}
+#duel.race button:disabled{opacity:1}
+#duel.race #dailyGate{color:#afead8}
+#duel.race::before{content:"";width:1px;height:12px;flex:none;background:#f4d29445;order:1}
+#dailyGate{order:2}
+.ranktabs button{min-width:0;white-space:nowrap;padding:5px 2px}
+.ranktools{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:14px;color:var(--dim);margin-top:-7px}
+.ranktools input{width:136px;min-height:36px;font:inherit;color:var(--cream);border:1px solid #9fb9ad52;border-radius:6px;background:#092429;padding:3px 6px}
+.ranktools button:last-child{margin-left:auto}
+.rankitem em,.daily-summary{color:var(--gold);font-style:normal}
+.rank-receipt{border-radius:8px;border:1px solid #afceaf52;background:#528f7d22;text-align:center;padding:10px;margin-top:12px;line-height:1.65}
+.rank-receipt b{display:flex;align-items:center;justify-content:center;gap:6px;font:600 19px/1.5 var(--serif);color:var(--cream)}
+.rank-receipt small{display:block;color:#d4e6dd;font-size:13px;line-height:1.7;margin-top:4px}
+.crowned{background:radial-gradient(ellipse at top,#c998453f,transparent 85%),#cb8e1612;border-color:#fdcf7f80}
+.crowned b{color:#ffda88}
+.crowned svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.5}
+.auto-rank{display:flex;align-items:center;gap:8px;min-height:42px;margin-top:10px;color:var(--gold);font-size:15px;cursor:pointer}
+.auto-rank input{accent-color:var(--gold);width:18px;height:18px}
+@media(prefers-reduced-motion:no-preference){
+  .crowned{animation:rankGlow .95s ease-out both}
+  .crowned svg{animation:rankRise .68s cubic-bezier(.2,1.5,.6,1) both}
+}
+@keyframes rankGlow{0%{box-shadow:0 0 0 #fbca6700}35%{box-shadow:0 0 24px #f8c66559,inset 0 0 24px #f8c6654a}100%{box-shadow:0 0 0 #fbca6700}}
+@keyframes rankRise{from{opacity:0;transform:translateY(8px) scale(.55) rotate(-18deg)}to{opacity:1;transform:none}}
+@media(max-width:420px){
+  #duel.race button{font-size:12px;padding-inline:2px}
+  .ranktools{font-size:13px}
+  .ranktools input{width:124px;padding:2px}
+  .ranktools .textbtn{padding-inline:2px;font-size:12px}
+  .ranktabs button{font-size:14px}
+  .vacant{min-height:148px}
+}
+
+#finishEstimate:empty{display:none}
+@media(max-width:360px){
+  #duel.race:not([hidden]){gap:2px}
+  #duel.race button{min-height:30px;padding:2px 0}
+}

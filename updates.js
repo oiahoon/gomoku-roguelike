@@ -1,8 +1,9 @@
 // Newest first. Version links, the dialog and cache-key checks share this entry.
 const Updates = (() => {
   'use strict';
-  const version = '1.16.0';
+  const version = '1.17.0';
   const past = [
+    ['1.16.0','万象归一','精准回锋收尾取全额，单手破万有专属结算。冒险可分享高光回放。'],
     ['1.15.0','盘上异象','前三次过境各遇一次流星雨、双生或潮汐。最多 6 手，过境或印记用完提前结束。'],
     ['1.14.0','灵棋觉醒','带青环的棋子首次参与连五时觉醒。再次参与连五，兑现一次加分。'],
     ['1.13.0','棋诀合鸣','四对棋诀有了组合招式。选诀时有配对提示，实战触发后收入图鉴。'],
@@ -24,11 +25,11 @@ const Updates = (() => {
     const history=past.map(([v,title,detail])=>
       '<div><b>v'+v+'　'+title+'</b><p>'+detail+'</p></div>').join('');
     return '<section class="release"><div class="release-head"><b>v'+version+'</b>当前版本</div>'+
-      '<h3>万象归一</h3><p>把上一次连五留下的金痕，变成下一手的得分机会。</p></section>'+
-      '<div class="changes"><p><strong>精准回锋</strong>　4 手内换方向穿过金痕，取上次结算的一半，最多 300 分。收尾落在交点，改取全额，最多 500 分。回锋分不传递。</p>'+
-      '<p><strong>冒险新招</strong>　试着让灵棋借位觉醒，把两门棋诀配成合鸣。过境时留意棋盘上的星点。</p>'+
-      '<p><strong>高光回放</strong>　单手破万有专属结算。点开连五记录即可重播，新版冒险还可分享这一步。</p>'+
-      '<p>本次包含 v1.12 至 v1.16。旧局沿用原规则，无法按新规核验的成绩仅在本机保存。</p></div>'+
+      '<h3>今日棋圣</h3><p>今天没打破个人纪录，也能冲击榜首。</p></section>'+
+      '<div class="changes"><p><strong>一局两榜</strong>　山海行终局提交，同时参加今日榜和历史总榜。今日榜按北京时间零点换榜，可回看昨日。</p>'+
+      '<p><strong>每日同盘</strong>　想和大家用同一副棋袋较量？点「每日同盘」，挑战当天的最高分。</p>'+
+      '<p><strong>追赶名次</strong>　局中查看预估名次，核分后分享带排名的战绩图。今日榜首可获「今日棋圣」。</p>'+
+      '<p>默认手动提交。勾选并成功登榜后，可在本浏览器自动提交。在排行里随时关闭。旧成绩留在原榜。</p></div>'+
       '<details class="past"><summary>往期更新</summary>'+history+'</details>';
   }
   return Object.freeze({version,html});
