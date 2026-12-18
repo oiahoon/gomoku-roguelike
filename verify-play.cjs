@@ -17,25 +17,74 @@ let extra=1;
 do{s={...G.adventure(extra++),clears:5,reward:true,turn:21,skills:['root','spring']}}while(!P.legend(s));
 fixtures.legend=[s];
 (async()=>{
-for(const mobile of [true]){
+for(const mobile of [false,true]){
 const browser=await chromium.launch({executablePath:await headless.executablePath(),args:['--disable-gpu','--no-sandbox','--disable-dev-shm-usage','--disable-software-rasterizer']});
 try {
   const ctx=await browser.newContext({viewport:mobile?{width:375,height:812}:{width:1420,height:970},hasTouch:mobile,isMobile:mobile,reducedMotion:mobile?'reduce':'no-preference'});
   await ctx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():!r.request().url().includes('/functions/v1/ranking')?r.abort():r.fulfill({headers:{'access-control-allow-origin':'*'},json:{board:r.request().postDataJSON().board,count:0,leaders:[],mine:null}}));
   const page=await ctx.newPage(), $=x=>page.locator(x).first(), click=x=>mobile?$(x).tap():$(x).click(), body=()=>page.locator('body').innerText();
   page.setDefaultTimeout(12500);
-  await page.addInitScript(()=>localStorage.setItem('yijing.v1.mute','true'));
+  if(mobile) await page.addInitScript(()=>localStorage.setItem('yijing.v1.mute','true'));
   page.on('pageerror',x=>{console.error(x);issues.push(x.message)});
+  page.on('console',m=>{if(m.type()==='error') console.log('error',m.text())});
+  const shot=async n=>{const overflow=await page.evaluate(()=>[document.documentElement.scrollWidth,window.innerWidth,document.querySelector('#dialog').scrollWidth,document.querySelector('#dialog').clientWidth]);if(overflow[0]>page.viewportSize().width+1 || overflow[0]>overflow[1] || overflow[2]>overflow[3]+1)issues.push([n,overflow]);console.log('view',mobile?'375':'1420',n,overflow.join('/'))};
+  const get=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('yijing.v1.history')).at(-1));
   try{
-    await page.goto(url+'?updates=1');
+    await page.goto(url+'?tutorial=harmony');
+    assert.equal(await $('#version').textContent(),'v1.25.0');
+    const original=await get();await shot(1);
+    assert.equal(await $('[data-slot="1"]').getAttribute('aria-pressed'),'true');
+    await click('[data-i="40"]');
+    await page.waitForFunction(()=>document.querySelector('#turn').textContent==='18'&&!document.querySelector('[data-slot="0"]').disabled);
+    await shot(2);
+    await click('[data-i="8"]');if(!mobile){await page.waitForTimeout(1290);await shot(3)}
+    await $('#dialog[open]').waitFor({timeout:18000});await shot(4);
+    assert.match(await $('#dialog').innerText(),/试炼成功 · 山海同鸣/);
+    assert.match(await $('#dialog').innerText(),/3,680/);
+    await click('[data-act=back]');assert.deepEqual(await get(),original);
+    await page.goto(url+'?updates=1');await shot(5);
     await click('[data-act=watch]');
-    await page.waitForFunction(()=>document.querySelector('#watch').textContent.includes('再次播放'),null,{timeout:12500});
-    for (const width of [375,320,390,430]){
-      await page.setViewportSize({width,height:812});
-      await page.waitForTimeout(160);
-      console.log('bounds',width,await page.evaluate(()=>[innerWidth,document.documentElement.scrollWidth,Array.from(document.querySelectorAll('body *:not(svg *)')).map(el=>{const b=el.getBoundingClientRect();return [el.id||el.className||el.nodeName,Math.round(b.x),Math.round(b.width),Math.round(b.right)]}).filter(a=>a[3]>screen.width||a[1]<-1).slice(0,10),['main','header','#theater','#arena','#build','#sceneNote','.numbers','.bloom-card'].map(k=>{let e=document.querySelector(k),b=e.getBoundingClientRect();return [k,Math.round(b.x),Math.round(b.width),e.scrollWidth]})]));
+    await page.waitForFunction(()=>document.querySelector('#watch').textContent.includes('再次播放'),null,{timeout:18000});
+    console.log('gallery',await $('#sceneNote').textContent());
+    assert.equal(await $('#stock').textContent(),'7');await shot(6);
+    if(mobile){
+      for (const width of [320,360,390,430,375]){
+        await page.setViewportSize({width,height:812});
+        await page.waitForTimeout(130);
+        await shot('highlight'+width);
+        const arena=await $('#arena').boundingBox(), theater=await $('#theater').boundingBox();
+        console.log('bounds',width,arena.x,arena.width,theater.y-arena.y-arena.height);
+        assert(arena.x>=0 && arena.x+arena.width<=width && theater.y>=arena.y+arena.height-1);
+      }
     }
-  }catch(e){console.error(e.message);console.log((await body()).slice(0,550));throw e}
+    await click('#leaveShow');await $('#dialog[open]').waitFor();
+    assert.deepEqual(await get(),original);
+    for(const [id,action,target] of [['a0','inscribe',24],['g4','risk'],['cp','mine',40],['cp','well',40],['legend','legend']]){
+      console.log({mobile,action});
+      const start=fixtures[id].at(-1);
+      await page.evaluate(st=>localStorage.setItem('yijing.v1.history',JSON.stringify(st)),fixtures[id]);await page.goto(url);
+      await $('#dialog[open]').waitFor();await shot(action);
+      if(action==='risk'){
+        assert(!await $('#takeRisk').isChecked());await click('#takeRisk');await click('[data-act="'+G.offers(start)[1]+'"]');
+      }else{
+        await click('[data-act="'+action+'"]');
+        if(target!=null){
+          await shot(action+'choice');
+          assert(await $('.choose').isVisible());
+          await click('#undo');
+          await click('[data-act="'+action+'"]');
+          await click('[data-i="'+target+'"]');
+        }
+      }
+      const after=await get();assert.equal(after.path.last.kind,action);
+      if(action==='risk')assert.equal(after.bag.length,start.bag.length-1);
+      await page.reload();assert.deepEqual((await get()).path,after.path);
+      if(action==='inscribe')assert(await $('.dragon-mark').isVisible());
+      if(action==='legend')assert(await $('#inscriptions .relic').isVisible());
+      await shot(action+'done');
+      await click('#build');await $('#dialog[open]').waitFor();await shot(action+'stats');
+    }
+  }catch(e){console.error(e.message);console.log((await body()).slice(0,550));await shot('err');throw e}
   }finally{await browser.close()}
 }
 assert.deepEqual(issues,[]);console.log('PASS desktop and touch');
