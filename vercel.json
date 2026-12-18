@@ -1,4 +1,4 @@
 {
-  "buildCommand": "node --test --test-reporter=spec *.test.cjs >/tmp/t 2>&1 || { tail -100 /tmp/t; exit 1; }; tail /tmp/t; node --check game.js && node scripts/edge.cjs && sha256sum supabase/functions/ranking/index.ts && mkdir out && cp *.js *.css *.svg index.html out",
+  "buildCommand": "node verify-live.cjs && mkdir out && cp *.js *.css *.svg index.html out",
   "outputDirectory": "out"
 }
