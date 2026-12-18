@@ -19,7 +19,7 @@ function check(before,{black:b,state:after}) {
   assert(plan);
   assert.equal(plan.total,after.score-before.score);
   assert.equal(plan.base,100*b.lines.length+b.flat);
-  assert.equal(plan.bonus,b.streakBonus);
+  assert.equal(plan.bonus,b.streakBonus+(b.extra||0));
   assert.equal(plan.total,plan.base*plan.multiplier+plan.bonus);
   let amount = 0;
   for (const s of plan.steps) {
@@ -27,7 +27,7 @@ function check(before,{black:b,state:after}) {
     if (s.i!=null) assert(b.lines.some(line=>line.includes(s.i)));
     amount = s.kind==='multiply' ? amount*s.value : amount+s.value;
     assert.equal(s.total,amount);
-    assert.equal(s.total,s.base*s.multiplier+(s.kind==='bonus'?plan.bonus:0));
+    assert.equal(s.total,s.base*s.multiplier+s.bonus);
   }
   assert.equal(amount,b.points);
   assert.equal(plan.returned,b.returned);
@@ -79,10 +79,10 @@ test('fixed additions use pre-expansion coordinates and a streak follows all fou
   const p = check(s,move);
   assert.deepEqual(p.steps.filter(e=>e.kind==='add').map(e=>[e.i,e.value]),
     [[0,100],[1,100],[0,90],[0,80],[2,140],[0,100]]);
-  assert.deepEqual(p.steps.slice(-5).map(e=>e.value),[2,3,2,2,50]);
+  assert.deepEqual(p.steps.slice(-6).map(e=>e.value),[2,3,2,2,50,180]);
   assert.equal(p.base,710);
   assert.equal(p.multiplier,24);
-  assert.equal(p.total,17090);
+  assert.equal(p.total,17270);
   assert.equal(p.greed,1);
   assert.equal(p.returned,1);
 });

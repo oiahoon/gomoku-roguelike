@@ -3,6 +3,10 @@
 const Game = (() => {
   'use strict';
 
+  const A = typeof Arts !== 'undefined' ? Arts : require('./arts.js');
+  const S = typeof Spirit !== 'undefined' ? Spirit : require('./spirit.js');
+  const O = typeof Omens !== 'undefined' ? Omens : require('./omens.js');
+  const same = (s,i,j) => S.same(s,i,j);
   const AXES = [[1, 0], [0, 1], [1, 1], [1, -1]];
   const EDGES = ['N', 'E', 'S', 'W'];
   const milestones = Object.freeze([1, 3, 5]);
@@ -53,7 +57,7 @@ const Game = (() => {
   const aiVersion = 3;
   // Saves before 1.4 lack this field. Keep the entire branch, including
   // undo and pending rewards, on its original economy.
-  const rulesVersion = 19;
+  const rulesVersion = 23;
   const current = s => s.adventure && s.rulesVersion >= 2;
   function create(seed = Date.now(), level = 'standard') {
     const s = {
@@ -100,6 +104,7 @@ const Game = (() => {
       streak:0, bestStreak:0,
       dry:0, windCount:0, revived:false, event:event()});
     replenish(s);
+    s.spirit = S.start(s);
     return s;
   }
 
@@ -253,9 +258,15 @@ const Game = (() => {
     const canDisrupt = next != null && !removed.includes(i);
     const stops = canDisrupt && type === 'lock' && (next === i || sideBySide(s, i, next));
     const diverts = canDisrupt && type !== 'lock' && next === i;
-    return { i, type, lines, length, removed, returned, net: returned - 1, points, gold,
+    const b = { i, type, lines, length, removed, returned, net: returned - 1, points, gold,
       borrow, strict, borrowFactor, stops, diverts, flat, pivotBonus, link, linkBonus, effects, tiles, decay:gross - returned,
       streak, streakBonus:extra, crossBonus, healBonus:healed - ordinary };
+    if (points && s.adventure && s.rulesVersion>=20) {
+      Object.assign(b,A.preview(s,b),S.preview(s,b,slot),O.preview(s,b));
+      b.extra = b.traceBonus + b.duetBonus + b.spiritBonus + b.omenBonus;
+      b.points += b.extra;
+    }
+    return b;
   }
 
   // Each two-gap window is a pair of possible moves. After taking one gap
@@ -619,6 +630,7 @@ const Game = (() => {
     } else if (lines.length && s.bag.length > 1) {
       // Protect the player's last move. Prefer an ordinary stone near the tail.
       const ordinary = s.bag.lastIndexOf('normal');
+      S.tax(s,ordinary);
       s.bag.splice(ordinary, 1); // -1 removes the last special if no ordinary remains
       cost = 1;
     }
@@ -690,7 +702,22 @@ const Game = (() => {
       if (forge) s.bag.splice(3, 0, 'gold');
       for (let k = forge ? 1 : 0; k < black.returned; k++) s.bag.push('normal');
     }
-    if (s.adventure) stageReward(s, black);
+    if (s.adventure) {
+      stageReward(s, black);
+      if (s.rulesVersion>=20 && !s.intro && (!s.demo || ['trace','duet','epic'].includes(s.drill))) {
+        if (black.points) {
+          // Each mark can pay once. Only the newest scoring move is stored.
+          s.trace = {lines:black.lines.map(l=>l.slice()),left:4,points:black.points-black.traceBonus};
+          s.echoes = (state.echoes || []).filter(j=>!black.lines.some(l=>l.includes(j)));
+          if (black.effects.includes('echo')) s.echoes.push(i);
+          for (const id of black.duets) s.triggers[id]=(s.triggers[id]||0)+1;
+          for (const key of ['trace','omen','spirit']) if (black[key+'Bonus']) s.triggers[key]=(s.triggers[key]||0)+1;
+        } else if (state.trace) {
+          s.trace = state.trace.left>1 ? {...state.trace,left:state.trace.left-1} : null;
+        }
+      }
+      S.play(s,black,slot);
+    }
     s.lastBlack = s.board[i] ? i : null;
     if (!s.bag.length) {
       s.over = 'empty';
@@ -701,6 +728,7 @@ const Game = (() => {
     const white = s.over ? null : whiteMove(s, black, policy(state));
     // Take the white tax first. A conversion must still be in the bag
     // when the player sees the receipt, even with only one ordinary left.
+    if (s.omen) O.advance(s,black,white);
     const type = black.points && infusion(s,s.clears);
     if (type) infuse(s,type);
     let beforeExpand;
@@ -720,6 +748,7 @@ const Game = (() => {
     }
     if (!s.over && !s.board.some((_, j) => legal(s, j))) s.over = 'stuck';
     s.threat = s.over ? null : s.threat ?? chooseWhite(s, true);
+    if (s.adventure && s.event.stage && s.stage<=3) O.start(s);
     const choices = milestonesFor(s);
     s.reward = !s.over && !s.demo && black.lines.length > 0 &&
       (s.clears === 2 || s.clears === 4 || (choices.includes(s.clears) && (s.skills?.length ?? 0) < choices.length));
@@ -742,6 +771,10 @@ const Game = (() => {
     s.aim = remap(s.aim ?? null);
     s.replyAt = remap(s.replyAt ?? null);
     s.borrow = s.borrow.map(remap);
+    if (s.trace) s.trace={...s.trace,lines:s.trace.lines.map(line=>line.map(remap))};
+    if (s.echoes) s.echoes=s.echoes.map(remap);
+    if (s.omen) s.omen=O.remap(s.omen,remap);
+    S.expand(s,remap);
     if (s.adventure) {
       s.event = {...s.event, edge:side};
       if (s.skills.includes('land')) {
@@ -804,7 +837,9 @@ const Game = (() => {
     bag.splice(b, 1);
     bag.splice(a, 1);
     bag.unshift(type);
-    return { ...s, bag, fused: true, fusions: (s.fusions ?? 0) + 1 };
+    const next={ ...s, bag, fused: true, fusions: (s.fusions ?? 0) + 1 };
+    S.fuse(next,a,b);
+    return next;
   }
 
   // Board upgrades convert one ordinary stone for the next draw. Keep
@@ -816,6 +851,7 @@ const Game = (() => {
     s.bag = s.bag.slice();
     s.bag.splice(j, 1);
     s.bag.splice(Math.min(j, 3), 0, type);
+    S.prepare(s,j);
     return true;
   }
 
@@ -843,7 +879,7 @@ const Game = (() => {
     return s;
   }
 
-  return Object.freeze({ rival, aiVersion, rulesVersion, infusion, create, demo, adventure, blocked, legal, threatLines, preview, play, upgrade,
+  return Object.freeze({ same, rival, aiVersion, rulesVersion, infusion, create, demo, adventure, blocked, legal, threatLines, preview, play, upgrade,
     levels, milestones, skills, bonuses, offers, fuse, target, supply, decay, streakLeft, streakBonus,
     canExpand, resources, journeyMilestones });
 })();

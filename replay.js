@@ -19,7 +19,7 @@ const Replay = (() => {
     if (code < FUSE) {
       const slot = code % 3;
       // Consecutive identical stones have only one canonical input.
-      if (s.turn >= maxTurns || (slot && s.bag[slot] === s.bag[slot-1])) return null;
+      if (s.turn >= maxTurns || (slot && G.same(s,slot,slot-1))) return null;
       return G.play(s, Math.floor(code / 3), slot)?.state;
     }
     if (code < SKILL) return G.fuse(s, fusions[code - FUSE]);
@@ -49,8 +49,11 @@ const Replay = (() => {
   const fields = ['seed','starter','turn','score','clears','lines','w','h','level',
     'stage','over','reward','rng','threat','lastBlack','lastWhite','fusions','fused'];
   const arrays = ['board','bag','skills','upgrades','terrain','bans','borrow'];
+  // Two ordinary stones can differ by spirit identity. Validate the
+  // complete state so choosing the wrong slot cannot silently change a replay.
+  const layers = ['trace','echoes','spirit','omen'];
   function matches(s, saved) {
-    return s && saved?.adventure && fields.every(k => s[k] === saved[k]) &&
+    return s && saved?.adventure && (!(saved.rulesVersion>=20) || layers.every(k=>JSON.stringify(s[k])===JSON.stringify(saved[k]))) && fields.every(k => s[k] === saved[k]) &&
       arrays.every(k => s[k].length === saved[k]?.length && s[k].every((v,i) => v === saved[k][i]));
   }
   function rewardCode(s, saved) {
@@ -109,6 +112,6 @@ const Replay = (() => {
     if (moves.length > 2*maxActions) throw Error('Replay too long');
     return moves;
   }
-  return Object.freeze({encode,verify,maxTurns,maxActions});
+  return Object.freeze({encode,verify,step,maxTurns,maxActions});
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Replay;

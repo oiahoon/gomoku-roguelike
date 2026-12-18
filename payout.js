@@ -3,6 +3,26 @@
 const Payout = (() => {
   'use strict';
   const G = typeof Game !== 'undefined' ? Game : require('./engine.js');
+  const A = typeof Arts !== 'undefined' ? Arts : require('./arts.js');
+  const S = typeof Spirit !== 'undefined' ? Spirit : require('./spirit.js');
+  const O = typeof Omens !== 'undefined' ? Omens : require('./omens.js');
+  function extras(b) {
+    const out=[];
+    function add(tag,label,value,i,skills) {
+      if (Number.isSafeInteger(value) && value>0) out.push({tag,label,value,i,skills});
+    }
+    for (const p of A.pairs) if (Array.isArray(b.duets) && b.duets.includes(p.id))
+      add('duet',p.name,p.bonus,b.i,p.skills);
+    const spirit=b.spiritHit, omen=b.omenHit;
+    if (spirit && Object.hasOwn(S.forms,spirit.form)) add('spirit',S.forms[spirit.form].name,b.spiritBonus,spirit.i);
+    if (omen && Object.hasOwn(O.names,omen.kind)) {
+      const name=omen.kind==='meteor' && omen.count===3 ? '三星连珠' :
+        omen.kind==='twins' && b.omenBonus===75 ? '双生蓄力' : O.names[omen.kind];
+      add('omen',name,b.omenBonus,omen.i);
+    }
+    if (b.traceHit) add('trace',b.traceHit.precise?'精准回锋':'回锋',b.traceBonus,b.traceHit.i);
+    return out;
+  }
   const names = {
     echo:'留影', slant:'飞星', root:'长生', seal:'镇山', edgewise:'临渊',
     heal:'生生不息', spring:'春回', patience:'厚积薄发', cross:'回天', wind:'借东风'
@@ -40,7 +60,7 @@ const Payout = (() => {
       if (kind==='multiply') multiplier *= value;
       else if (kind==='bonus') bonus += value;
       else base += value;
-      steps.push({kind,label,value,...detail,base,multiplier,total:base*multiplier+bonus});
+      steps.push({kind,label,value,...detail,base,multiplier,bonus,total:base*multiplier+bonus});
     }
 
     // Each line contributes 100 even when it has more than five stones.
@@ -83,12 +103,14 @@ const Payout = (() => {
     if (b.effects.includes('greed')) push('multiply','贪狼',2,{i:b.i,skill:'greed'});
     if (b.streakBonus) push('bonus',b.streak+' 连击',b.streakBonus);
 
+    for (const {label,value,...detail} of extras(b)) push('bonus',label,value,detail);
+
     // Only the black receipt is authoritative here. Stage gifts, revival,
     // land expansion and the white tax have their own later animations.
     const stock = recovery(b);
     if (base*multiplier+bonus!==b.points || stock.returns.reduce((n,g)=>n+g.count,0)!==b.returned) return null;
     return {steps,base,multiplier,bonus,total:b.points,...stock};
   }
-  return Object.freeze({plan});
+  return Object.freeze({plan,extras});
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Payout;

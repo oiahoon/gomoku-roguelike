@@ -12,9 +12,41 @@ const Showcase = (() => {
     {id:'peak', title:'一手千钧', caption:'连过两处金脉，翻倍与借位相乘。', trial:'peak', path:[34], end:18},
     {id:'rescue', title:'绝境续局', caption:'最后一颗借位连成七子，回收 7 颗。', trial:'last', path:[48], end:50}
   ];
-  const list = Object.freeze(examples.map(({id,title,caption}) => Object.freeze({id,title,caption})));
+  // Frozen routes from four real plain-bag adventures. Each tuple records
+  // the board index, the chosen slot and an optional post-clear upgrade.
+  const features = [
+    {id:'trace', title:'精准回锋', caption:'金线还剩一手，借位命中交点，回锋再得 200 分。', seed:63, end:15,
+      path:[[10,2],[4,0],[16,2],[22,1],[15,2],[29,2],[8,2],[1,0,'spring'],[17,1],[18,1],[19,1]]},
+    {id:'duet', title:'星落天涯', caption:'一条斜线连到边缘，飞星与临渊合鸣。', seed:5, end:41,
+      path:[[31,2],[17,0],[24,0],[38,2],[45,0,'edgewise'],[19,0],[37,0],[25,2],[43,0,'gold'],
+        [37,2],[43,0],[19,1,'slant'],[19,0],[24,0],[17,0],[10,0],[9,0],[33,0],[26,0],[5,0]]},
+    {id:'spirit', title:'月魂借位', caption:'觉醒的月魂再次借位，额外获得 240 分。', seed:75, end:25,
+      path:[[32,1],[18,1],[25,1],[11,2],[4,1,'forge'],[4,1],[2,1],[3,1],[1,2],[5,1,'gold'],[33,1],
+        [17,1],[9,1],[10,2],[11,2],[12,1],[8,0,'greed'],[19,1],[16,1],[10,1],[9,1]]},
+    {id:'omen', title:'三星连珠', caption:'流星雨中，一条斜线穿过三颗星，额外获得 800 分。', seed:25, end:8,
+      path:[[24,0],[32,1],[16,0],[8,0],[40,0,'slant'],[30,0],[18,0],[36,0],[42,0,'gold'],
+        [16,0],[40,0],[8,1,'edgewise'],[16,1],[40,2],[31,0],[30,0]]},
+    {id:'epic', title:'万象归一', caption:'双斜线借位，四重倍率叠加，两组合鸣同时触发。', end:19}
+  ];
+  const menu = items => Object.freeze(items.map(({id,title,caption}) => Object.freeze({id,title,caption})));
+  const list=menu(examples), special=menu(features);
+
+  function feature({id,seed,path}) {
+    if (id==='epic') return G.play(M.trial('epic'),37).state;
+    let s=G.adventure(seed);
+    for (const [i,slot,choice] of path) {
+      s=G.play(s,i,slot).state;
+      if (choice) s=G.upgrade(s,choice);
+    }
+    return {...s,demo:true,drill:id,score:0,peak:0};
+  }
 
   function scene(id) {
+    const extra = features.find(item=>item.id===id);
+    if (extra) {
+      const before=feature(extra);
+      return {before,move:G.play(before,extra.end)};
+    }
     const example = examples.find(item => item.id === id);
     if (!example) return null;
     const {trial,seed,path,end} = example;
@@ -22,6 +54,6 @@ const Showcase = (() => {
     for (const i of path) before = G.play(before,i).state;
     return {before,move:G.play(before,end)};
   }
-  return Object.freeze({list,scene});
+  return Object.freeze({list,special,scene});
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Showcase;

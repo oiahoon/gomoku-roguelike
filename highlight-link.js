@@ -1,0 +1,54 @@
+// A scoring move is reproducible from its opening and the actions leading
+// up to it. No snapshots, scores, identities or later decisions travel.
+const HighlightLink = (() => {
+  'use strict';
+  const G = typeof Game !== 'undefined' ? Game : require('./engine.js');
+  const R = typeof Replay !== 'undefined' ? Replay : require('./replay.js');
+  const starters = ['plain','gold','lock','anchor'];
+  const version = G.rulesVersion.toString(36);
+  function encode(history,turn) {
+    if (!Array.isArray(history) || !Number.isInteger(turn) || turn<1 || turn>R.maxTurns) return null;
+    try {
+      // A fusion may add another checkpoint on the same turn. Stop at
+      // the placement, before any later craft or skill selection.
+      const states=history.slice(0,R.maxActions+1);
+      const end=states.findIndex(s=>s.turn===turn);
+      if (end<1 || states[end].score<=states[end-1].score) return null;
+      const prefix=states.slice(0,end+1);
+      if (prefix.some(s=>!s.adventure || s.demo || s.intro || s.rulesVersion!==G.rulesVersion)) return null;
+      const {seed,starter}=prefix[0];
+      let moves=R.encode(prefix);
+      // In the live UI an upgrade replaces the placement checkpoint.
+      // Replay emits the placement and that upgrade as two actions.
+      if (parseInt(moves.slice(-2),36)>=246) moves=moves.slice(0,-2);
+      return [version,starters.indexOf(starter),seed.toString(36),moves].join('.');
+    } catch { return null; }
+  }
+
+  function decode(token) {
+    if (typeof token!=='string' || token.length>version.length+11+2*R.maxActions) return null;
+    const parts=token.split('.');
+    if (parts.length!==4 || parts[0]!==version || !/^[0-3]$/.test(parts[1])) return null;
+    const [,starter,opening,moves]=parts, seed=parseInt(opening,36);
+    if (!Number.isInteger(seed) || seed<0 || seed>0xffffffff || seed.toString(36)!==opening ||
+        !moves || moves.length%2 || moves.length>2*R.maxActions || /[^0-9a-z]/.test(moves)) return null;
+    try {
+      let before=G.adventure(seed,starters[starter]);
+      for(let i=0;i<moves.length;i+=2) {
+        const code=parseInt(moves.slice(i,i+2),36);
+        const next=R.step(before,code);
+        if (!next) return null;
+        if (i+2===moves.length) {
+          // The last action must itself be a legal, canonical scoring
+          // placement. Rebuild its full receipt for the shared animation.
+          if (next.score<=before.score) return null;
+          const move=G.play(before,Math.floor(code/3),code%3);
+          return move?.black.points ? {before,move} : null;
+        }
+        before=next;
+      }
+    } catch { return null; }
+  }
+  return Object.freeze({encode,decode});
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = HighlightLink;

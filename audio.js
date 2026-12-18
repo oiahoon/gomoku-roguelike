@@ -192,7 +192,8 @@ const Sfx = (() => {
             note(c.value>=3 ? 50 : 57,.145,ring,0);
             break;
           case 'bonus':
-            note(83,.135,ring);
+            note(({trace:88,spirit:85,omen:90,duet:83})[c.tag]||83,.135,ring);
+            if(c.tag==='trace' || c.tag==='duet') note(c.tag==='trace'?64:71,.1,ring,0);
             break;
           case 'final': {
             const [top,bass,fifth] = Object.hasOwn(endings,c.tone) ? endings[c.tone] : endings.clear;

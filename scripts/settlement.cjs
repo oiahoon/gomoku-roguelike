@@ -20,7 +20,7 @@ function run(seed,starter,survival) {
       assert.equal(plan.steps.at(-1).total,next.score-before.score);
       assert.equal(plan.total,b.points);
       const clock=Bloom.timeline(plan,Moments.explain(b,before,next));
-      assert(clock.duration<1900);
+      assert(clock.duration<(b.points>=10000?2900:1900));
       assert.equal(clock.items.filter(x=>x.kind==='land').length,b.returned);
       assert.equal(clock.items.filter(x=>x.kind==='stone').length,b.lines.flat().length);
       times.push(clock.duration);

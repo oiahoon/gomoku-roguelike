@@ -223,16 +223,22 @@ test('pre-1.10 late-game boards that diverge cannot submit superseded scores',as
   assert.equal(result.body.error,'replay');
 });
 
-test('v1.10 ranking replays a 97-turn endgame with interruptions, a link and seven conversions',async()=>{
-  for(const [seed,score,turn,moves] of [
-    [7,4075,97,'1i1c222k12306u3c0q202i303i6x2f2o2k1w1b036w21406x213i316w2i303i1i30002v27473i2c2f6s2l2i6w1i1l6s1u1r2c6s3o4c2u133g1l492c33032i0u6w2c202o516s2r3i306s0c102x1r2c316s3o4c4933364i4c4f460903063a2d272v1i46103i6w2u464c4a6s4i4f2i3o3l3x'],
-    [304,940,32,'1i2o230y396u3q3u3t3l3i6x3i3l3u1j242q0e2k22306u1j2m2j2s21111g0a1m04171r']
+test('ranking rejects v1.10 totals and accepts only current scores for the same endgame moves',async()=>{
+  for(const [seed,oldScore,score,turn,clears,streak,moves] of [
+    [7,4075,4672,97,19,4,'1i1c222k12306u3c0q202i303i6x2f2o2k1w1b036w21406x213i316w2i303i1i30002v27473i2c2f6s2l2i6w1i1l6s1u1r2c6s3o4c2u133g1l492c33032i0u6w2c202o516s2r3i306s0c102x1r2c316s3o4c4933364i4c4f460903063a2d272v1i46103i6w2u464c4a6s4i4f2i3o3l3x'],
+    [304,940,1040,32,3,1,'1i2o230y396u3q3u3t3l3i6x3i3l3u1j242q0e2k22306u1j2m2j2s21111g0a1m04171r']
   ]) {
-    const {request}=fixture();
+    const {request,calls}=fixture();
+    const legacy=await request({...journey,seed,score:oldScore,moves,rulesVersion:19});
+    assert.equal(legacy.status,422);
+    assert.equal(legacy.body.error,'replay');
     const res=await request({...journey,seed,score,moves});
     assert.equal(res.status,200);
     assert.equal(res.body.mine.score,score);
     assert.equal(res.body.mine.turn,turn);
+    assert.equal(res.body.mine.clears,clears);
+    assert.equal(res.body.mine.streak,streak);
     assert.equal((await request({...journey,seed,score:score+1,moves})).status,422);
+    assert.equal(calls.filter(c=>c.url.endsWith('/yijing_rank')).length,1);
   }
 });

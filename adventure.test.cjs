@@ -84,7 +84,7 @@ test('stages count scoring turns, increase white difficulty and continue beyond 
 });
 
 test('the new supply cap changes only new journey stock, not existing draws or endless rewards', () => {
-  assert.equal(G.adventure(1).rulesVersion, 19);
+  assert.equal(G.adventure(1).rulesVersion, 23);
   for (const [clear, legacy] of [[10,5],[15,6],[21,7],[28,6]]) {
     const s = setup([], clear - 1);
     s.bag = ['normal', 'gold', 'anchor', 'normal', 'lock'];
@@ -204,8 +204,11 @@ test('heal counts actual removals, greed doubles once and cannot make a negative
   put(s, 'A1 B1 C1 D1');
   put(s, 'B1', 'anchor');
   s.bag = ['gold', 'normal'];
+  assert.equal(move({...s,rulesVersion:19},'E1').black.points,100 * 2 * 2 * 2);
   const {state:u, black} = move(s, 'E1');
-  assert.equal(black.points, 100 * 2 * 2 * 2);
+  assert.deepEqual(black.duets, ['wager']);
+  assert.equal(black.duetBonus,180);
+  assert.equal(black.points, 100 * 2 * 2 * 2 + 180);
   assert.equal(black.removed.length, 4);
   assert.equal(black.returned, 2);
   assert.deepEqual(u.bag, ['normal', 'gold', 'normal']);
@@ -481,19 +484,28 @@ test('sustain combinations resolve without runaway inventory and replay after ea
   }
 });
 
-test('seed 24 walkthrough interrupts C6 before a 1,200-point clear and automatic expansion', () => {
+for (const legacy of [true,false]) test('seed 24 walkthrough interrupts C6 before a 1,200-point clear and automatic expansion, '+(legacy?'v1.10':'current'), () => {
   let s = G.adventure(24);
-  for (const [coords, points, choice] of [
+  if (legacy) {
+    s.rulesVersion=19;
+    delete s.spirit;
+  }
+  for (const [coords, points, choice, trace=0, spirit=0, omen=0] of [
     ['D3 E3 D4 D5 D2 D1', 200, 'echo'],
     ['D2 C1 F4 F2 F3 F6 F5', 600, 'gold'],
-    ['G5 E2 F4', 625, 'heal'],
-    ['D2 C2 B2', 650, 'gold'],
-    ['D3 F3', 275, 'greed'],
+    ['G5 E2 F4', 625, 'heal',500,210],
+    ['D2 C2 B2', 650, 'gold',300],
+    ['D3 F3', 275, 'greed',300,0,75],
     ['D7 D5 D6 D4', 1200, null],
   ]) {
     const before = s.score;
     for (const coord of coords.split(' ')) {
-      s = move(s, coord).state;
+      const {state,black}=move(s,coord);
+      if (black.points && !legacy) {
+        assert.deepEqual([black.traceBonus,black.spiritBonus,black.omenBonus],[trace,spirit,omen]);
+        assert.equal(black.points-black.extra,points);
+      }
+      s = state;
       if (s.turn === 24) {
         assert.equal(s.board[at(s, 'D6')], 'lock');
         assert.equal(s.aim, at(s, 'C6'));
@@ -502,11 +514,11 @@ test('seed 24 walkthrough interrupts C6 before a 1,200-point clear and automatic
         assert.equal(s.threat, at(s, 'C1'));
       }
     }
-    assert.equal(s.score - before, points);
+    assert.equal(s.score - before, points + (legacy ? 0 : trace+spirit+omen));
     if (choice) s = G.upgrade(copy(s), choice);
   }
   assert.deepEqual([s.turn,s.score,s.peak,s.clears,s.bag.length,s.w,s.h,s.level],
-    [25,3550,1200,6,14,8,7,'standard']);
+    [25,legacy?3550:4935,legacy?1200:1335,6,14,8,7,'standard']);
   assert.equal(s.bestStreak, 4);
   assert.equal(s.replyAt, at(s, 'C1'));
 });

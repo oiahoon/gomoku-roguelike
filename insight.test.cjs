@@ -66,6 +66,47 @@ test('preview respects the visible hand, even when the tax can take a visible or
   assert.equal(Insight.setup(s,17),null);
 });
 
+test('a hidden tax payment cannot promise a transferred spirit or reveal the draw', () => {
+  const s={...Moments.trial('skills'),demo:false,skills:['moon'],
+    spirit:{slot:1,i:null,form:'moon',spent:false}};
+  const plan={i:24,slot:2,points:1200,factor:3};
+  for (const tail of ['normal','gold','lock','anchor']) {
+    s.bag=['gold','normal','lock',tail];
+    const before=structuredClone(s);
+    assert.deepEqual(Insight.setup(s,17),plan);
+    assert.deepEqual(s,before);
+    const {state}=G.play(s,17);
+    const reply=G.preview(state,plan.i,state.bag.indexOf('lock'));
+    assert.equal(reply.points,tail==='normal' ? plan.points : plan.points+240);
+  }
+  Object.defineProperty(s.bag,'3',{get(){throw Error('hidden draw read')}});
+  assert.deepEqual(Insight.setup(s,17),plan);
+  // A hidden spirit also cannot promise to transfer to a visible stone.
+  s.spirit.slot=3;
+  assert.deepEqual(Insight.setup(s,17),plan);
+});
+
+test('guaranteed spirit bonuses survive duplicate pieces, tax and fully visible hands', () => {
+  const s={...Moments.trial('skills'),demo:false,skills:['moon'],
+    spirit:{slot:1,i:null,form:'moon',spent:false},bag:['gold','normal','lock']};
+  const bonus={i:24,slot:2,points:1440,factor:3};
+  assert.deepEqual(Insight.setup(s,17),bonus); // tax always passes the mark to the lock
+  s.bag=['gold','normal','lock','normal'];
+  s.spirit.slot=2;
+  assert.deepEqual(Insight.setup(s,17),bonus);
+  s.bag=['gold','lock','lock','gold'];
+  assert.deepEqual(Insight.setup(s,17),bonus);
+  s.bag=['gold','normal','normal','gold'];
+  s.spirit.slot=1;
+  assert.deepEqual(Insight.setup(s,17),{...bonus,slot:1});
+  s.spirit.slot=2;
+  assert.deepEqual(Insight.setup(s,17),{...bonus,slot:1,points:1200});
+  s.skills.push('wind');
+  const plan=Insight.setup(s,17);
+  assert.equal(plan.slot,2);
+  assert.equal(plan.points,Insight.borrow(G.play(s,17).state)[0].points);
+});
+
 test('no setup hint on a scoring move, stopped forecast, diversion or illegal cell', () => {
   const s = G.demo();
   s.bag[2]='lock';

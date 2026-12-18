@@ -100,8 +100,9 @@ test('review uses the original board before a clear and automatic or manual expa
   }
 });
 
-test('streak points are added once after all multipliers, including a triple borrow', () => {
+for (const legacy of [true,false]) test('streak and duet points apply once after triple borrow, '+(legacy?'v1.10':'current'), () => {
   const before = four(4);
+  if (legacy) before.rulesVersion = 19;
   before.skills = ['moon','storm','greed'];
   before.bag = ['gold'];
   before.streak = 4;
@@ -111,7 +112,12 @@ test('streak points are added once after all multipliers, including a triple bor
   before.lastBlack = 17;
   const {black,state} = G.play(before,18);
   const info = M.explain(black,before,state);
-  assert.deepEqual([info.base,info.multiplier,info.bonus,info.total],[200,24,100,4900]);
+  assert.equal(black.streakBonus,100);
+  if (!legacy) {
+    assert.deepEqual(black.duets,['wager']);
+    assert.equal(black.duetBonus,180);
+  }
+  assert.deepEqual([info.base,info.multiplier,info.bonus,info.total],[200,24,legacy?100:280,legacy?4900:5080]);
   assert.deepEqual(info.sources,['翻倍 ×2','借位 ×3','破釜 ×2','贪狼 ×2']);
   assert.equal(info.rescued,true);
   assert.equal(info.tone,'peak');

@@ -7,17 +7,18 @@
   <meta name="description" content="弈境 · 单人血战五子棋。连五得分，借白棋消失的空位反击，在同一张棋盘上不断成长。">
   <title>弈境 · 血战五子棋</title>
   <link rel="icon" type="image/svg+xml" href="seal.svg">
-  <link rel="stylesheet" href="style.css?v=1.11.0">
-  <link rel="stylesheet" href="social.css?v=1.11.0">
-  <link rel="stylesheet" href="impact.css?v=1.11.0">
-  <link rel="stylesheet" href="turns.css?v=1.11.0">
-  <link rel="stylesheet" href="highlights.css?v=1.11.0">
-  <link rel="stylesheet" href="moments.css?v=1.11.0">
-  <link rel="stylesheet" href="skill-fx.css?v=1.11.0">
-  <link rel="stylesheet" href="recap.css?v=1.11.0">
-  <link rel="stylesheet" href="update.css?v=1.11.0">
-  <link rel="stylesheet" href="journey.css?v=1.11.0">
-  <link rel="stylesheet" href="bloom.css?v=1.11.0">
+  <link rel="stylesheet" href="style.css?v=1.16.0">
+  <link rel="stylesheet" href="social.css?v=1.16.0">
+  <link rel="stylesheet" href="impact.css?v=1.16.0">
+  <link rel="stylesheet" href="turns.css?v=1.16.0">
+  <link rel="stylesheet" href="highlights.css?v=1.16.0">
+  <link rel="stylesheet" href="moments.css?v=1.16.0">
+  <link rel="stylesheet" href="skill-fx.css?v=1.16.0">
+  <link rel="stylesheet" href="recap.css?v=1.16.0">
+  <link rel="stylesheet" href="update.css?v=1.16.0">
+  <link rel="stylesheet" href="journey.css?v=1.16.0">
+  <link rel="stylesheet" href="wonders.css?v=1.16.0">
+  <link rel="stylesheet" href="bloom.css?v=1.16.0">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -89,6 +90,7 @@
       <button id="build" aria-label="本局棋诀与得分明细">
         <span class="build-label">棋诀</span>
         <span id="inscriptions"></span>
+        <span id="signs" hidden></span>
         <span class="inspect" aria-hidden="true"></span>
       </button>
       <div id="tray">
@@ -97,7 +99,7 @@
         <div id="power"></div>
       </div>
       <div id="theater" hidden>
-        <div class="theater-title"><span>结算演示</span><span id="sceneNumber"></span></div>
+        <div class="theater-title"><span id="sceneTitle">结算演示</span><button id="sceneGroup"></button><span id="sceneNumber"></span></div>
         <div id="sceneList" role="group" aria-label="选择结算场景"></div>
         <div id="sceneNote" role="status"></div>
         <div class="theater-actions">
@@ -124,25 +126,29 @@
     </div>
   </dialog>
   <noscript>请允许 JavaScript 运行以开始对弈。</noscript>
-  <script src="engine.js?v=1.11.0"></script>
-  <script src="campaign.js?v=1.11.0"></script>
-  <script src="audio.js?v=1.11.0"></script>
-  <script src="impact.js?v=1.11.0"></script>
-  <script src="turns.js?v=1.11.0"></script>
-  <script src="replay.js?v=1.11.0"></script>
-  <script src="rank.js?v=1.11.0"></script>
-  <script src="invite-card.js?v=1.11.0"></script>
-  <script src="moments.js?v=1.11.0"></script>
-  <script src="highlights.js?v=1.11.0"></script>
-  <script src="skill-fx.js?v=1.11.0"></script>
-  <script src="journey.js?v=1.11.0"></script>
-  <script src="endgame.js?v=1.11.0"></script>
-  <script src="payout.js?v=1.11.0"></script>
-  <script src="bloom.js?v=1.11.0"></script>
-  <script src="showcase.js?v=1.11.0"></script>
-  <script src="insight.js?v=1.11.0"></script>
-  <script src="recap.js?v=1.11.0"></script>
-  <script src="updates.js?v=1.11.0"></script>
-  <script src="game.js?v=1.11.0"></script>
+  <script src="arts.js?v=1.16.0"></script>
+  <script src="spirit.js?v=1.16.0"></script>
+  <script src="omens.js?v=1.16.0"></script>
+  <script src="engine.js?v=1.16.0"></script>
+  <script src="campaign.js?v=1.16.0"></script>
+  <script src="audio.js?v=1.16.0"></script>
+  <script src="impact.js?v=1.16.0"></script>
+  <script src="turns.js?v=1.16.0"></script>
+  <script src="replay.js?v=1.16.0"></script>
+  <script src="highlight-link.js?v=1.16.0"></script>
+  <script src="rank.js?v=1.16.0"></script>
+  <script src="invite-card.js?v=1.16.0"></script>
+  <script src="moments.js?v=1.16.0"></script>
+  <script src="highlights.js?v=1.16.0"></script>
+  <script src="skill-fx.js?v=1.16.0"></script>
+  <script src="journey.js?v=1.16.0"></script>
+  <script src="endgame.js?v=1.16.0"></script>
+  <script src="payout.js?v=1.16.0"></script>
+  <script src="bloom.js?v=1.16.0"></script>
+  <script src="showcase.js?v=1.16.0"></script>
+  <script src="insight.js?v=1.16.0"></script>
+  <script src="recap.js?v=1.16.0"></script>
+  <script src="updates.js?v=1.16.0"></script>
+  <script src="game.js?v=1.16.0"></script>
 </body>
 </html>

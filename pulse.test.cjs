@@ -49,22 +49,27 @@ test('the third black move can extend a chain, but a fourth starts again', () =>
   assert.equal(place(missed,4).streak, 1);
 });
 
-test('chain payouts cap at 100 but the record continues beyond five clears', () => {
+for (const marked of [false,true]) test('chain payouts cap at 100 but the record continues beyond five clears '+(marked?'with a spirit':'without a spirit'), () => {
   let s = pivots();
+  if (!marked) s.spirit=null;
   // Between clear 12 and 18 there are five uninterrupted scoring turns.
   Object.assign(s, {turn:55, clears:12, lines:12, stage:3, streak:1, bestStreak:1});
   for (const [i, extra] of [25,50,75,100,100].entries()) {
     assert.equal(G.streakBonus(s), extra);
+    const spirit=marked && i===1 ? 80 : 0;
+    const p=G.preview(s,4);
+    assert.equal(p.spiritBonus,spirit);
+    assert.equal(p.points,100+extra+spirit);
     s = place(s, 4);
     assert.equal(s.streak, i + 2);
-    assert.equal(s.peak, 100 + extra);
+    assert.equal(s.peak, marked && i>=1 ? 230 : 100 + extra);
   }
-  assert.equal(s.score, 850);
+  assert.equal(s.score, marked ? 930 : 850);
   for (const i of [10,11,12]) s = place(s, i);
   assert.deepEqual([s.streak,s.bestStreak], [0,6]);
 });
 
-test('daily crossing earns exactly one flat payout after terrain, borrow, gold, greed and storm', () => {
+test('daily crossing earns one streak and one duet after terrain, borrow, gold, greed and storm', () => {
   const s = pivots();
   Object.assign(s, {daily:'2026-10-15', turn:9, clears:1, streak:1, bestStreak:1,
     skills:['storm','greed'], bag:['gold','normal'], borrow:[4], lastBlack:11});
@@ -74,7 +79,10 @@ test('daily crossing earns exactly one flat payout after terrain, borrow, gold, 
   assert.equal(p.lines.length, 2);
   assert.equal(p.flat, 100);
   assert.equal(p.streakBonus, 25);
-  assert.equal(p.points, (200+100) * 2 * 2 * 2 * 2 + 25);
+  assert.equal(G.preview({...s,rulesVersion:19},4).points, (200+100) * 2 * 2 * 2 * 2 + 25);
+  assert.deepEqual(p.duets,['wager']);
+  assert.equal(p.duetBonus,180);
+  assert.equal(p.points, (200+100) * 2 * 2 * 2 * 2 + 25 + 180);
   const next = place(s,4);
   assert.equal(next.streak, 2);
   assert.equal(next.peak, p.points);

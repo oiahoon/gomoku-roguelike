@@ -4,6 +4,9 @@ const Moments = (() => {
   'use strict';
   const G = typeof Game !== 'undefined' ? Game : require('./engine.js');
   const drills = {
+    epic:{name:'万象归一',start:60,goal:'让翻倍棋同时连成两条斜线，单手破万'},
+    spirit:{name:'月魂初醒',start:0,goal:'连续两次用青环棋借位，觉醒并兑现月魂'},
+    trace:{name:'精准回锋',seed:63,start:10,goal:'两手内用翻倍棋落在金痕交点，单手拿到 600 分'},
     last:{name:'绝境借位',seed:1,start:73,goal:'用最后两颗棋借位连五，回收 7 颗'},
     link:{name:'借势回春',seed:90,start:17,goal:'靠生生不息和借位反击，单手拿到 1,000 分'},
     tide:{name:'顺水推舟',seed:11,start:5,path:[24,23,25,22,15],goal:'借白棋清线，单手拿到 800 分'},
@@ -13,6 +16,38 @@ const Moments = (() => {
   };
   function trial(key) {
     if (!Object.hasOwn(drills,key)) return null;
+    if (key==='epic') {
+      // A composed puzzle. Play F5 and let white take D2 to clear D3,
+      // so the borrow, previous stone and inventory cost follow real rules.
+      const s={...G.adventure(17),demo:true,drill:key,spirit:null,stage:3,clears:12,lines:12,
+        w:8,h:8,board:Array(64).fill(null),bans:Array(64).fill(null),terrain:Array(64).fill(null),
+        level:'expert',turn:60,bag:['normal','gold','normal','normal','normal'],
+        skills:['edgewise','slant','moon','greed','storm'],threat:11,lastWhite:43,lastBlack:5,
+        upgrades:['gold','gold']};
+      for (const i of [1,10,28,33,26,12,5]) s.board[i]='normal';
+      for (const i of [19,27,35,43,17,30,40,45]) s.board[i]='white';
+      s.terrain[28]='gold';
+      return s;
+    }
+    if (key==='spirit') {
+      const s={...G.adventure(42),demo:true,drill:key,bag:['normal','normal','normal'],
+        skills:['moon'],borrow:[4],lastBlack:3,threat:18};
+      s.terrain.fill(null);
+      s.bans.fill(null);
+      s.board.fill('normal',0,4);
+      s.board.fill('normal',14,18);
+      for (const i of [11,25,32,39]) s.board[i]='white';
+      return s;
+    }
+    if (key==='trace') {
+      // A seeded game under the original trace rules. No random modifiers.
+      let s={...G.adventure(63),rulesVersion:20,spirit:null};
+      for(const [i,type='normal'] of [[10,'anchor'],[4],[16,'anchor'],[22],[15],[29],[8],[1,'gold'],[17],[18]]) {
+        s=G.play(s,i,s.bag.indexOf(type)).state;
+        if(s.reward) s=G.upgrade(s,'spring');
+      }
+      return {...s,demo:true,drill:key,score:0,peak:0};
+    }
     if (key==='last') {
       // Snapshot of a real turn-73 position, frozen so that the puzzle
       // survives future AI changes. White is already committed to C6.
@@ -47,7 +82,7 @@ const Moments = (() => {
       return s;
     }
     const {seed,path} = drills[key];
-    let s=G.adventure(seed);
+    let s={...G.adventure(seed),rulesVersion:19,spirit:null};
     for(const i of path) s=G.play(s,i,key==='tide' && i===15 ? 2 : 0).state;
     return {...s,demo:true,drill:key};
   }
@@ -68,22 +103,23 @@ const Moments = (() => {
     if(!b?.points) return null;
     const sources = [b.gold && '翻倍 ×2', b.borrowFactor>1 && '借位 ×'+b.borrowFactor,
       b.effects.includes('storm') && '破釜 ×2',b.effects.includes('greed') && '贪狼 ×2'].filter(Boolean);
-    const base=b.lines.length*100+b.flat, bonus=b.streakBonus;
+    const base=b.lines.length*100+b.flat, bonus=b.streakBonus+(b.extra||0);
     // Use the engine's final total. The streak is paid after all multipliers.
     const multiplier=(b.points-bonus)/base;
     const cross=b.lines.length>1;
     const rescued=before.bag.length===1 && !after.over && after.bag.length>0;
     const tone=b.points>=1000?'peak':rescued?'rescue':cross?'cross':b.borrow?'borrow':b.streakBonus?'streak':null;
-    const title=({peak:b.points>=2000?'天元':'一手千钧',rescue:'绝境续局',cross:['','','双线齐发','三线齐发','四线齐发'][b.lines.length],
-      borrow:'借位反击',streak:b.streak+' 连击'})[tone] || '五子连珠';
-    const marks=[b.linkBonus && '联动 +'+b.linkBonus, b.pivotBonus && '生根 +'+b.pivotBonus,
+    const title=({peak:b.points>=10000?'万象归一':b.points>=2000?'天元':'一手千钧',rescue:'绝境续局',cross:['','','双线齐发','三线齐发','四线齐发'][b.lines.length],
+      borrow:'借位反击',streak:b.streak+' 连击'})[tone] || (b.traceHit ? b.traceHit.precise?'精准回锋':'回锋' : b.duetBonus ? '棋诀合鸣' : b.spiritHit?.awake ? '灵棋觉醒' : '五子连珠');
+    const marks=[b.traceBonus && '回锋 +'+b.traceBonus,b.duetBonus && '合鸣 +'+b.duetBonus,
+      b.spiritBonus && '灵棋 +'+b.spiritBonus,b.omenBonus && '异象 +'+b.omenBonus,b.linkBonus && '联动 +'+b.linkBonus, b.pivotBonus && '生根 +'+b.pivotBonus,
       rescued && tone!=='rescue' && '末子续局',cross && tone!=='cross' && b.lines.length+' 线齐发',
       b.tiles.gold && '金脉 +'+100*b.tiles.gold, ...sources,
       b.streakBonus && tone!=='streak' && b.streak+' 连击'].filter(Boolean);
     // Keep the banner short. The review contains the full breakdown.
     const subtitle=marks.length<=3 ? marks.join(' · ') :
       [b.linkBonus && '联动 +'+b.linkBonus,cross && b.lines.length+' 线齐发',b.borrow && '借位 ×'+b.borrowFactor,'总倍率 ×'+multiplier,
-        bonus && '连击 +'+bonus].filter(Boolean).join(' · ');
+        bonus && (b.extra?'追加 +':'连击 +')+bonus].filter(Boolean).join(' · ');
     return {base,bonus,multiplier,total:b.points,title,subtitle,tone,sources,rescued};
   }
   function list(history) {
@@ -97,6 +133,7 @@ const Moments = (() => {
       const matches=[];
       const seen=new Set();
       for(let slot=0;slot<3;slot++){
+        if(Number.isInteger(r.slot) && slot!==r.slot) continue;
         const type=prev.bag[slot];
         if(!type || (played && type!==played) || seen.has(type)) continue;
         seen.add(type);
@@ -109,7 +146,7 @@ const Moments = (() => {
       const black=matches[0], score=explain(black,prev,cur);
       const board=prev.board.slice();
       board[black.i]=black.type;
-      result.push({turn:cur.turn,i:black.i,w:prev.w,h:prev.h,board,lines:black.lines,
+      result.push({before:prev,after:cur,turn:cur.turn,i:black.i,w:prev.w,h:prev.h,board,lines:black.lines,
         points:black.points,title:score.title,score,black,terrain:prev.terrain});
     }
     return result;

@@ -14,7 +14,7 @@ const Insight = (() => {
     for (const i of s.borrow) {
       let best = null;
       for (let slot=0; slot<hand.length; slot++) {
-        if (!hand[slot] || hand.indexOf(hand[slot]) !== slot) continue;
+        if (!hand[slot] || hand.slice(0,slot).some((_,i)=>G.same(s,i,slot))) continue;
         const p = G.preview(s,i,slot);
         if (!p) continue;
         const choice = {i,slot,points:p.points,factor:p.borrowFactor};
@@ -39,15 +39,17 @@ const Insight = (() => {
     bag.length = s.bag.length;
     bag.fill(null,3);
     const {state:next} = G.play({...s,bag},i,slot);
+    // Tax takes the last ordinary (otherwise the last stone), so matching
+    // left to right keeps the original slots even for duplicate stones.
+    const kept = [];
+    for (const k of visible) if (next.bag[kept.length]===bag[k]) kept.push(k);
+    // An unseen ordinary could pay the tax instead. Count a spirit in hand
+    // only when the same visible stone carried it before the simulation.
+    const mark = next.spirit?.slot;
+    if (bag.length>3 && mark!=null && kept[mark]!==s.spirit.slot) next.spirit=null;
     const choice = borrow(next)[0];
-    if (!choice || choice.factor<2) return null;
-    // Return the original hand slot even after placement and white's tax.
-    let at = 0;
-    for (const k of visible) {
-      if (next.bag[at] !== bag[k]) continue;
-      if (at++ === choice.slot) return {...choice,slot:k};
-    }
-    return null;
+    if (!choice || choice.factor<2 || kept[choice.slot]==null) return null;
+    return {...choice,slot:kept[choice.slot]};
   }
 
   // Prefer a guaranteed continuation that preserves a revival. A clear
@@ -223,7 +225,7 @@ const Insight = (() => {
       else {
         const starts=best ? null : borrowStarts(s);
         for(let slot=0;slot<hand.length;slot++) {
-          if(hand.indexOf(hand[slot])!==slot) continue;
+          if(hand.slice(0,slot).some((_,i)=>G.same(s,i,slot))) continue;
           for(let i=0;i<s.board.length;i++) if(starts ? starts.has(i) : G.legal(s,i)) consider(i,slot);
         }
       }

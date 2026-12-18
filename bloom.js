@@ -9,7 +9,7 @@ const Bloom = (() => {
     const tier=record || plan.total>=2000 ? 5 : plan.total>=1000 ? 4 :
       award.tone || plan.multiplier>=4 ? 3 : plan.steps.length>stones || plan.forge ||
       plan.returns.some(g=>g.skill) ? 2 : 1;
-    const title=award.title;
+    const title=award.title, epic=plan.total>=10000;
     const items=[], cues=[];
     if(reduce) return {tone,tier,title,items,cues:[{kind:'final',at:0,tone}],duration:520,final:0,still:true};
     const speed=quick ? .53 : slow ? 2.25 : 1;
@@ -17,19 +17,19 @@ const Bloom = (() => {
     const moves=plan.steps.map((step,k)=>{
       if(k) {
         const delay=step.kind==='stone' ? Math.max(52,118-k*14) :
-          step.kind==='multiply' ? 177 : 136;
+          step.tag==='trace' ? 348 : step.tag ? 226 : step.kind==='multiply' ? 177 : 136;
         t+=delay;
       }
       return {step,t};
     });
     t+=tier===1?82:tier<4?110:160;
     // Reserve the payoff, including travel to stock, even for a 4-way cross.
-    const final=Math.min(t,1280), scale=final/t;
+    const final=Math.min(t,epic?1780:1280), scale=final/t;
     const beat=v=>Math.round(v*speed);
     for (const {step,t} of moves) {
       const at=beat(t*scale);
       items.push({...step,at});
-      cues.push({kind:step.kind,at,value:step.value,tone});
+      cues.push({kind:step.kind,at,value:step.value,tone,tag:step.tag});
     }
     items.push({kind:'final',at:beat(final)});
     cues.push({kind:'final',at:beat(final),tone:tier===5?'peak':tone});
@@ -46,7 +46,7 @@ const Bloom = (() => {
       }
     }
     items.sort((a,b)=>a.at-b.at);
-    const duration=Math.max(beat(final+[0,401,455,495,548,596][tier]),items.at(-1).at+beat(65));
+    const duration=Math.max(beat(final+(epic?1040:[0,401,455,495,548,596][tier])),items.at(-1).at+beat(65));
     return {tone,tier,title,items,cues,final:beat(final),duration,flight,speed};
   }
 
@@ -95,6 +95,7 @@ const Bloom = (() => {
     const stone=i=>cells.get(i)?.querySelector('.stone');
     const bank=before.bag.length-1;
     const root=node(host,'div','bloom');
+    if(plan.total>=10000) root.classList.add('epic');
     root.dataset.tier=tier;
     root.dataset.tone=tone;
     root.style.setProperty('--rate',speed);
@@ -117,11 +118,10 @@ const Bloom = (() => {
     const tally=e=>{
       text(card.base,fmt(e.base));
       text(card.mult,'×'+fmt(e.multiplier));
-      const extra=e.kind==='bonus' || (e===plan && plan.bonus);
-      text(card.extra,extra?'+'+fmt(plan.bonus):'');
+      text(card.extra,e.bonus?'+'+fmt(e.bonus):'');
       text(card.gain,fmt(e.total));
     };
-    const gains=()=>['回收 '+plan.returned+' 颗',plan.forge && '流金 · 翻倍棋',plan.decay && '衰减 −'+plan.decay,
+    const gains=()=>[b.spiritHit?.awake && Spirit.forms[b.spiritHit.form].name+'觉醒','回收 '+plan.returned+' 颗',plan.forge && '流金 · 翻倍棋',plan.decay && '衰减 −'+plan.decay,
       plan.greed && '贪狼 −1'].filter(Boolean).join(' · ');
     function light(id) {
       if(!id || lights.has(id)) return;
@@ -157,6 +157,18 @@ const Bloom = (() => {
       const steps=clock.items.filter(e=>e.line===line);
       const span=steps.at(-1).at-steps[0].at;
       animate(beam,[{opacity:1,transform:'scaleX(0)'},{opacity:1,offset:.83,transform:'scaleX(1)'},{opacity:.38,transform:'scaleX(1)'}],span/speed*1.2,{easing:'linear',fill:'forwards'});
+    }
+    function converge(centers,dest,kind) {
+      const [x,y]=xy(dest);
+      for(const i of centers) {
+        const orb=node(root,'i','bloom-orb '+kind);
+        const [u,v]=xy(i);
+        pos(orb,[u,v]);
+        animate(orb,[{opacity:.3,transform:'translate(-50%,-50%) scale(.5)'},
+          {opacity:1,offset:.2,transform:'translate(-50%,-50%) scale(1.15)'},
+          {opacity:.95,offset:.72,left:x+'%',top:y+'%',transform:'translate(-50%,-50%) scale(.65)'},
+          {opacity:0,left:x+'%',top:y+'%',transform:'translate(-50%,-50%) scale(2.3)'}],385);
+      }
     }
     function burst() {
       // Carry the result to the score, then bank the recovered stones in
@@ -220,6 +232,13 @@ const Bloom = (() => {
       }
       if(e.kind==='final') {
         root.classList.add('paid');
+        if(b.spiritHit?.awake) converge([b.spiritHit.i],b.spiritHit.i,'spirit');
+        if(plan.total>=10000) for(let n=0;n<3;n++) {
+          const wave=node(root,'i','bloom-wave');
+          pos(wave,xy(b.i));
+          animate(wave,[{opacity:1,transform:'translate(-50%,-50%) scale(.1)'},
+            {opacity:0,transform:'translate(-50%,-50%) scale(8)'}],735,{delay:n*118*speed});
+        }
         tally(plan);
         text(card.name,title);
         text(card.foot,gains());
@@ -238,6 +257,13 @@ const Bloom = (() => {
         if(e.line!==line) {line=e.line;sweep(line);text(card.foot,e.label)}
         ping(e.i,amount,false);
       } else {
+        if(e.tag==='trace') converge(b.traceHit.line,e.i,'trace');
+        if(e.tag==='omen') converge(before.omen.marks.filter(i=>ids.includes(i)),b.i,'omen');
+        if(e.tag==='spirit') converge([e.i],b.i,'spirit');
+        for(const id of e.skills||[]) {
+          lights.delete(id);
+          light(id);
+        }
         light(e.skill);
         text(card.foot,e.label+' '+amount);
         ping(e.i??b.i,e.label+' '+amount,true);
