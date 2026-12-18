@@ -1,5 +1,5 @@
 {
   "installCommand": "npm install --ignore-scripts --no-audit --no-fund --no-save playwright-core@1.49.1 @sparticuz/chromium@131.0.1",
-  "buildCommand": "AWS_EXECUTION_ENV=AWS_Lambda_nodejs20.x node verify-play.cjs && mkdir out && cp *.js *.css *.svg index.html out",
+  "buildCommand": "AWS_EXECUTION_ENV=AWS_Lambda_nodejs20.x node verify-play.cjs && mkdir out && cp *.js *.css *.svg *.webp index.html out",
   "outputDirectory": "out"
 }

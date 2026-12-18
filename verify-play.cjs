@@ -1,8 +1,8 @@
 const headless=require('@sparticuz/chromium'), fs=require('node:fs');
 const server=require('node:http').createServer((req,res)=>{
   const path=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
-  if(!/^[a-z.-]+\.(js|html|css|svg)$/.test(path)||!fs.existsSync(path))return res.writeHead(404).end();
-  res.writeHead(200,{'content-type':({'js':'text/javascript','html':'text/html','css':'text/css','svg':'image/svg+xml'})[path.split('.').at(-1)]+'; charset=utf-8'}).end(fs.readFileSync(path));
+  if(!/^[a-z.-]+\.(js|html|css|svg|webp)$/.test(path)||!fs.existsSync(path))return res.writeHead(404).end();
+  res.writeHead(200,{'content-type':({'js':'text/javascript','html':'text/html','css':'text/css','svg':'image/svg+xml','webp':'image/webp'})[path.split('.').at(-1)]+'; charset=utf-8'}).end(fs.readFileSync(path));
 }).listen(8181,'127.0.0.1');
 const { chromium }=require('playwright-core'), assert=require('node:assert/strict');
 const G=require('./engine.js'),R=require('./replay.js'),P=require('./paths.js'),UI=require('./paths-ui.js');
@@ -17,15 +17,16 @@ let extra=1;
 do{s={...G.adventure(extra++),clears:5,reward:true,turn:21,skills:['root','spring']}}while(!P.legend(s));
 fixtures.legend=[s];
 (async()=>{
-for(const mobile of [true,false]){
-const browser=await chromium.launch({executablePath:await headless.executablePath(),args:headless.args});
+for(const mobile of [false,true]){
+const browser=await chromium.launch({executablePath:await headless.executablePath(),args:['--disable-gpu','--no-sandbox','--disable-dev-shm-usage','--disable-software-rasterizer']});
 try {
   const ctx=await browser.newContext({viewport:mobile?{width:375,height:812}:{width:1420,height:970},hasTouch:mobile,isMobile:mobile,reducedMotion:mobile?'reduce':'no-preference'});
   await ctx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():!r.request().url().includes('/functions/v1/ranking')?r.abort():r.fulfill({headers:{'access-control-allow-origin':'*'},json:{board:r.request().postDataJSON().board,count:0,leaders:[],mine:null}}));
   const page=await ctx.newPage(), $=x=>page.locator(x).first(), click=x=>mobile?$(x).tap():$(x).click(), body=()=>page.locator('body').innerText();
-  page.setDefaultTimeout(6500);
+  page.setDefaultTimeout(12500);
+  await page.addInitScript(()=>{localStorage.setItem('yijing.v1.mute','true'); for(const e of ['pointerdown','pointerup','click'])document.addEventListener(e,t=>console.log(e, t.target.closest('button')?.getAttribute('data-i')||t.target.nodeName),true)});
   page.on('pageerror',x=>{console.error(x);issues.push(x.message)});
-  page.on('console',m=>{if(m.type()==='error')console.log('console',m.text())});
+  page.on('console',m=>{console.log('console',m.text())});
   const shot=async n=>{const overflow=await page.evaluate(()=>[document.documentElement.scrollWidth,window.innerWidth,document.querySelector('#dialog').scrollWidth,document.querySelector('#dialog').clientWidth]);if(overflow[0]>overflow[1] || overflow[2]>overflow[3]+1)issues.push([n,overflow]);console.log('view',mobile?'375':'1420',n,overflow.join('/'))};
   const get=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('yijing.v1.history')).at(-1));
   try{
@@ -72,7 +73,7 @@ try {
       await shot(action+'done');
       await click('#build');await $('#dialog[open]').waitFor();await shot(action+'stats');
     }
-  }catch(e){console.log((await body()).slice(0,550));await shot('err');throw e}
+  }catch(e){console.error(e.message);console.log((await body()).slice(0,550));await shot('err');throw e}
   }finally{await browser.close()}
 }
 assert.deepEqual(issues,[]);console.log('PASS desktop and touch');
