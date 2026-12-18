@@ -1,8 +1,12 @@
 // Newest first. Version links, the dialog and cache-key checks share this entry.
 const Updates = (() => {
   'use strict';
-  const version = '1.17.0';
+  const version = '1.20.0';
   const past = [
+    ['1.19.0','棋士收藏','用既有生涯或新终局解锁棋盘、棋子和称号，可分开搭配。'],
+    ['1.18.0','每日奇局','每日同盘新增六种特殊开局，棋谱和高光回放按日期还原。'],
+    ['1.17.1','登榜回执','提交后回到棋盘，结算页记住成功状态并突出新一局。'],
+    ['1.17.0','今日棋圣','山海行一次提交同时参加今日榜和历史总榜，可自愿开启自动登榜。'],
     ['1.16.0','万象归一','精准回锋收尾取全额，单手破万有专属结算。冒险可分享高光回放。'],
     ['1.15.0','盘上异象','前三次过境各遇一次流星雨、双生或潮汐。最多 6 手，过境或印记用完提前结束。'],
     ['1.14.0','灵棋觉醒','带青环的棋子首次参与连五时觉醒。再次参与连五，兑现一次加分。'],
@@ -25,11 +29,11 @@ const Updates = (() => {
     const history=past.map(([v,title,detail])=>
       '<div><b>v'+v+'　'+title+'</b><p>'+detail+'</p></div>').join('');
     return '<section class="release"><div class="release-head"><b>v'+version+'</b>当前版本</div>'+
-      '<h3>今日棋圣</h3><p>今天没打破个人纪录，也能冲击榜首。</p></section>'+
-      '<div class="changes"><p><strong>一局两榜</strong>　山海行终局提交，同时参加今日榜和历史总榜。今日榜按北京时间零点换榜，可回看昨日。</p>'+
-      '<p><strong>每日同盘</strong>　想和大家用同一副棋袋较量？点「每日同盘」，挑战当天的最高分。</p>'+
-      '<p><strong>追赶名次</strong>　局中查看预估名次，核分后分享带排名的战绩图。今日榜首可获「今日棋圣」。</p>'+
-      '<p>默认手动提交。勾选并成功登榜后，可在本浏览器自动提交。在排行里随时关闭。旧成绩留在原榜。</p></div>'+
+      '<h3>七日论剑</h3><p>这一周，选三天打出你的好棋。</p></section>'+
+      '<div class="changes"><p><strong>每周一榜</strong>　每日同盘提交后自动参赛。周一至周日取最高三天相加，玩一天也能上榜。</p>'+
+      '<p><strong>每日奇局</strong>　12 月 19 日起，每天轮换一种开局。试试穿过两座金脉，或借天元的永恒棋连收两线。</p>'+
+      '<p><strong>棋士收藏</strong>　用本机生涯纪录和终局成就解锁六套棋盘、棋子与称号。可自由搭配，不影响得分。</p>'+
+      '<p><strong>提交后安心再战</strong>　上榜后可直接回看棋盘，重新打开结算页时会优先推荐新一局。</p></div>'+
       '<details class="past"><summary>往期更新</summary>'+history+'</details>';
   }
   return Object.freeze({version,html});

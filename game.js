@@ -287,7 +287,13 @@
     if (state.intro) return;
     // Persist the single last-move receipt so reopening the result never
     // writes twice or loses an achievement during an animation.
-    if (state.over) state.landmark = career.finish(state);
+    if (state.over) {
+      state.landmark = career.finish(state);
+      if(state.adventure) {
+        state.finishId=finishId();
+        newSets.set(state,wardrobe.record(state));
+      }
+    }
     const id = Campaign.recordId(state);
     readHigh(id);
     records[id] = Math.max(high(state),state.score);
@@ -448,6 +454,8 @@
     try {localStorage.setItem('yijing.v1.' + key, JSON.stringify(value));return true} catch {return false}
   }
   const career = Journey.create(load,save);
+  const wardrobe=Wardrobe.create(load,save);
+  const newSets=new WeakMap();
   const levels = {
     casual: ['休闲', '白棋偏好进攻，留出更多空间练习连五。'],
     standard: ['标准', '白棋会拆双活三，冲四前也会先看你能否抢先连五。'],
@@ -1216,8 +1224,8 @@
   const journeyName = state => state.daily ? '每日同盘' : '山海行';
   const high = state => records[Campaign.recordId(state)] || 0;
   function startJourney({seed = randomSeed(), starter = 'plain', daily, goal}) {
-    const state = Game.adventure(seed, starter);
-    if (daily) state.daily = daily;
+    const base=Game.adventure(seed,starter);
+    const state=daily?Festival.open(base,daily):base;
     if (goal) state.goal=goal;
     newRun(state);
   }
@@ -1228,6 +1236,12 @@
     if (s.demo) return newRun(Game.demo());
     if (s.intro) return newRun(intro());
     startMatch(s.seed, s.level, s.goal);
+  }
+  function festivalNote(day,forecast=false) {
+    const rule=Festival.rule(day);
+    if(!rule) return '';
+    return `<div class="festival-note"><small>${forecast?'明日预告':'每日奇局'}</small>
+      <b>${rule.name}</b><p>${rule.description}</p>${forecast?'':'<p class="tip">'+rule.tip+'</p>'}</div>`;
   }
   function journeyMenu(request) {
     readProgress();
@@ -1241,21 +1255,25 @@
       for (const el of $('origins').children) el.setAttribute('aria-pressed',el.dataset.act === id);
       $('originTip').textContent = Campaign.starters[id].description;
     };
-    const actions = {begin:()=>startJourney({...request,starter}), back:request ? () => {close();checkDialog()} : () => restart()};
+    const actions = {week:()=>leaderboard(Standings.week(daily)),begin:()=>startJourney({...request,starter}), back:request ? () => {close();checkDialog()} : () => restart()};
     const origins = Object.entries(Campaign.starters).map(([id,entry]) => {
       actions[id] = () => switchTo(id);
       return `<button data-act="${id}" ${locked(id)?'disabled':''}>${stone(entry.piece)}
         ${entry.name}<small>${locked(id)?(request?.goal?'同盘限定':'连五 '+entry.need+' 次'):'已开放'}</small></button>`;
     }).join('');
-    const hint = daily ? `<p>${daily} · 同一棋袋、棋盘和白棋策略。不限重试次数，每天北京时间零点换盘。</p>
-      <p>本机最高 <strong>${high(request).toLocaleString('en-US')}</strong>　·　平衡棋袋</p>
+    const special=Festival.rule(daily);
+    const hint = daily ? festivalNote(daily)+`<p>${daily} · 同一棋袋、棋盘和白棋策略。不限重试次数，每天北京时间零点换盘。</p>
+      <p>本机最高 <strong>${high(request).toLocaleString('en-US')}</strong>　·　${special?'全服同一开局':'平衡棋袋'}</p>
       <p class="daily-summary" id="dailySummary">${daily===Campaign.day()?'正在读取同盘榜…':'往日同盘仅供练习，成绩不再上榜。'}</p>` :
       `<p>从 24 颗黑棋出发。通过第一境需要连五 3 次，过境补 3 颗。白棋会逐渐变强。</p>
       <div class="level-head origin-title">选择棋袋 <span>单局最多连五 ${progress} 次</span></div>
       <div id="origins">${origins}</div><p id="originTip"></p>
       ${Campaign.starters[chosen].need > progress ? '<p>本次可借用好友的棋袋，不会永久解锁。</p>':''}`;
     const versus = request?.goal ? `<div class="goal-intro">同盘目标 <b>${fmt(request.goal)}</b> 分</div>` : '';
-    modal(daily ? '每日同盘' : request ? '同盘挑战 · '+request.seed : '山海行',versus+hint+
+    const tomorrow=daily===Campaign.day()?Standings.shift(daily,1):null;
+    const teaser=tomorrow && Festival.rule(tomorrow)?'<details class="tomorrow"><summary>明日奇局 · '+Festival.rule(tomorrow).name+'</summary>'+festivalNote(tomorrow,true)+'</details>':'';
+    modal(daily ? '每日同盘' : request ? '同盘挑战 · '+request.seed : '山海行',versus+hint+teaser+
+      (daily?'<button class="week-link" data-act="week">七日论剑 · 同盘最高三天计分 ›</button>':'')+
       `<p class="new-note">开始后替换当前对局，保留纪录与已解锁棋袋。</p>`+
       row(action('back',request?'返回原局':'返回'),action('begin',request?'开始挑战':'开始冒险',true)), actions);
     if (!daily) switchTo(starter);
@@ -1265,17 +1283,26 @@
         .catch(()=>{el.textContent='暂时无法读取同盘榜，可继续挑战。'});
     }
   }
+  function closet(back=backToPlay) {
+    const {html,actions}=wardrobe.panel();
+    modal('棋士收藏',html+row(action('back','完成',true)),{...actions,back});
+  }
+  function collectionLink(state) {
+    const earned=newSets.get(state);
+    const text=earned?.length?'新收藏 · '+earned.join('、'):'棋士收藏'+(wardrobe.title()?' · '+wardrobe.title():'');
+    return '<button class="kit-link" data-act="closet">'+icon('prize')+'<span>'+text+'</span><i class="inspect"></i></button>';
+  }
   function careerPanel(id=Journey.mode(s), back=close) {
     const key=id==='daily'?Campaign.recordId(Campaign.daily()):id;
     readHigh(key);
     readProgress();
     const {html,challenge}=career.panel(id,records[key]);
-    const actions={back,again:()=>challenge.adventure?journeyMenu(challenge):classicMenu(challenge)};
+    const actions={back,closet:()=>closet(()=>careerPanel(id,back)),again:()=>challenge.adventure?journeyMenu(challenge):classicMenu(challenge)};
     for (const name of Object.keys(Journey.labels)) actions[name]=()=>{
       careerPanel(name,back);
       $('body').querySelector('.career-modes [aria-pressed=true]').focus({preventScroll:true});
     };
-    modal('棋手生涯',html+(id==='adventure'||id==='daily'?collection():'')+
+    modal('棋手生涯',collectionLink(s)+html+(id==='adventure'||id==='daily'?collection():'')+
       row(action('back',back===checkDialog?'返回结算':back===close?'回到棋局':'返回',!challenge),
         challenge?action('again','再战纪录局',true):''),actions);
   }
@@ -1286,7 +1313,7 @@
     const entry = (id,symbol,title,desc) => `<button class="option route ${id}" data-act="${id}">${icon(symbol)}<span><strong>${title}</strong>${desc}</span></button>`;
     modal('新一局',
       entry('journey','mountain','山海行','过境补给 · 自动扩盘 · 白棋逐步变强') +
-      entry('daily','sun','每日同盘',today.daily+'　最高 '+high(today).toLocaleString('en-US')) +
+      entry('daily','sun','每日同盘',(Festival.rule(today.daily)?.name||today.daily)+'　最高 '+high(today).toLocaleString('en-US')) +
       entry('classic','grid','自由对局','休闲、标准、高手，固定白棋难度') +
       opponentNote()+
       `<p class="seed-note">当前 · ${s.adventure ? journeyName(s) : levelName(s)+'局'}　种子 ${s.seed}</p>`+
@@ -1494,12 +1521,12 @@
     const levelsAt = ['休闲','标准','标准','高手','高手','高手'];
     const rows = [0,3,6,10,15,21].map((at,i) => {
       const current = Math.min(5,s.stage)===i;
-      const gift = i ? `补 ${Game.supply({...s,stage:i-1})} 颗${i===2 || i===3 ? ' · 扩盘':''}` : '24 颗';
+      const gift = i ? `补 ${Game.supply({...s,stage:i-1})} 颗${i===2 || i===3 ? ' · 扩盘':''}` : states[0].bag.length+' 颗';
       return `<li class="${current?'here':s.stage>i?'past':''}"><span>${route[i]}</span><span>${i?at+' 次':'开局'}</span>
         <span>${gift}</span><span>${opponent ? rivalName({...s,stage:i===5?Math.max(s.stage,i):i}) : levelsAt[i]}</span></li>`;
     }).join('');
     modal(journeyName(s) + ' · ' + Campaign.stage(s.stage),
-      `<p>${s.daily || '种子 '+s.seed}　·　${starterName(s)}棋袋　·　${s.w} × ${s.h}</p>
+      festivalNote(s.daily)+`<p>${s.daily || '种子 '+s.seed}　·　${Festival.rule(s.daily)?.name || starterName(s)+'棋袋'}　·　${s.w} × ${s.h}</p>
       ${opponent?'<p class="opponent"><strong>白棋 · '+opponent[0]+' · '+levels[s.level][0]+'</strong>　'+opponent[1]+'</p>':''}
       <ol class="route-list"><li><span>境界</span><span>连五</span><span>补给</span><span>白棋</span></li>${rows}</ol>
       ${opponent?'<p>对手每过一境按攻势、截路、稳守轮换。听泉起升至标准，登峰起为高手。</p>':''}
@@ -1511,7 +1538,21 @@
   const todayBoard=()=>Standings.ordinary(Campaign.day());
   const rankBoard=()=>s.daily || todayBoard();
   const labelOf=board=>board==='journey'?'历史总榜':board===todayBoard()?'今日榜':board.startsWith('day:')?'往日榜':'每日同盘';
-  const compatible=new WeakMap(), posts=new WeakMap();
+  const compatible=new WeakMap(), posts=Submission.create(load,save);
+  const finishId=()=>[Date.now(),randomSeed(),randomSeed()].join('-');
+  // Only runs from before submission receipts were introduced may be
+  // reconciled with an existing public best. Never infer it for a new run.
+  function recognizeOldFinish(board) {
+    if(!s.over || !s.adventure || s.finishId || posts.get(s) || board!==rankBoard()) return;
+    const data=tables.get(board), mine=data?.mine;
+    if(!Standings.valid(mine) || mine.seed!==s.seed || mine.starter!==s.starter ||
+       mine.score!==s.score || mine.turn!==s.turn || mine.clears!==s.clears ||
+       mine.streak!==s.bestStreak) return;
+    s.finishId=finishId();
+    persist();
+    posts.remember(s,board);
+    refreshFinish();
+  }
   function eligible() {
     if(s.demo || s.intro || !s.adventure || !s.over || s.score<=0 || (s.daily && s.daily!==Campaign.day())) return false;
     if(!legacyRun()) return true;
@@ -1583,7 +1624,8 @@
         tables.read(id).catch(()=>null).then(()=>{
           if(lastSnapshot!==key) return;
           raceStrip();
-          if(id===rankBoard() && dlg.open && $('finishRank') && !posts.has(s)) {
+          recognizeOldFinish(id);
+          if(id===rankBoard() && dlg.open && $('finishRank') && !posts.get(s)) {
             const el=$('finishEstimate');
             if(el) el.textContent=tables.get(id)?.count?labelOf(id)+' · '+outlook(id):'';
           }
@@ -1613,15 +1655,28 @@
     return `<div class="rank-receipt ${crown?'crowned':''}"><b>${crown?icon('prize'):''}${lead} 第 ${mine.rank} 名</b>
       <small>${hints.join('　')}</small></div>`;
   }
+  function refreshFinish() {
+    const el=$('finishRank');
+    if(!dlg.open || !el || !s.over) return;
+    const focused=el.contains(document.activeElement);
+    el.innerHTML=finishRank();
+    const next=$('body').querySelector('[data-act=new]');
+    if(!next) return;
+    const primary=!eligible() || !posts.primary(s);
+    next.className=primary?'primary':'secondary';
+    if(focused) (primary?next:el.querySelector('[data-act=post]'))?.focus({preventScroll:true});
+  }
   function finishRank() {
     const info=posts.get(s), board=rankBoard();
-    const list=action('rank','在线排行');
+    const list=action('rank','在线排行')+(s.daily?action('week','七日论剑'):'');
     if(info?.pending) return '<p class="note">正在复盘核对成绩…</p>'+row(list);
-    if(!eligible()) return (s.daily && s.daily!==Campaign.day()?'<p class="note">往日同盘仅供练习，成绩保留在本机。</p>':'')+row(list);
-    if(info?.board===board && tables.get(board)?.mine) {
-      const text=receipt(tables.get(board),s.daily?null:tables.get('journey'),info.animate);
-      info.animate=false;
-      return text+row(action('rank','查看排行',true));
+    if(!eligible() && !info?.board) return (s.daily && s.daily!==Campaign.day()?'<p class="note">往日同盘仅供练习，成绩保留在本机。</p>':'')+row(list);
+    if(info?.removed) return '<p class="note">已撤下所选榜单的成绩。</p>'+
+      row(eligible()?action('post','重新提交'):'',list);
+    if(info?.board) {
+      const data=tables.get(info.board);
+      const text=data?.mine?receipt(data,s.daily?null:tables.get('journey'),false):'';
+      return '<p class="submitted">✓ 本局已提交</p>'+text+row(action('rank','查看排行'),s.daily?action('week','七日论剑'):'');
     }
     const tip=info?.error || (tables.get(board)?.count?labelOf(board)+' · '+outlook(board):'');
     return '<p id="finishEstimate" class="note">'+tip+'</p>'+row(action('post','提交成绩',true),list);
@@ -1630,55 +1685,63 @@
   // reviewing a finished run cannot publish it, even after withdrawal.
   function endOrPrompt() {
     const name=s.over && autoName();
-    if(name && eligible() && !posts.has(s)) publish(name,null);
+    if(name && eligible() && !posts.get(s)) publish(name,null);
     checkDialog();
   }
   async function publish(name,consent) {
     const run=s, manual=consent!==null, feedback=manual && $('feedback');
-    if(!eligible() || posts.get(run)?.pending) {
+    if(!eligible() || !posts.canPost(run)) {
       if(feedback) feedback.textContent=Rank.message(Error(run.daily?'day':'finish'));
       return;
     }
     const revision=load('autoRank',null)?.revision;
-    posts.set(run,{pending:true});
+    if(!run.finishId) { run.finishId=finishId();persist() }
+    posts.begin(run);
     try {
       const all=await Rank.submit(states.slice(),name);
       const data=run.daily?all:all.today;
       if(!Standings.valid(data?.mine) || !Standings.valid(all.mine)) throw Error('network');
       tables.remember(all);
       if(!run.daily) tables.remember(data);
-      const info={board:data.board,animate:true};
-      posts.set(run,info);
+      if(!posts.remember(run,data.board)) throw Error('network');
+      let notice='';
       if(manual) {
         save('nickname',name);
-        if(consent && revision===load('autoRank',null)?.revision && !setAuto(name)) info.notice='未能保存自动登榜设置';
+        if(consent && revision===load('autoRank',null)?.revision && !setAuto(name)) notice='未能保存自动登榜设置';
       }
       if(s!==run) return;
       raceStrip();
       const here=dlg.open && (manual?feedback.isConnected:$('finishRank'));
       if(here && data.changed && data.mine.rank===1 && data.board===todayBoard()) Sfx.play('rare');
       if(manual && here) {
-        info.animate=false;
-        leaderboard(data.board,data,receipt(data,run.daily?null:all,true)+(info.notice?'<p>'+info.notice+'</p>':''));
-      } else if(dlg.open && $('finishRank')) $('finishRank').innerHTML=finishRank();
+        leaderboard(data.board,data,'<p class="submitted">✓ 本局已提交</p>'+
+          receipt(data,run.daily?null:all,true)+(notice?'<p>'+notice+'</p>':''));
+      } else {
+        refreshFinish();
+        if(here && data.changed && data.mine.rank===1 && data.board===todayBoard()) {
+          const block=$('finishRank')?.querySelector('.rank-receipt');
+          if(block) block.outerHTML=receipt(data,all,true);
+        }
+      }
     } catch(err) {
       const error=Rank.message(err);
-      posts.set(run,{error});
+      if(!posts.get(run)?.pending) return;
+      posts.fail(run,error);
       if(manual && feedback.isConnected) {
         feedback.textContent=error;
         for(const el of $('body').querySelectorAll('input,[data-act=post]')) el.disabled=false;
-      } else if(s===run && dlg.open && $('finishRank')) $('finishRank').innerHTML=finishRank();
+      } else if(s===run) refreshFinish();
     }
   }
   function postScore() {
-    if (!eligible() || posts.get(s)?.pending) return leaderboard();
+    if (!eligible() || !posts.canPost(s)) return leaderboard();
     const prior = autoName() || load('nickname','');
     modal('提交成绩',`<p>${s.daily ? s.daily+' · 每日同盘' : '山海行 · 同时参加今日榜和历史总榜'}</p>
       <b class="big">${fmt(s.score)} 分</b><p>${s.turn} 手　连五 ${s.clears} 次　最长 ${Number(s.bestStreak||1)} 连击</p>
       <label class="nickname" for="nickname">公开昵称</label><input id="nickname" autocomplete="off" maxlength="12" placeholder="给自己取个棋名">
       <p id="feedback" role="status">1–12 个汉字、字母、数字、短横线或下划线。同榜重名自动加编号。请勿填写个人联系方式。</p>
       <label class="auto-rank"><input type="checkbox" id="autoRank" ${autoName()?'checked':''}>以后用此昵称自动登榜</label>
-      <p class="note">提交会公开昵称、成绩和开局，棋谱仅供服务器复算。勾选后，本浏览器今后完成山海行和当日同盘时会自动提交，可在排行关闭。各榜独立保留最佳成绩，可分别撤下。清除网站数据后无法管理原纪录。</p>`+
+      <p class="note">提交会公开昵称、成绩和开局，棋谱仅供服务器复算。每日同盘计入周榜，展示参赛天数、单日最高分和积分。勾选后，本浏览器今后完成山海行和当日同盘时会自动提交，可在排行关闭。各榜独立保留最佳成绩，可分别撤下。清除网站数据后无法管理原纪录。</p>`+
       row(action('back','取消'),action('post','确认登榜',true)),{back:backToPlay,post:()=>{
         const input=$('nickname'), feedback=$('feedback'), name=input.value.trim();
         if(!Rank.validName(name)) {feedback.textContent=Rank.message(Error('name'));input.focus();return}
@@ -1704,45 +1767,78 @@
     modal('登榜设置',(name?`<p>已开启自动登榜 · ${rankName(name)}</p>
       <p>本浏览器完成山海行或当日同盘时将自动提交。关闭后只可手动提交，已上榜的成绩可逐榜撤下。</p>`:
       '<p>当前只手动登榜。终局点「提交成绩」，勾选「以后用此昵称自动登榜」并成功提交，才会开启。</p>')+
-      '<p class="note" id="storageNote">山海行一次提交同时参加今日榜和历史总榜。每日同盘只进同盘榜。公开昵称、成绩和开局，棋谱只用来复盘核分。</p>'+
+      '<p class="note" id="storageNote">山海行一次提交同时参加今日榜和历史总榜。每日同盘同时计入七日论剑，周榜展示参赛天数、单日最高分和积分。公开昵称、成绩和开局，棋谱只用来复盘核分。</p>'+
       row(action('back','返回'),name?action('off','关闭自动登榜',true):''),{back,off:()=>{
         if(setAuto('')) leaderboard(board,null,'<p class="unlock">已关闭自动登榜</p>');
         else $('storageNote').textContent=Rank.message(Error('storage'));
       }});
   }
+  function weeklyPanel(data,start,today,actions) {
+    const ok=r=>Standings.valid(r) && Rank.splitName(r.name) && Number.isInteger(r.days) &&
+      r.days>=1 && r.days<=7 && r.used===Math.min(3,r.days) && Number.isSafeInteger(r.best);
+    const me=ok(data.mine)?data.mine:null;
+    const days=Standings.calendar(start,today,me);
+    const dates=days.map(({date,played,used,future},i)=>{
+      const act='weekday'+i;
+      if(!future) actions[act]=()=>leaderboard(date);
+      const label=future?'未开放':used?'计分':played?'已参加':date===today?'今日':'查看';
+      return `<button data-act="${act}" class="${used?'scored':played?'played':''}" ${future?'disabled':''}
+        aria-label="${date} ${label}"><small>${'一二三四五六日'[i]}</small><b>${date.slice(8)}</b><small>${label}</small></button>`;
+    }).join('');
+    const rivals=data.leaders.filter(ok).map(r=>{
+      const title=['魁首','榜眼','探花'][r.rank-1] || '';
+      return `<div class="rankitem week-row ${me?.rank===r.rank?'mine':''}">
+        <b>${r.rank}</b><span>${rankName(r.name,me?.rank===r.rank)}
+        <small>${title?'<em>'+title+'</em> · ':''}出战 ${r.days} 天 · 单日最高 ${fmt(r.best)}</small></span>
+        <b>${fmt(r.score)}</b></div>`;
+    }).join('');
+    const gap=me && Standings.valid(data.ahead)?' · '+distance(data.ahead.score-me.score,'上一名'):'';
+    const detail=me?`<div class="personal"><span>${rankName(me.name,true)}第 ${me.rank} 名　${fmt(me.score)} 分${gap}
+      <small>${me.used} 天计分 · 共 ${me.turn} 手</small></span></div>`:'';
+    return `<div class="weekhead"><b>七日论剑</b><span>${start.replaceAll('-','.')} — ${days[6].date.slice(5).replace('-','.')}</span></div>
+      <p class="note">每日同盘取最高 3 天相加，参加 1 天即可上榜。北京时间周一换榜。</p>
+      <div class="weekdays">${dates}</div>${detail}
+      <p class="note">${fmt(data.count)} 人上榜${data.count>30?' · 显示前 30 名':''}　·　同分比计分总手数，再比达成时间。</p>
+      ${rivals?'<div class="leaders">'+rivals+'</div>':'<p class="week-empty">这一周还没有同盘成绩</p>'}
+      <p class="note">点日期查看同盘榜或撤下该日成绩，周榜会随之重算。</p>`;
+  }
   async function leaderboard(board=todayBoard(),cached=null,message='') {
     if(busy) return;
-    const today=Campaign.day(), all=board==='journey', daily=!all && !board.startsWith('day:');
-    const date=all?'':daily?board:board.slice(4);
+    const today=Campaign.day(), all=board==='journey', weekly=board.startsWith('week:');
+    const daily=!all && !weekly && !board.startsWith('day:');
+    const date=all?'':daily?board:board.slice(weekly?5:4);
     if(!all && (!Campaign.isDay(date) || date>today)) return;
-    const past=!!date && date<today, yesterday=Standings.shift(today,-1);
-    const select=day=>leaderboard(daily?day:Standings.ordinary(day));
-    const tabs=`<div class="ranktabs"><button data-act="today" aria-pressed="${!daily&&!all}">今日榜</button>
+    const past=!!date && date<(weekly?Standings.monday(today):today), yesterday=Standings.shift(today,-1);
+    const select=day=>leaderboard(weekly?Standings.week(day):daily?day:Standings.ordinary(day));
+    const tabs=`<div class="ranktabs"><button data-act="today" aria-pressed="${!daily&&!all&&!weekly}">今日榜</button>
       <button data-act="all" aria-pressed="${all}">历史总榜</button>
-      <button data-act="day" aria-pressed="${daily}">每日同盘</button></div>
+      <button data-act="day" aria-pressed="${daily}">每日同盘</button>
+      <button data-act="week" aria-pressed="${weekly}">七日论剑</button></div>
       <div class="ranktools">${all?'<span>山海行 · 历史最佳</span>':`<input id="rankDate" aria-label="查看日期" type="date" value="${date}" max="${today}">
-      <button data-act="flip" class="textbtn">${past?'回今天':'看昨日'}</button>`}
+      <button data-act="flip" class="textbtn">${weekly?past?'回本周':'看上周':past?'回今天':'看昨日'}</button>`}
       <button data-act="settings" class="textbtn">自动登榜 · ${autoName()?'开':'关'}</button></div>`;
-    const controls={back:backToPlay,today:()=>leaderboard(),all:()=>leaderboard('journey'),day:()=>leaderboard(Campaign.day()),
-      flip:()=>select(past?Campaign.day():yesterday),settings:()=>autoSettings(board),
-      refresh:()=>leaderboard(!all && !past?(daily?Campaign.day():todayBoard()):board),post:postScore,
-      start:()=>journeyMenu(daily?Campaign.daily(date):null),share:()=>shareDialog(board),
-      withdraw:()=>modal('撤下我的成绩',`<p>将从${date?date+' ':''}${labelOf(board)}移除本机的成绩。其他榜单、当前棋局与本机纪录不变。${autoName()?'自动登榜仍开启，下一局结束时会再次提交。':''}</p>`+
+    const posted=!!posts.get(s)?.board;
+    const controls={back:posted?close:backToPlay,today:()=>leaderboard(),all:()=>leaderboard('journey'),day:()=>leaderboard(Campaign.day()),
+      week:()=>leaderboard(Standings.week(daily?date:Campaign.day())),
+      flip:()=>select(past?Campaign.day():weekly?Standings.shift(date,-7):yesterday),settings:()=>autoSettings(board),
+      refresh:()=>leaderboard(!all && !past?(weekly?Standings.week(Campaign.day()):daily?Campaign.day():todayBoard()):board),post:postScore,
+      start:()=>journeyMenu(weekly?Campaign.daily():daily?Campaign.daily(date):null),share:()=>shareDialog(board),
+      withdraw:()=>modal('撤下我的成绩',`<p>将从${date?date+' ':''}${labelOf(board)}移除本机的成绩。${daily?'七日论剑将按剩余日期重新计分。':'其他榜单不变。'}当前棋局和本机纪录保留。${autoName()?'自动登榜仍开启，下一局结束时会再次提交。':''}</p>`+
         row(action('no','取消'),action('yes','确认撤下',true))+'<p id="removal" role="status"></p>',
         {no:()=>leaderboard(board),yes:async()=>{
-          const status=$('removal'), btn=$('body').querySelector('[data-act=yes]');
+          const run=s, status=$('removal'), btn=$('body').querySelector('[data-act=yes]');
           btn.disabled=true;status.textContent='正在撤下…';
           try {
             const result=await Rank.withdraw(board);
-            tables.remember(result);raceStrip();
+            tables.remember(result);posts.withdraw(run,board);raceStrip();
             if(status.isConnected && dlg.open) leaderboard(board,result,'<p class="unlock">成绩已撤下</p>');
           } catch(err){status.textContent=Rank.message(err);btn.disabled=false}
         }})
     };
-    const post=eligible() && !posts.get(s)?.pending && !past && (s.daily?board===s.daily:!daily) && posts.get(s)?.board!==rankBoard();
+    const post=eligible() && posts.primary(s) && !weekly && !past && (s.daily?board===s.daily:!daily);
     modal('在线排行',tabs+`<div id="ranking" aria-live="polite"><p class="loading">载入榜单中…</p></div>`+
-      row(action('back','返回'),action('refresh','刷新'),post?action('post','提交成绩',true):
-        action('start',daily?past?'练习此盘':'挑战今日':'开始冒险',true)),controls);
+      row(action('back',posted?'回看棋盘':'返回',posted),action('refresh','刷新'),post?action('post','提交成绩',true):
+        action('start',weekly?'挑战今日':daily?past?'练习此盘':'挑战今日':'开始冒险',!posted)),controls);
     if(!all) $('rankDate').onchange=e=>{
       const day=e.target.value;
       if(Campaign.isDay(day) && day<=Campaign.day()) select(day);
@@ -1752,6 +1848,12 @@
     try {
       const result=cached||await tables.read(board,true);
       if(!area.isConnected || !dlg.open) return;
+      if(weekly) {
+        area.innerHTML=message+weeklyPanel(result,date,today,controls);
+        return;
+      }
+      recognizeOldFinish(board);
+      if(!posted && posts.get(s)?.board) return leaderboard(board,result,message);
       raceStrip();
       const mine=Rank.splitName(result.mine?.name) && Standings.valid(result.mine) ? result.mine : null;
       const leaders=result.leaders.filter(r=>Rank.splitName(r?.name) && Standings.valid(r) && [r.clears,r.seed].every(Number.isSafeInteger)
@@ -1764,11 +1866,12 @@
           <b>${r.rank}</b><span>${rankName(r.name,mine?.rank===r.rank)}<small>${crown?'<em>今日棋圣</em> · ':''}${Campaign.starters[r.starter].name}　${r.turn} 手 · 连五 ${r.clears} 次</small></span>
           <b>${fmt(r.score)}</b><i class="inspect"></i></button>`;
       }).join('');
-      const desc=daily?'同一开局 · 平衡棋袋':all?'山海行 · 所有日期':'山海行 · 北京时间当日提交';
+      const desc=daily?(Festival.rule(date)?.name||'同一开局 · 平衡棋袋'):all?'山海行 · 所有日期':'山海行 · 北京时间当日提交';
       const empty=past?'这天没有成绩':daily?'今天还没有人完成登榜':'等你来拿第一名';
       const hint=past?'可换个日期查看。':daily?'选择「挑战今日」，终局后提交成绩。':'完成山海行后提交，一次参加今日榜和历史总榜。';
       const preview=!s.over && !past && board===rankBoard() && s.adventure && s.score>0 && result.count;
       area.innerHTML=message+
+        (daily?'<button data-act="week" class="week-link">同盘成绩计入七日论剑　查看周榜 ›</button>':'')+
         `<p class="note">${desc}　·　${fmt(result.count)} 人上榜${result.count>30?' · 显示前 30 名':''}</p>`+
         (preview?'<p class="note">本局 · '+outlook(board)+'。以终局核分为准。</p>':'')+
         (mine?`<div class="personal"><span>${rankName(mine.name,true)}第 ${mine.rank} 名　${fmt(mine.score)} 分</span>${shareRank(board)?'<button data-act="share">分享</button>':''}<button data-act="withdraw">撤下</button></div>`:'')+
@@ -1785,11 +1888,11 @@
     const best=bestMove(Moments.list(states));
     const site = Campaign.shareSite(location.origin);
     const link = 'https://'+site + (s.intro ? '?tutorial=1' : Campaign.invitation(s));
-    const label = s.adventure ? journeyName(s) : s.intro ? '教学局' : '自由对局';
+    const label = s.adventure ? Festival.rule(s.daily)?.name || journeyName(s) : s.intro ? '教学局' : '自由对局';
     const title = '弈境 · ' + label;
     const ranking=shareRank(typeof board==='string'?board:null);
     const caption=InviteCard.rankText(s,ranking);
-    const body = [title+(s.daily?' '+s.daily:''),caption,
+    const body = [title+(s.daily?' '+s.daily:''),wardrobe.title() && '棋士 · '+wardrobe.title(),caption,
       fmt(s.score)+' 分　连五 '+s.clears+' 次　单手最高 '+fmt(s.peak||0)+' 分',
       best && best.points===s.peak && '第 '+best.turn+' 手 '+coord(best.i,best.w)+' · '+best.title,
       s.bestStreak>1 && '最长 '+Number(s.bestStreak)+' 连击',
@@ -1901,8 +2004,10 @@
     if (busy) return;
     save('seenVersion',Updates.version);
     versionLink.classList.remove('fresh');
-    modal('版本更新',Updates.html()+row(action('daily','每日同盘'),action('today','查看今日榜',true))+row(action('back',viaRules?'返回玩法':'返回棋局'),action('trace','两手回锋'),
-      action('show','结算演示')),{daily:()=>journeyMenu(Campaign.daily()),today:()=>leaderboard(),back:viaRules?rules:close,trace:()=>startDrill('trace'),show:()=>openShow('trace',true)});
+    modal('版本更新',Updates.html()+row(action('daily','每日同盘'),action('week','七日论剑',true))+
+      row(action('back',viaRules?'返回玩法':'返回棋局'),action('closet','棋士收藏')),
+      {daily:()=>journeyMenu(Campaign.daily()),week:()=>leaderboard(Standings.week(Campaign.day())),
+        back:viaRules?rules:close,closet:()=>closet(()=>updates(viaRules))});
   }
   versionLink.onclick=e=>{
     if(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -1911,7 +2016,7 @@
   function rules() {
     if (busy) return;
     modal('弈境 · 玩法',`<button class="release-link" data-act="updates">${icon('journal')}v${Updates.version} · 查看更新记录</button>
-    <button class="release-link show-link" data-act="show">${icon('spark')}结算演示</button><div class="preferences">
+    ${collectionLink(s)}<button class="release-link show-link" data-act="show">${icon('spark')}结算演示</button><div class="preferences">
       <label><input id="quick" type="checkbox" ${quick?'checked':''}><span>快节奏<small>缩短应手和结算动画</small></span></label>
       <label><input id="confirmMove" type="checkbox" ${confirmMove?'checked':''}><span>落子确认<small>先预览，再点原位落子</small></span></label>
     </div>
@@ -1942,9 +2047,9 @@
     <p><strong>连击</strong>　冒险和每日同盘中，连五后 3 手内再连五，额外加 25 分。保持连击，加分升为 50、75、100，此后每次加 100。最后计入，不参与翻倍。炼棋、选诀、白棋应手不消耗连击机会。</p>
     <p><strong>金脉与泉眼</strong>　黑棋连五经过金脉，每处加 100 基础分，经过泉眼，每处多回收 1 颗。触发后消失，过境会补充。白棋不消耗地形。</p>
     <p><strong>回收衰减</strong>　冒险到达 15、21、28 次连五后，从下一手起回收分别减少 1、2、3 颗，最低为零。连五 28 次后，每手回收还会限制在实际移除数减一以内。过境补给不受影响。</p>
-    <p><strong>棋袋</strong>　冒险单局连五 1、3、6 次，分别解锁流光、守势和长青。每日同盘固定平衡棋袋，按北京时间换盘，纪录保存在本机。</p>
+    <p><strong>棋袋</strong>　冒险单局连五 1、3、6 次，分别解锁流光、守势和长青。每日同盘按北京时间换盘，大家面对相同的奇局规则。点境界进度可重看开局提示。</p>
     </details><details class="manual"><summary>排行、复盘与白棋难度</summary>
-    <p><strong>在线排行</strong>　山海行终局提交，同时参加北京时间提交当天的今日榜和历史总榜。每日同盘单独排名。默认手动，首次勾选并提交成功后可自动登榜，点排行可关闭。局中名次按最近榜单估算，终局经服务器复盘后确认。同榜重名自动追加编号。各榜保留最佳，同分手数少者在前。可悔棋，服务器复盘最终走法。自由对局只记本机。超出 320 手或 400 个操作的棋局只在本地结算。</p>
+    <p><strong>在线排行</strong>　山海行终局提交，同时参加北京时间提交当天的今日榜和历史总榜。每日同盘单独排名，周一到周日取最高三天之和参加七日论剑。默认手动，首次勾选并提交成功后可自动登榜，点排行可关闭。局中名次按最近榜单估算，终局经服务器复盘后确认。同榜重名自动追加编号。各榜保留最佳，同分手数少者在前。可悔棋，服务器复盘最终走法。自由对局只记本机。超出 320 手或 400 个操作的棋局只在本地结算。</p>
     <p><strong>白棋难度</strong>　标准会提前拆双活三，冲四前先判断你能否抢先连五。高手还会推演清线后的棋形，防你借位做活四或同时威胁两条线。白棋只看公开局面，不看手牌和棋袋。自由对局可换难度「同盘重开」。点最高分查看棋手生涯。教学局固定为休闲，教学和试炼均不计入纪录。</p>
     ${supplyPlan()}${opponentNote()}
     <p><strong>手记</strong>　点棋盘下方的应手记录，查看最近 8 手。白棋没有合法位置时会自动跳过。</p>
@@ -1960,7 +2065,7 @@
     <p><strong>炼棋</strong>　可用手中两颗普通棋合成一颗特殊棋，不占回合，连五后恢复机会。试炼局使用固定棋谱，暂停成长和炼棋。</p>
     </details>
     <p class="note">默认轻点落子，长按可滑动预览，松开不落子。开启落子确认后，点别处可换预览位置。键盘用 1–3 选棋、方向键移动、回车直接落子。设置和进度保存在当前浏览器。</p>`+
-    row(action('close','继续下棋',true)),{updates:()=>updates(true),show:()=>openShow('plain',true),last:()=>startDrill('last'),link:()=>startDrill('link'),tide:()=>startDrill('tide'),skills:()=>startDrill('skills'),peak:()=>startDrill('peak'),chain:()=>startDrill('chain'),practice:()=>lockTrial(),demo:()=>newRun(Game.demo()),close});
+    row(action('close','继续下棋',true)),{closet:()=>closet(rules),updates:()=>updates(true),show:()=>openShow('plain',true),last:()=>startDrill('last'),link:()=>startDrill('link'),tide:()=>startDrill('tide'),skills:()=>startDrill('skills'),peak:()=>startDrill('peak'),chain:()=>startDrill('chain'),practice:()=>lockTrial(),demo:()=>newRun(Game.demo()),close});
     $('coach').onchange = e => {
       coach=e.target.checked;
       if (!coach && shapeNotice===lastNotice) lastNotice=null;
@@ -2120,10 +2225,10 @@
         row(action('again','再试一次',!success),action('back','返回棋局',success)),{again:()=>newRun(Game.demo()),back:returnToRun});
     } else if (s.over) {
       Sfx.play('over');
-      const mayPost=eligible();
+      const mayPost=eligible() && posts.primary(s);
       const items=Moments.list(states),top=bestMove(items);
       const summary = [s.goal && (s.score>s.goal?'超越目标 '+fmt(s.score-s.goal)+' 分':s.score===s.goal?'与目标同分':'距目标还差 '+fmt(s.goal-s.score)+' 分'),s.adventure && journeyName(s),s.adventure && Campaign.stage(s.stage),
-        s.daily,s.bestStreak > 1 && `最长 ${Number(s.bestStreak)} 连击`,`${s.turn} 手`, `连五 ${s.clears} 次`, `${s.lines} 条线`].filter(Boolean).join(' · ');
+        s.daily,Festival.rule(s.daily)?.name,s.bestStreak > 1 && `最长 ${Number(s.bestStreak)} 连击`,`${s.turn} 手`, `连五 ${s.clears} 次`, `${s.lines} 条线`].filter(Boolean).join(' · ');
       const automatic=[1,2].includes(s.autoTurns) ? s.autoTurns : 0;
       modal(s.over === 'empty' ? '余子已尽' : '无处落子',
         `<b class="big">${s.score.toLocaleString('en-US')} 分</b><p>${summary} · 种子 ${s.seed}</p>`+
@@ -2134,8 +2239,8 @@
           '<p class="note">旧局无法按新版规则复盘，成绩保留在本机。同局重试可挑战新版。</p>' : opponentNote())+
         (s.adventure ? '<div id="finishRank" role="status">'+finishRank()+'</div>' : '')+
         row(action('same','同局重试'),action('share','分享战绩'),action('new','新一局',!mayPost))+
-        Recap.html(states)+bestLink(top)+pastChoices() + (s.adventure ? collection() : '') + row(action('close','回看棋盘')),
-        {career:()=>careerPanel(Journey.mode(s),checkDialog),best:()=>review(items,top,checkDialog),same:retryRun,new:restart,post:postScore,rank:()=>leaderboard(rankBoard()),share:shareDialog,close});
+        (s.adventure?collectionLink(s):'')+Recap.html(states)+bestLink(top)+pastChoices() + (s.adventure ? collection() : '') + row(action('close','回看棋盘')),
+        {week:()=>leaderboard(Standings.week(s.daily)),closet:()=>closet(checkDialog),career:()=>careerPanel(Journey.mode(s),checkDialog),best:()=>review(items,top,checkDialog),same:retryRun,new:restart,post:postScore,rank:()=>leaderboard(rankBoard()),share:shareDialog,close});
       if (!s.intro && typeof s.landmark==='string' && s.landmark) {
         $('landmark').textContent=s.landmark;
         $('landmark').classList.add('surpassed');
@@ -2444,14 +2549,22 @@
     showReady(gallery.item);playShow();
   };
 
+  // Carry existing, completed career milestones forward without inventing
+  // online scores or retroactively submitting anything.
+  for(const id of ['adventure','daily']) {
+    const b=career.best(id);
+    if(b) wardrobe.record({...b,adventure:true,daily:id==='daily',bestStreak:b.streak,over:'empty'});
+  }
+  if(s.over) wardrobe.record(s);
+  wardrobe.apply();
   sound();render();
   // A shared position only opens a prompt. Refresh should resume the run.
   const params = new URLSearchParams(location.search);
   const request = Campaign.fromQuery(params);
   const updatesLink=params.get('updates')==='1';
-  const careerLink=params.get('career')==='1';
+  const careerLink=params.get('career')==='1', kitLink=params.get('wardrobe')==='1';
   const demoLink = ['1','lock','peak','chain','borrow','skills','link','tide','last','trace','spirit','epic'].includes(params.get('tutorial'));
-  const rankLink = ['journey','daily','today','yesterday'].includes(params.get('rank'));
+  const rankLink = ['journey','daily','today','yesterday','week'].includes(params.get('rank'));
   if(params.has('highlight')) {
     const scene=HighlightLink.decode(params.get('highlight'));
     if(scene) openShow('personal',true,scene);
@@ -2462,19 +2575,20 @@
     }
   }
   else if(scenes.some(x=>x.id===params.get('showcase'))) openShow(params.get('showcase'));
-  else if (request || demoLink || params.get('mode')==='adventure' || rankLink || updatesLink || careerLink) {
+  else if (request || demoLink || params.get('mode')==='adventure' || rankLink || updatesLink || careerLink || kitLink) {
     if (request?.adventure) journeyMenu(request);
     else if (request) classicMenu(request);
     else if (demoLink && params.get('tutorial')==='lock') lockTrial();
     else if (demoLink && params.get('tutorial')==='borrow') newRun(Game.demo());
     else if (demoLink && params.get('tutorial')!=='1') startDrill(params.get('tutorial'));
     else if (demoLink) tutorialMenu();
-    else if (rankLink) leaderboard({daily:Campaign.day(),journey:'journey',today:todayBoard(),
+    else if (rankLink) leaderboard({daily:Campaign.day(),week:Standings.week(Campaign.day()),journey:'journey',today:todayBoard(),
       yesterday:Standings.ordinary(Standings.shift(Campaign.day(),-1))}[params.get('rank')]);
     else if (updatesLink) updates();
+    else if (kitLink) closet();
     else if (careerLink) careerPanel();
     else journeyMenu();
-    for (const key of ['seed','level','mode','daily','starter','tutorial','goal','rank','updates','career']) params.delete(key);
+    for (const key of ['seed','level','mode','daily','starter','tutorial','goal','rank','updates','career','wardrobe']) params.delete(key);
     try {
       history.replaceState(null, '', location.pathname + (params.size ? '?' + params : '') + location.hash);
     } catch { /* Local files can disallow History API changes. */ }

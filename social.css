@@ -114,3 +114,41 @@
   #duel.race:not([hidden]){gap:2px}
   #duel.race button{min-height:30px;padding:2px 0}
 }
+
+#dialog .submitted{color:#a9efcf;font-size:15px;text-align:center;margin:12px 0 0}
+
+/* Daily formations and the Monday–Sunday challenge. */
+.festival-note{background:linear-gradient(115deg,#3154469c,#0a2d2d);border:1px solid #91c6ac66;border-radius:9px;margin:10px 0;padding:13px 15px}
+.festival-note>small{display:inline-block;border-radius:4px;background:#9c523d;color:#ffefd1;letter-spacing:.08em;padding:3px 5px;margin-right:9px;font-size:12px;vertical-align:2px}
+.festival-note b,.weekhead b{font:600 19px var(--serif);color:#ffdfa4}
+#dialog .festival-note p{font-size:15px;line-height:1.55;margin:8px 0 0}
+#dialog .festival-note .tip{font-size:13px;color:#afe4cf}
+.tomorrow summary,.week-link{color:#f7d295;font-size:14px;cursor:pointer}
+.tomorrow summary{padding:10px 2px}
+.week-link{padding:6px 2px;text-align:left}
+.week-link:hover,.tomorrow summary:hover{color:#fff2d9}
+.weekhead{display:flex;align-items:baseline;justify-content:space-between;gap:6px;margin:9px 0 0;flex-wrap:wrap}
+.weekhead span{color:#cbe5d8;font-size:13px}
+.weekdays{display:grid;gap:4px;grid-template-columns:repeat(7,minmax(0,1fr));margin:11px 0}
+.weekdays button{flex-direction:column;border:1px solid #90beac42;background:#061c2066;gap:4px;min-width:0;padding:6px 0;font-variant-numeric:tabular-nums;color:#c9dfd6}
+.weekdays button.played{background:#32645b}
+.weekdays button.scored{border-color:#edbe7a9c;background:linear-gradient(150deg,#96663463,#66412536);color:#ffdd99}
+.weekdays button:enabled:hover{background:#4e7269}
+.weekdays small{font-size:12px;line-height:1.3}
+.weekdays b{font:600 18px/1.2 Georgia,serif}
+.week-row{grid-template-columns:24px minmax(0,1fr) auto;padding-right:8px;align-items:center}
+.week-row:hover{background:transparent}
+.personal small{color:#bbd4cd;display:block;margin-top:3px}
+.week-empty{padding:25px 0;text-align:center}
+@media(max-width:420px){
+  .ranktabs button{font-size:13px;padding-inline:0}
+  .weekdays{gap:2px}
+  .weekdays small{font-size:11px}
+  .week-row b{font-size:16px}
+  .week-row small{white-space:normal}
+  .weekhead b{font-size:17px}
+}
+@media(max-width:349px){
+  .ranktabs button{font-size:12px}
+  .weekhead span{font-size:12px}
+}

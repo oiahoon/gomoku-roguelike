@@ -3,6 +3,16 @@ const Standings = (() => {
   'use strict';
   const ordinary = day => 'day:'+day;
   const shift = (day,offset) => new Date(Date.parse(day)+offset*86400000).toISOString().slice(0,10);
+  const monday = day => shift(day,-((new Date(day).getUTCDay()+6)%7));
+  const week = day => 'week:'+monday(day);
+  function calendar(start,today,mine) {
+    const played=new Set(Array.isArray(mine?.played)?mine.played:[]);
+    const used=new Set(Array.isArray(mine?.dates)?mine.dates:[]);
+    return Array.from({length:7},(_,i)=>{
+      const date=shift(start,i), future=date>today;
+      return {date,future,played:!future && played.has(date),used:!future && used.has(date)};
+    });
+  }
   const positive = n => Number.isSafeInteger(n) && n>0;
   const valid = r => r && positive(r.rank) && positive(r.score) && positive(r.turn);
   const better = (a,b) => a.score>b.score || (a.score===b.score && a.turn<b.turn);
@@ -52,6 +62,6 @@ const Standings = (() => {
     }
     return {read,remember,get:board=>map.get(board)?.table};
   }
-  return Object.freeze({ordinary,shift,estimate,valid,gain,cache});
+  return Object.freeze({ordinary,shift,monday,week,calendar,estimate,valid,gain,cache});
 })();
 if (typeof module!=='undefined' && module.exports) module.exports=Standings;

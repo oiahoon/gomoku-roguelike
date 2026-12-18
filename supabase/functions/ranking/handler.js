@@ -36,6 +36,12 @@ const rankingHandler = (() => {
       changed,count,previousRank:previousRank??null,
       ahead:ahead?{score:ahead.score,turn:ahead.turn,rank:ahead.rank}:null};
   }
+  const weekRow=({name,score,rank,turn,days,used,best})=>({name,score,rank,turn,days,used,best});
+  function weeklyBoard({board,leaders,mine,count,ahead}) {
+    return {board,leaders:leaders.map(weekRow),count,
+      mine:mine?{...weekRow(mine),dates:mine.dates,played:mine.played}:null,
+      ahead:ahead?{score:ahead.score,turn:ahead.turn,rank:ahead.rank}:null};
+  }
   return async function handle(req) {
     const origin = req.headers.get('origin') || '';
     const headers = {'Content-Type':'application/json; charset=UTF-8','Cache-Control':'no-store','Vary':'Origin',
@@ -65,12 +71,20 @@ const rankingHandler = (() => {
     if (!['list','submit','withdraw'].includes(d?.op) || typeof d.board!=='string' ||
       typeof d.token!=='string' || !/^[a-f0-9]{64}$/.test(d.token)) return fail(400,'input');
     const datedAdventure=d.board.startsWith('day:');
-    const date=datedAdventure?d.board.slice(4):d.board;
+    const weekly=d.board.startsWith('week:');
+    const date=datedAdventure?d.board.slice(4):weekly?d.board.slice(5):d.board;
+    if (weekly && (d.op!=='list' || new Date(date).getUTCDay()!==1)) return fail(400,'input');
     if (d.board!=='journey' && (!validDate(date) || date>today || (datedAdventure && d.op==='submit')))
       return fail(400,'input');
     let entry = null;
     const player = await sha('yijing.player.'+d.token);
     try {
+      if (weekly) {
+        const result=await rpc('yijing_week',{b:d.board,p:player});
+        if (result?.error==='day') return fail(400,'day');
+        if (result?.board!==d.board) return fail(503,'unavailable');
+        return send(200,weeklyBoard(result));
+      }
       if (d.op!=='list') {
         const ip = (req.headers.get('x-forwarded-for')||'local').split(',')[0].trim();
         const k = await sha('network.'+today+'.'+ip);

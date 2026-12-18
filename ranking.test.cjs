@@ -35,6 +35,7 @@ function fixture({now=midnight,limit=0,unavailable=false,legacy=false,rankResult
       calls.push({url,method:init.method,headers:init.headers,args});
       if (unavailable) return new Response('internal error',{status:500});
       if (url.endsWith('/yijing_allowed')) return Response.json(args.ceiling !== limit);
+      if (url.endsWith('/yijing_week') && rankResult) return Response.json(rankResult);
       if (!url.endsWith('/yijing_rank_v2')) throw Error('Unexpected RPC');
       if (rankResult) return Response.json(rankResult);
       const row = args.entry && {...args.entry,rank:1};
@@ -336,4 +337,43 @@ test('ranking rejects v1.10 totals and accepts only current scores for the same 
     assert.equal((await request({...journey,seed,score:score+1,moves})).status,422);
     assert.equal(calls.filter(c=>c.url.endsWith('/yijing_rank_v2')).length,1);
   }
+});
+
+test('week summaries are read only, use Monday and reject future or impossible dates',async()=>{
+  const board='week:2026-12-14';
+  const {request,calls}=fixture();
+  for(const bad of ['week:2026-12-21','week:2026-12-15','week:2026-02-30','week:2001-01-01x','week:']) {
+    assert.equal((await request({op:'list',token,board:bad})).status,400);
+  }
+  for(const op of ['submit','withdraw']) assert.equal((await request({...journey,op,board})).status,400);
+  assert.equal(calls.length,0);
+});
+test('weekly RPC only exposes participation dates to the matching browser',async()=>{
+  const board='week:2026-12-14';
+  const row={rank:1,name:'春山',score:5600,turn:68,best:3900,used:2,days:2};
+  const dates=['2026-12-14','2026-12-16'];
+  const mine={...row,player,dates,played:dates};
+  const {request,calls}=fixture({rankResult:{board,leaders:[mine],count:1,mine,ahead:null}});
+  const {status,body}=await request({op:'list',board,token});
+  assert.equal(status,200);
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].url,'https://rpc.invalid/rest/v1/rpc/yijing_week');
+  assert.deepEqual(calls[0].args,{b:board,p:player});
+  assert.deepEqual(body.leaders,[row]);
+  assert.deepEqual(body.mine,{...row,dates,played:dates});
+  assert(!JSON.stringify(body).includes(player));
+});
+
+test('first festival day replays the shared opening and cannot transfer its gains to the main board',async()=>{
+  const now=Date.parse('2026-12-18T16:00:00Z');
+  const {request,calls}=fixture({now});
+  const game={...daily,board:'2026-12-19',seed:20261219,score:3530,
+    moves:'202o1c3c416u212o2l1f363r6x1c3c416u1k2i0i2o2n2u2r6x1c2o3c0p6u1d1g2m0v1v0d1s141p36303r2u3f'};
+  const res=await request(game);
+  assert.equal(res.status,200);
+  assert.equal(res.body.mine.turn,39);
+  assert.equal(res.body.mine.score,3530);
+  const forged=await request({...game,board:'journey',daily:game.board});
+  assert.equal(forged.status,422);
+  assert.equal(calls.filter(c=>c.url.endsWith('/yijing_rank_v2')).length,1);
 });
