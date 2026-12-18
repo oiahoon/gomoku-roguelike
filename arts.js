@@ -42,7 +42,7 @@ const Arts = (() => {
   function preview(s,b) {
     const out = {traceBonus:0,traceHit:null,duetBonus:0,duets:[]};
     if (!s.adventure || !(s.rulesVersion>=20) || s.intro || !b.lines.length ||
-        (s.demo && !['trace','duet','epic'].includes(s.drill))) return out;
+        (s.demo && !['trace','duet','epic','harmony'].includes(s.drill))) return out;
     // trace.points excludes the last trace bonus, avoiding recursive carry.
     const hit = crossing(s.trace,b);
     if (hit) {

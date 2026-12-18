@@ -21,7 +21,7 @@ const HighlightLink = (() => {
       let moves=R.encode(prefix);
       // In the live UI an upgrade replaces the placement checkpoint.
       // Replay emits the placement and that upgrade as two actions.
-      if (parseInt(moves.slice(-2),36)>=246) moves=moves.slice(0,-2);
+      if (R.isReward(parseInt(moves.slice(-2),36))) moves=moves.slice(0,-2);
       // Ordinary games can have a date-shaped seed too. Use a distinct
       // opening marker to avoid changing any pre-festival replay links.
       return [version,F.rule(daily)?'f':starters.indexOf(starter),seed.toString(36),moves].join('.');

@@ -4,7 +4,7 @@ const Omens = (() => {
   'use strict';
   const names = Object.freeze({meteor:'流星雨',twins:'双生',tide:'潮汐'});
   const enabled = s => s.adventure && s.rulesVersion>=23 && !s.intro &&
-    (!s.demo || s.drill==='omen');
+    (!s.demo || s.drill==='omen' || s.drill==='harmony');
   function describe(o) {
     if (o?.kind==='meteor') return '同一条线连到 1、2、3 颗星，分别加 100、300、800 分。';
     if (o?.kind==='twins') return o.charged ? '连五经过亮起的另一点，额外加 300 分。' :
