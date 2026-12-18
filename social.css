@@ -54,9 +54,9 @@
 #manual summary{font-size:14px}
 @media(max-width:860px){
   #duel{grid-area:duel;margin:0;line-height:1.4;padding:0 0 3px;font-size:13px;width:100%}
-  body:has(#duel:not([hidden])) main{grid-template-areas:"points" "duel" "skills" "arena" "notice" "hand" "actions";grid-template-rows:repeat(7,auto)}
-  body.journey:has(#duel:not([hidden])) main{grid-template-areas:"points" "duel" "route" "skills" "arena" "notice" "hand" "actions";grid-template-rows:repeat(8,auto)}
-  body.journey:has(#duel:not([hidden])){--size:min(92vw,clamp(266px,calc(100svh - 461px),510px))}
+  body:not(.showtime):has(#duel:not([hidden])) main{grid-template-areas:"points" "duel" "skills" "arena" "notice" "hand" "actions";grid-template-rows:repeat(7,auto)}
+  body.journey:not(.showtime):has(#duel:not([hidden])) main{grid-template-areas:"points" "duel" "route" "skills" "arena" "notice" "hand" "actions";grid-template-rows:repeat(8,auto)}
+  body.journey:not(.showtime):has(#duel:not([hidden])){--size:min(92vw,clamp(266px,calc(100svh - 461px),510px))}
 }
 @media(max-width:600px){
   header #invite{padding:3px;width:38px}

@@ -8,6 +8,11 @@ const Replay = (() => {
   const fusions = ['gold','lock','temp'], edges = ['N','E','S','W'];
   const FUSE = 243, SKILL = 246, GOLD = 249, EDGE = 250, TEMP = 254;
   const TEMP_DRAW = TEMP + 81; // Beyond the largest legal board index.
+  // Preserve all existing tokens. Each new reward still takes a single
+  // token, including the choice to risk a particular offered skill.
+  const sites = ['inscribe','mine','well'], SITE = TEMP_DRAW + 1;
+  const RISK = SITE + sites.length * 81, LEGEND = RISK + 3;
+  const isReward = code => Number.isInteger(code) && code>=SKILL && code<=LEGEND;
   const maxTurns = 320, maxActions = 400;
   const token = n => n.toString(36).padStart(2,'0');
   function initial({seed, starter},daily) {
@@ -29,8 +34,17 @@ const Replay = (() => {
     if (code < GOLD) return G.upgrade(s, G.offers(s)[code - SKILL]);
     if (code === GOLD) return G.upgrade(s, 'gold');
     if (code < TEMP) return G.upgrade(s, 'edge', edges[code - EDGE]);
+    if (code < TEMP_DRAW) return G.upgrade(s, 'temp', code - TEMP);
     if (code === TEMP_DRAW) return G.upgrade(s, 'temp');
-    return G.upgrade(s, 'temp', code - TEMP);
+    if (code < RISK) {
+      const n = code - SITE;
+      return G.upgrade(s, sites[Math.floor(n / 81)], n % 81);
+    }
+    if (code < LEGEND) {
+      const skill = s.clears===3 && G.offers(s)[code - RISK];
+      return skill ? G.upgrade(s, skill, 'risk') : null;
+    }
+    return code===LEGEND ? G.upgrade(s, 'legend') : null;
   }
   function verify(input) {
     const moves = input?.moves;
@@ -57,10 +71,23 @@ const Replay = (() => {
   // complete state so choosing the wrong slot cannot silently change a replay.
   const layers = ['trace','echoes','spirit','omen'];
   function matches(s, saved) {
-    return s && saved?.adventure && (!(saved.rulesVersion>=20) || layers.every(k=>JSON.stringify(s[k])===JSON.stringify(saved[k]))) && fields.every(k => s[k] === saved[k]) &&
+    return s && saved?.adventure && JSON.stringify(s.path)===JSON.stringify(saved.path) &&
+      (!(saved.rulesVersion>=20) || layers.every(k=>JSON.stringify(s[k])===JSON.stringify(saved[k]))) && fields.every(k => s[k] === saved[k]) &&
       arrays.every(k => s[k].length === saved[k]?.length && s[k].every((v,i) => v === saved[k][i]));
   }
   function rewardCode(s, saved) {
+    // A previous path choice persists through later ordinary rewards.
+    // Its turn identifies which placement actually made the choice.
+    const last=saved.path?.last;
+    if (last?.turn===s.turn) {
+      if (last.kind==='legend') return LEGEND;
+      if (last.kind==='risk') {
+        const index=G.offers(s).indexOf(last.target);
+        return index<0 ? -1 : RISK+index;
+      }
+      const site=sites.indexOf(last.kind), i=last.target;
+      return site>=0 && Number.isInteger(i) && i>=0 && i<s.board.length ? SITE+81*site+i : -1;
+    }
     const index = G.offers(s).indexOf(saved.skills.at(-1));
     if (index >= 0) return SKILL + index;
     const kind = saved.upgrades.at(-1);
@@ -116,6 +143,6 @@ const Replay = (() => {
     if (moves.length > 2*maxActions) throw Error('Replay too long');
     return moves;
   }
-  return Object.freeze({encode,verify,step,maxTurns,maxActions});
+  return Object.freeze({encode,verify,step,isReward,maxTurns,maxActions});
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Replay;

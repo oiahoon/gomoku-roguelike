@@ -3,15 +3,19 @@
 const Bloom = (() => {
   'use strict';
   const fmt = n => n.toLocaleString('en-US');
+  const marked = e => ['inscribe','risk','legend'].includes(e.tag);
   function timeline(plan, award, {quick=false,reduce=false,slow=false,record=false}={}) {
     const tone=award.tone || 'clear';
+    const marks=plan.steps.filter(marked);
+    const motif=marks.length>1?'harmony':marks[0]?.tag;
+    const rare=motif==='harmony' || motif==='legend';
     const stones=plan.steps.filter(e=>e.kind==='stone').length;
     const tier=record || plan.total>=2000 ? 5 : plan.total>=1000 ? 4 :
-      award.tone || plan.multiplier>=4 ? 3 : plan.steps.length>stones || plan.forge ||
+      rare || award.tone || plan.multiplier>=4 ? 3 : plan.steps.length>stones || plan.forge ||
       plan.returns.some(g=>g.skill) ? 2 : 1;
     const title=award.title, epic=plan.total>=10000;
     const items=[], cues=[];
-    if(reduce) return {tone,tier,title,items,cues:[{kind:'final',at:0,tone}],duration:520,final:0,still:true};
+    if(reduce) return {tone,tier,title,motif,items,cues:[{kind:'final',at:0,tone}],duration:520,final:0,still:true};
     const speed=quick ? .53 : slow ? 2.25 : 1;
     let t=0;
     const moves=plan.steps.map((step,k)=>{
@@ -32,7 +36,7 @@ const Bloom = (() => {
       cues.push({kind:step.kind,at,value:step.value,tone,tag:step.tag});
     }
     items.push({kind:'final',at:beat(final)});
-    cues.push({kind:'final',at:beat(final),tone:tier===5?'peak':tone});
+    cues.push({kind:'final',at:beat(final),tone:tier===5 || rare?'peak':tone});
     const flight=beat(tier>2?305:245);
     const spread=Math.min(228,Math.max(0,plan.returned-1)*51);
     let index=0;
@@ -47,7 +51,7 @@ const Bloom = (() => {
     }
     items.sort((a,b)=>a.at-b.at);
     const duration=Math.max(beat(final+(epic?1040:[0,401,455,495,548,596][tier])),items.at(-1).at+beat(65));
-    return {tone,tier,title,items,cues,final:beat(final),duration,flight,speed};
+    return {tone,tier,title,motif,items,cues,final:beat(final),duration,flight,speed};
   }
 
   // Place the ribbon in the less crowded half, favouring the winning point.
@@ -96,6 +100,7 @@ const Bloom = (() => {
     const bank=before.bag.length-1;
     const root=node(host,'div','bloom');
     if(plan.total>=10000) root.classList.add('epic');
+    if(clock.motif) root.dataset.motif=clock.motif;
     root.dataset.tier=tier;
     root.dataset.tone=tone;
     root.style.setProperty('--rate',speed);
@@ -122,7 +127,7 @@ const Bloom = (() => {
       text(card.gain,fmt(e.total));
     };
     const gains=()=>[b.spiritHit?.awake && Spirit.forms[b.spiritHit.form].name+'觉醒','回收 '+plan.returned+' 颗',plan.forge && '流金 · 翻倍棋',plan.decay && '衰减 −'+plan.decay,
-      plan.greed && '贪狼 −1'].filter(Boolean).join(' · ');
+      plan.reclaimed && '取回押子 +1',plan.greed && '贪狼 −1'].filter(Boolean).join(' · ');
     function light(id) {
       if(!id || lights.has(id)) return;
       lights.add(id);
@@ -169,6 +174,18 @@ const Bloom = (() => {
           {opacity:.95,offset:.72,left:x+'%',top:y+'%',transform:'translate(-50%,-50%) scale(.65)'},
           {opacity:0,left:x+'%',top:y+'%',transform:'translate(-50%,-50%) scale(2.3)'}],385);
       }
+    }
+    // Stamp each contributing stone in place. The final nested seals turn
+    // in opposite directions around the winning point on a stacked payout.
+    function stamp(i,kind,closing=false) {
+      const seal=node(root,'i','bloom-seal '+kind);
+      pos(seal,xy(i));
+      const turn=closing?-1:1;
+      const pose=(size,angle)=>'translate(-50%,-50%) rotate('+(turn*angle)+'deg) scale('+size+')';
+      animate(seal,[{opacity:0,transform:pose(.36,0)},
+        {opacity:1,offset:.27,transform:pose(.86,38)},
+        {opacity:.9,offset:.52,transform:pose(1,45)},
+        {opacity:0,transform:pose(closing?2.2:1.45,69)}],closing?415:310);
     }
     function burst() {
       // Carry the result to the score, then bank the recovered stones in
@@ -232,6 +249,7 @@ const Bloom = (() => {
       }
       if(e.kind==='final') {
         root.classList.add('paid');
+        if(clock.motif==='harmony' || clock.motif==='legend') stamp(b.i,clock.motif,true);
         if(b.spiritHit?.awake) converge([b.spiritHit.i],b.spiritHit.i,'spirit');
         if(plan.total>=10000) for(let n=0;n<3;n++) {
           const wave=node(root,'i','bloom-wave');
@@ -260,6 +278,7 @@ const Bloom = (() => {
         if(e.tag==='trace') converge(b.traceHit.line,e.i,'trace');
         if(e.tag==='omen') converge(before.omen.marks.filter(i=>ids.includes(i)),b.i,'omen');
         if(e.tag==='spirit') converge([e.i],b.i,'spirit');
+        if(marked(e)) stamp(e.i,e.tag);
         for(const id of e.skills||[]) {
           lights.delete(id);
           light(id);
@@ -275,8 +294,9 @@ const Bloom = (() => {
     // on visibility change and keep an independent deadline for suspended RAF.
     const finish=()=>{
       text(score,fmt(before.score+plan.total));
-      text(stock,String(bank+plan.returned));
-      stock.classList.toggle('low',bank+plan.returned<=5);
+      const balance=bank+plan.returned+(plan.reclaimed||0);
+      text(stock,String(balance));
+      stock.classList.toggle('low',balance<=5);
       text(clears,String(before.clears+1));
     };
     const interrupt=()=>done?.(true);

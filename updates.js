@@ -1,8 +1,13 @@
 // Newest first. Version links, the dialog and cache-key checks share this entry.
 const Updates = (() => {
   'use strict';
-  const version = '1.20.0';
+  const version = '1.25.0';
   const past = [
+    ['1.24.0','传奇棋诀','叠金、纵横与归潮在第 5、8、12 次连五时有机会现身，每局最多选一门。'],
+    ['1.23.0','移山造景','第 4 次连五可亲自选点布金脉或引泉眼。'],
+    ['1.22.0','画龙点睛','第 2 次连五可选一颗在场黑棋，两次参与连五分别加 60、180 分。'],
+    ['1.21.0','山间奇遇','第 3 次连五时可押 1 颗普通棋，6 手内完成奇遇，取回押子并获得额外分数。'],
+    ['1.20.0','七日论剑','每周汇总每日同盘最高三天，参加一天也可上榜。'],
     ['1.19.0','棋士收藏','用既有生涯或新终局解锁棋盘、棋子和称号，可分开搭配。'],
     ['1.18.0','每日奇局','每日同盘新增六种特殊开局，棋谱和高光回放按日期还原。'],
     ['1.17.1','登榜回执','提交后回到棋盘，结算页记住成功状态并突出新一局。'],
@@ -29,11 +34,12 @@ const Updates = (() => {
     const history=past.map(([v,title,detail])=>
       '<div><b>v'+v+'　'+title+'</b><p>'+detail+'</p></div>').join('');
     return '<section class="release"><div class="release-head"><b>v'+version+'</b>当前版本</div>'+
-      '<h3>七日论剑</h3><p>这一周，选三天打出你的好棋。</p></section>'+
-      '<div class="changes"><p><strong>每周一榜</strong>　每日同盘提交后自动参赛。周一至周日取最高三天相加，玩一天也能上榜。</p>'+
-      '<p><strong>每日奇局</strong>　12 月 19 日起，每天轮换一种开局。试试穿过两座金脉，或借天元的永恒棋连收两线。</p>'+
-      '<p><strong>棋士收藏</strong>　用本机生涯纪录和终局成就解锁六套棋盘、棋子与称号。可自由搭配，不影响得分。</p>'+
-      '<p><strong>提交后安心再战</strong>　上榜后可直接回看棋盘，重新打开结算页时会优先推荐新一局。</p></div>'+
+      '<h3>山海同鸣</h3><p>点一颗棋，造一处景，等它们在同一手兑现。</p></section>'+
+      '<div class="changes"><p><strong>第 2 次连五</strong>　点一颗黑棋，首次连五留场加 60 分，再连五化龙加 180 分。</p>'+
+      '<p><strong>第 3 次连五</strong>　自选奇遇。押一颗普通棋，6 手内完成目标，取回押子并加 260～400 分。</p>'+
+      '<p><strong>第 4 次连五</strong>　亲手布金脉或引泉眼，选好位置，下一手就能用。</p>'+
+      '<p><strong>第 5、8、12 次连五</strong>　有机会遇到传奇棋诀。每局限选一门，最多触发 3 手。</p>'+
+      '<p><strong>山海同鸣</strong>　点睛、奇遇、传奇同一手触发至少两项，解锁专属结算。试试下面的两手试炼，原局会保留。</p></div>'+
       '<details class="past"><summary>往期更新</summary>'+history+'</details>';
   }
   return Object.freeze({version,html});

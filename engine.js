@@ -6,6 +6,7 @@ const Game = (() => {
   const A = typeof Arts !== 'undefined' ? Arts : require('./arts.js');
   const S = typeof Spirit !== 'undefined' ? Spirit : require('./spirit.js');
   const O = typeof Omens !== 'undefined' ? Omens : require('./omens.js');
+  const P = typeof Paths !== 'undefined' ? Paths : require('./paths.js');
   const same = (s,i,j) => S.same(s,i,j);
   const AXES = [[1, 0], [0, 1], [1, 1], [1, -1]];
   const EDGES = ['N', 'E', 'S', 'W'];
@@ -183,7 +184,7 @@ const Game = (() => {
     // Echo keeps the new ordinary pivot as ordinary. It can be removed
     // on a later clear, so a chain of pivots never creates permanent stones.
     const echo = type === 'normal' && owned.includes('echo');
-    const removed = hits.filter(j => !retained(j) && !(echo && j === i));
+    const removed = hits.filter(j => !retained(j) && !P.keeps(s,j) && !(echo && j === i));
     const tiles = {gold:0, spring:0};
     if (s.adventure) {
       for (const j of hits) {
@@ -264,6 +265,10 @@ const Game = (() => {
     if (points && s.adventure && s.rulesVersion>=20) {
       Object.assign(b,A.preview(s,b),S.preview(s,b,slot),O.preview(s,b));
       b.extra = b.traceBonus + b.duetBonus + b.spiritBonus + b.omenBonus;
+      if(s.path) {
+        b.boons=P.preview(s,b);
+        for(const e of b.boons) b.extra+=e.value;
+      }
       b.points += b.extra;
     }
     return b;
@@ -642,6 +647,7 @@ const Game = (() => {
     if (!current(s) || s.demo || n < 6 || n % 2) return null;
     if (n % 4 === 2) return 'gold';
     const branch = s.upgrades[1];
+    if (branch==='mine' || branch==='well') return 'gold';
     return branch === 'gold' || branch === 'temp' ? branch : 'lock';
   }
 
@@ -655,6 +661,7 @@ const Game = (() => {
       s.bag.push(...Array(s.event.stage).fill('normal'));
       s.stage++;
     }
+    P.advance(s,black);
     // A stage gift saves the final move before even consuming a revival.
     if (!s.bag.length && !s.revived && s.skills.includes('revive')) {
       s.revived = true;
@@ -704,7 +711,7 @@ const Game = (() => {
     }
     if (s.adventure) {
       stageReward(s, black);
-      if (s.rulesVersion>=20 && !s.intro && (!s.demo || ['trace','duet','epic'].includes(s.drill))) {
+      if (s.rulesVersion>=20 && !s.intro && (!s.demo || ['trace','duet','epic','harmony'].includes(s.drill))) {
         if (black.points) {
           // Each mark can pay once. Only the newest scoring move is stored.
           s.trace = {lines:black.lines.map(l=>l.slice()),left:4,points:black.points-black.traceBonus};
@@ -747,6 +754,10 @@ const Game = (() => {
       replenish(s);
     }
     if (!s.over && !s.board.some((_, j) => legal(s, j))) s.over = 'stuck';
+    if (s.over && s.path?.risk?.status==='active') {
+      s.path={...s.path,risk:{...s.path.risk,status:'lost',left:0}};
+      s.event.expired=true;
+    }
     s.threat = s.over ? null : s.threat ?? chooseWhite(s, true);
     if (s.adventure && s.event.stage && s.stage<=3) O.start(s);
     const choices = milestonesFor(s);
@@ -775,6 +786,7 @@ const Game = (() => {
     if (s.echoes) s.echoes=s.echoes.map(remap);
     if (s.omen) s.omen=O.remap(s.omen,remap);
     S.expand(s,remap);
+    P.remap(s,remap,oldWidth);
     if (s.adventure) {
       s.event = {...s.event, edge:side};
       if (s.skills.includes('land')) {
@@ -857,6 +869,8 @@ const Game = (() => {
 
   function upgrade(state, kind, target) {
     if (!state.reward || state.over) return null;
+    if (['inscribe','mine','well','legend'].includes(kind)) return P.upgrade(state,kind,target);
+    if (target==='risk') return offers(state).includes(kind) ? P.upgrade(state,'risk',kind) : null;
     if (milestonesFor(state).includes(state.clears) && !state.demo) {
       if (!offers(state).includes(kind)) return null;
       const next = { ...state, skills: [...(state.skills ?? []), kind], reward: false };

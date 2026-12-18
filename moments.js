@@ -4,6 +4,7 @@ const Moments = (() => {
   'use strict';
   const G = typeof Game !== 'undefined' ? Game : require('./engine.js');
   const drills = {
+    harmony:{name:'山海同鸣',start:16,goal:'借位穿过点睛棋和金脉，完成寻宝并化龙'},
     epic:{name:'万象归一',start:60,goal:'让翻倍棋同时连成两条斜线，单手破万'},
     spirit:{name:'月魂初醒',start:0,goal:'连续两次用青环棋借位，觉醒并兑现月魂'},
     trace:{name:'精准回锋',seed:63,start:10,goal:'两手内用翻倍棋落在金痕交点，单手拿到 600 分'},
@@ -16,6 +17,15 @@ const Moments = (() => {
   };
   function trial(key) {
     if (!Object.hasOwn(drills,key)) return null;
+    if (key==='harmony') {
+      // Replay 16 legal turns. Keep the real trace, the marked stone and
+      // two remaining moves on the contract. Trial progress is never saved.
+      const R=typeof Replay !== 'undefined' ? Replay : require('./replay.js');
+      let s=G.adventure(676,'anchor');
+      for(const code of '201z231w1e2o6r266w0o00a01x256r26g40u0c6r2ccp2o'.match(/../g))
+        s=R.step(s,parseInt(code,36));
+      return {...s,demo:true,drill:key,score:0,peak:0};
+    }
     if (key==='epic') {
       // A composed puzzle. Play F5 and let white take D2 to clear D3,
       // so the borrow, previous stone and inventory cost follow real rules.
@@ -108,16 +118,21 @@ const Moments = (() => {
     const multiplier=(b.points-bonus)/base;
     const cross=b.lines.length>1;
     const rescued=before.bag.length===1 && !after.over && after.bag.length>0;
+    const gifts=b.boons?.length ? (typeof Payout !== 'undefined' ? Payout : require('./payout.js')).boons(b) : [];
+    const names=gifts.map(g=>g.label+' +'+g.value);
+    const special=gifts.length>1 ? '山海同鸣' : gifts[0]?.tag==='legend' ? '传奇 · '+gifts[0].label : '';
     const tone=b.points>=1000?'peak':rescued?'rescue':cross?'cross':b.borrow?'borrow':b.streakBonus?'streak':null;
-    const title=({peak:b.points>=10000?'万象归一':b.points>=2000?'天元':'一手千钧',rescue:'绝境续局',cross:['','','双线齐发','三线齐发','四线齐发'][b.lines.length],
-      borrow:'借位反击',streak:b.streak+' 连击'})[tone] || (b.traceHit ? b.traceHit.precise?'精准回锋':'回锋' : b.duetBonus ? '棋诀合鸣' : b.spiritHit?.awake ? '灵棋觉醒' : '五子连珠');
-    const marks=[b.traceBonus && '回锋 +'+b.traceBonus,b.duetBonus && '合鸣 +'+b.duetBonus,
+    const title=b.points>=10000 ? '万象归一' : special ||
+      ({peak:b.points>=2000?'天元':'一手千钧',rescue:'绝境续局',cross:['','','双线齐发','三线齐发','四线齐发'][b.lines.length],
+      borrow:'借位反击',streak:b.streak+' 连击'})[tone] || gifts[0]?.label ||
+      (b.traceHit ? b.traceHit.precise?'精准回锋':'回锋' : b.duetBonus ? '棋诀合鸣' : b.spiritHit?.awake ? '灵棋觉醒' : '五子连珠');
+    const marks=[...names,b.traceBonus && '回锋 +'+b.traceBonus,b.duetBonus && '合鸣 +'+b.duetBonus,
       b.spiritBonus && '灵棋 +'+b.spiritBonus,b.omenBonus && '异象 +'+b.omenBonus,b.linkBonus && '联动 +'+b.linkBonus, b.pivotBonus && '生根 +'+b.pivotBonus,
       rescued && tone!=='rescue' && '末子续局',cross && tone!=='cross' && b.lines.length+' 线齐发',
       b.tiles.gold && '金脉 +'+100*b.tiles.gold, ...sources,
       b.streakBonus && tone!=='streak' && b.streak+' 连击'].filter(Boolean);
     // Keep the banner short. The review contains the full breakdown.
-    const subtitle=marks.length<=3 ? marks.join(' · ') :
+    const subtitle=marks.length<=3 ? marks.join(' · ') : names.length ? [...names,'总倍率 ×'+multiplier].join(' · ') :
       [b.linkBonus && '联动 +'+b.linkBonus,cross && b.lines.length+' 线齐发',b.borrow && '借位 ×'+b.borrowFactor,'总倍率 ×'+multiplier,
         bonus && (b.extra?'追加 +':'连击 +')+bonus].filter(Boolean).join(' · ');
     return {base,bonus,multiplier,total:b.points,title,subtitle,tone,sources,rescued};

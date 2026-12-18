@@ -6,6 +6,22 @@ const Payout = (() => {
   const A = typeof Arts !== 'undefined' ? Arts : require('./arts.js');
   const S = typeof Spirit !== 'undefined' ? Spirit : require('./spirit.js');
   const O = typeof Omens !== 'undefined' ? Omens : require('./omens.js');
+  // Receipts can come from browser storage. Only known rewards can appear
+  // in the score banner or in HTML, and each can pay once per placement.
+  function boons(b) {
+    if (!Array.isArray(b.boons) || !b.boons.length) return [];
+    const {labels}=typeof Paths !== 'undefined' ? Paths : require('./paths.js');
+    const out=[];
+    for (const item of b.boons) {
+      if (!item) continue;
+      const {id:tag,label,value,i}=item;
+      if (typeof tag!=='string' || !Object.hasOwn(labels,tag) || !labels[tag].includes(label) ||
+          !Number.isSafeInteger(value) || value<1 || !Number.isInteger(i) || i<0 || i>=81 ||
+          out.some(e=>e.tag===tag)) continue;
+      out.push({tag,label,value,i});
+    }
+    return out;
+  }
   function extras(b) {
     const out=[];
     function add(tag,label,value,i,skills) {
@@ -21,6 +37,7 @@ const Payout = (() => {
       add('omen',name,b.omenBonus,omen.i);
     }
     if (b.traceHit) add('trace',b.traceHit.precise?'精准回锋':'回锋',b.traceBonus,b.traceHit.i);
+    out.push(...boons(b));
     return out;
   }
   const names = {
@@ -109,8 +126,9 @@ const Payout = (() => {
     // land expansion and the white tax have their own later animations.
     const stock = recovery(b);
     if (base*multiplier+bonus!==b.points || stock.returns.reduce((n,g)=>n+g.count,0)!==b.returned) return null;
-    return {steps,base,multiplier,bonus,total:b.points,...stock};
+    const reclaimed=Number(steps.some(e=>e.tag==='risk'));
+    return {steps,base,multiplier,bonus,total:b.points,reclaimed,...stock};
   }
-  return Object.freeze({plan,extras});
+  return Object.freeze({plan,extras,boons});
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Payout;
