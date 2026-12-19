@@ -243,7 +243,7 @@
     $('stock').textContent = state.bag.length;
     $('effects').innerHTML = `<div class="crossing">${icon('mountain')}<b>${name}</b><small>${detail}</small></div>`;
     if(e.revive) skillCue({event:{revive:e.revive},state});
-    if (e.stage) Sfx.setStage(musicStage(state));
+    if (e.stage) syncStageMusic(state);
     Sfx.play('crossing');
     await new Promise(resolve => setTimeout(resolve, reduce.matches ? 850 : quick ? 650 : 1150));
     $('effects').replaceChildren();
@@ -621,6 +621,10 @@
     if (!isMuted) {Sfx.unlock();Sfx.play('pick')}
   }
   const musicStage = state => state.adventure ? state.stage : 0;
+  function syncStageMusic(state) {
+    const advance=!!state.adventure && !state.demo && !state.intro && !state.over;
+    Sfx.setStage(musicStage(state),advance);
+  }
   function mixer() {
     const row = (key,name) => `<label for="${key}Volume">${name}
       <input id="${key}Volume" aria-label="${name}音量" type="range" min="0" max="100" step="1" value="${volume[key]}">
@@ -980,7 +984,7 @@
   }
   function render() {
     // Also handles undo, saved games, quick finishes and returning from drills.
-    Sfx.setStage(musicStage(s));
+    syncStageMusic(s);
     pendingAt = hover = null;
     $('effects').replaceChildren();
     drawGrid(s); paint(); stats(); status();
@@ -2546,6 +2550,7 @@
   $('rank').onclick = () => leaderboard();
   window.addEventListener('pagehide',()=>Sfx.visibility(false));
   window.addEventListener('pageshow',()=>Sfx.visibility(!document.hidden));
+  window.addEventListener('online',Sfx.retryMusic);
   document.addEventListener('visibilitychange',()=>{
     Sfx.visibility(!document.hidden);
     if(!document.hidden && !busy && !lastSnapshot.startsWith(Campaign.day()+'/')) raceStrip();

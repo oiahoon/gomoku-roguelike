@@ -16,14 +16,90 @@ const Soundtrack = (() => {
   const duration = bar*32;
   const weights = fraction => [Math.cos(fraction*Math.PI/2),Math.sin(fraction*Math.PI/2)];
 
+  // Music changes independently of game releases. Updating this revision
+  // replaces entries in place, without wiping a player's other caches.
+  const revision='six-realms-1';
+  function createLibrary(host) {
+    let store;
+    try {
+      store=host.caches?.open('yijing-music').catch(()=>null);
+    } catch { /* Storage may be blocked even on a secure origin. */ }
+    let opening, ready;
+    async function local(track) {
+      try {
+        const entry=await (await store)?.match(track.src);
+        if(entry?.headers.get('X-Yijing-Music')===revision) {
+          const blob=await entry.blob();
+          if(blob.size && blob.type==='audio/mpeg') return blob;
+        }
+      } catch { /* Missing or evicted files can be fetched again. */ }
+    }
+    async function save(track,blob) {
+      try {
+        const cache=await store;
+        if(cache) await cache.put(track.src,new host.Response(blob,{
+          headers:{'Content-Type':'audio/mpeg','X-Yijing-Music':revision}
+        }));
+      } catch { /* Quota or private mode: keep the in-memory copy. */ }
+    }
+    async function prime(track) {
+      // Disk only. Retain synchronous play() in the first touch handler.
+      if(!store || opening===track) return;
+      opening=track;
+      ready=null;
+      const blob=await local(track);
+      if(opening===track) ready=blob;
+    }
+    function take(track) {
+      const blob=opening===track && ready;
+      ready=opening=null;
+      return blob;
+    }
+    function request(track,background=false) {
+      const controller=new host.AbortController();
+      const {signal}=controller;
+      async function load() {
+        if(store) {
+          const hit=await local(track);
+          if(hit) return hit;
+        }
+        if(signal.aborted || (background && host.navigator?.onLine===false)) return;
+        const response=await host.fetch(track.src,{signal,priority:background?'low':'auto'});
+        if(!response.ok || response.status===206) throw Error('Incomplete music');
+        const blob=await response.blob();
+        if(signal.aborted) return;
+        if(blob.size===0 || (blob.type && !blob.type.startsWith('audio/')))
+          throw Error('Invalid music');
+        if(store) save(track,blob);
+        return blob;
+      }
+      return {track,controller,result:load().catch(()=>null)};
+    }
+    return {prime,take,request};
+  }
+
   // Two streaming players share the music fader and ducking envelope. Only
   // the incoming stream is ever repositioned, while it is still silent.
-  function createPlayer(ctx,output,host) {
+  function createPlayer(ctx,output,host,library=createLibrary(host)) {
     let current, next, spare, target, incoming, volume, frame, paused=true;
     let fraction=0, alignments=0, startAt, last, deadline;
+    let warm, upcoming;
+    function discardWarm() {
+      warm?.controller.abort();
+      warm=null;
+    }
+    function preload() {
+      if(paused || next || !upcoming || !output || !host.fetch ||
+          current.media.paused || current.media.readyState<3 || warm ||
+          (spare?.track===upcoming && spare.blob && !spare.media.error)) return;
+      warm=library.request(upcoming,true);
+      const job=warm;
+      job.result.then(blob=>{if(!blob && job===warm) warm=null});
+    }
     function channel() {
       const media=new host.Audio();
       media.loop=true;
+      media.onplaying=()=>{if(current?.media===media) preload()};
       let fader;
       if(output) {
         fader=ctx.createGain();
@@ -55,7 +131,7 @@ const Soundtrack = (() => {
     }
     function settle(promote) {
       cancelFrame();
-      next.pending?.abort();
+      next.pending?.controller.abort();
       next.pending=null;
       if(promote) [current,next]=[next,current];
       level(current,1);
@@ -64,25 +140,30 @@ const Soundtrack = (() => {
       next=null;
       fraction=0;
       if(!paused && promote && target!==current.track) transition();
+      else if(current.track===target && !paused) preload();
     }
     // A static host may not support byte ranges. A local object URL keeps
     // seeking reliable with only one compressed file per channel in memory.
     async function prepare(slot,track) {
-      if(!output || !host.fetch || (slot.track===track && slot.blob && !slot.media.error)) {
+      const media=slot.media;
+      const buffered=media.buffered, seekable=media.seekable;
+      const replay=slot.track===track && !media.error && (slot.blob ||
+        (buffered?.length===1 && buffered.start(0)===0 && buffered.end(0)>=duration-.1 &&
+         seekable?.length && seekable.end(seekable.length-1)>=duration-.1));
+      if(!output || !host.fetch || replay) {
         start(slot,track,0);
         return;
       }
-      const request=slot.pending=new host.AbortController();
+      // Promote the in-flight download instead of starting a second one.
+      const job=slot.pending=warm?.track===track ? warm : library.request(track);
+      if(job===warm) warm=null;
+      const blob=await job.result;
+      if(job.controller.signal.aborted || slot.pending!==job) return;
+      if(!blob) return settle(false);
       try {
-        const response=await host.fetch(track.src,{signal:request.signal});
-        if(!response.ok) throw Error('Music unavailable');
-        const blob=await response.blob();
-        if(request.signal.aborted) return;
         start(slot,track,0,host.URL.createObjectURL(blob));
         slot.pending=null;
-      } catch {
-        if(!request.signal.aborted) settle(false);
-      }
+      } catch { settle(false); }
     }
     function transition() {
       next=spare || channel();
@@ -126,22 +207,26 @@ const Soundtrack = (() => {
       const amount=Math.max(0,now-last)/bar;
       last=now;
       fraction=Math.max(0,Math.min(1,fraction+(reverse?-amount:amount)));
-      const [outgoing,incoming]=weights(fraction);
-      level(current,outgoing);
-      level(next,incoming);
+      const [from,to]=weights(fraction);
+      level(current,from);
+      level(next,to);
       if(fraction===1 || (reverse && fraction===0)) settle(fraction===1);
     }
-    function play(track,gain) {
+    function play(track,gain,advance=false) {
+      upcoming=advance ? tracks[tracks.indexOf(track)+1] : null;
+      if(warm && warm.track!==track && warm.track!==upcoming) discardWarm();
       target=track;
       volume=gain;
       if(!current) current=channel();
       if(paused || current.media.paused) {
         paused=false;
-        start(current,track,1);
+        const cached=output && library.take(track);
+        start(current,track,1,cached ? host.URL.createObjectURL(cached) : undefined);
         return;
       }
       if(next && fraction===0 && target!==incoming) settle(false);
       if(!next && target!==current.track) transition();
+      else if(!next) preload();
       if(!output) {
         const [a,b]=weights(fraction);
         level(current,a);
@@ -150,11 +235,12 @@ const Soundtrack = (() => {
     }
     function pause() {
       paused=true;
+      discardWarm();
       if(next) settle(!next.pending && next.track===target && next.media.readyState>=3);
       current?.media.pause();
     }
     return {play,pause,get paused(){return paused || !current || current.media.paused}};
   }
-  return {tracks,beat,bar,duration,weights,forStage,createPlayer};
+  return {tracks,beat,bar,duration,weights,forStage,createPlayer,createLibrary};
 })();
 if (typeof module!=='undefined' && module.exports) module.exports=Soundtrack;

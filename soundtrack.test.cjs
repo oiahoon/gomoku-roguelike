@@ -3,7 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const fs=require('node:fs');
-const {tracks,forStage,bar,createPlayer}=require('./soundtrack.js');
+const {tracks,forStage,bar,createPlayer,createLibrary}=require('./soundtrack.js');
 
 function fixture(options={}) {
   const decks=[], callbacks=new Set();
@@ -26,7 +26,7 @@ function fixture(options={}) {
     createMediaElementSource:media=>({connect:g=>media.gain=g.gain})
   };
   const player=createPlayer(clock,{},host);
-  const play=i=>player.play(forStage(i),.07);
+  const play=(i,advance=false)=>player.play(forStage(i),.07,advance);
   function step(seconds) {
     clock.currentTime+=seconds;
     for(const m of decks) if(!m.paused && m.readyState>=3) m.currentTime+=seconds;
@@ -138,4 +138,103 @@ test('a slow whole-file fallback can still switch after the old timeout',async()
   step(.01);step(.01);step(5);
   assert.ok(decks[0].paused && !decks[1].paused);
   assert.equal(decks[1].src,'blob:local');
+});
+
+const flush=()=>new Promise(resolve=>setImmediate(resolve));
+const mp3=()=>new Response('music',{headers:{'Content-Type':'audio/mpeg'}});
+function storage() {
+  const files=new Map(), loads=[];
+  const cache={
+    match:async path=>files.get(path)?.clone(),
+    put:async (path,response)=>files.set(path,response)
+  };
+  const host={AbortController,Response,caches:{open:async()=>cache},
+    fetch:async path=>{loads.push(path);return mp3()},
+    URL:{createObjectURL:()=> 'blob:cached',revokeObjectURL(){}}
+  };
+  return {host,files,loads,cache};
+}
+
+test('only an advancing game preloads, and crossing reuses the unfinished download',async()=>{
+  const requests=[];
+  const {decks,play,step,player}=fixture({
+    AbortController,URL:{createObjectURL:()=> 'blob:local'},
+    fetch:(path,options)=>new Promise(resolve=>requests.push({path,...options,resolve}))
+  });
+  const a=decks[0];
+  a.onplaying();
+  assert.equal(requests.length,0);
+  a.readyState=1;
+  play(0,true);
+  assert.equal(requests.length,0);
+  a.readyState=4;
+  a.onplaying();a.onplaying();
+  assert.equal(requests.length,1);
+  assert.equal(requests[0].path,tracks[1].src);
+  assert.equal(requests[0].priority,'low');
+  play(1,true);step(10);
+  assert.equal(requests.length,1);
+  assert.equal(a.gain.value,1);
+  assert.equal(requests[0].signal.aborted,false);
+  requests[0].resolve(mp3());
+  await flush();
+  step(.01);step(.01);step(1);
+  assert.equal(requests.length,1);
+  step(bar);
+  assert.equal(decks[1].src,'blob:local');
+  assert.equal(requests[1].path,tracks[2].src);
+  player.pause();
+  assert.ok(requests[1].signal.aborted);
+});
+
+test('a new session can prime and reuse cached tracks offline, ignoring stale revisions',async()=>{
+  const {host,files,loads}=storage();
+  const first=createLibrary(host);
+  await first.prime(tracks[0]);
+  assert.deepEqual(loads,[]);
+  await first.request(tracks[1],true).result;
+  await flush();
+  const library=createLibrary(host);
+  host.navigator={onLine:false};
+  await library.prime(tracks[1]);
+  assert.equal(await library.take(tracks[1]).text(),'music');
+  assert.equal((await library.request(tracks[1],true).result).size,5);
+  files.get(tracks[1].src).headers.set('X-Yijing-Music','old');
+  assert.ok(!await library.request(tracks[1],true).result);
+  assert.equal(loads.length,1);
+  host.navigator.onLine=true;
+  assert.ok(await library.request(tracks[1],true).result);
+  assert.equal(loads.length,2);
+});
+
+test('quota errors keep the memory preload usable and endless stages stop prefetching',async()=>{
+  const {host,cache,loads}=storage();
+  cache.put=async()=>{throw Error('quota')};
+  const {play,step,decks}=fixture(host);
+  play(0,true);
+  await flush();
+  play(1,true);
+  await flush();
+  assert.equal(decks[1].src,'blob:cached');
+  assert.deepEqual(loads,[tracks[1].src]);
+  step(.01);step(5);
+  await flush();
+  play(5,true);
+  await flush();
+  step(.01);step(.01);step(5);
+  play(6,true);
+  await flush();
+  assert.deepEqual(loads,[tracks[1].src,tracks[2].src,tracks[5].src]);
+});
+
+test('failed, partial, empty and non-audio responses never enter the music cache',async()=>{
+  const {host,files}=storage();
+  const library=createLibrary(host);
+  for(const response of [new Response(null,{status:503}),new Response(mp3().body,{status:206}),
+      new Response(new Uint8Array()),new Response('<html>')]) {
+    host.fetch=async()=>response;
+    assert.ok(!await library.request(tracks[1],true).result);
+  }
+  await flush();
+  assert.equal(files.size,0);
 });

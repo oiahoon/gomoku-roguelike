@@ -1,7 +1,7 @@
 // Newest first. Version links, the dialog and cache-key checks share this entry.
 const Updates = (() => {
   'use strict';
-  const version = '1.29.1';
+  const version = '1.29.2';
   const past = [
     ['1.28.0','化繁为简','棋诀自然成派，定向研习去重，精简看盘提示与终局复盘。'],
     ['1.27.0','流派构筑','五派棋诀、定向研习与金乌破阵试炼。'],
@@ -39,7 +39,8 @@ const Updates = (() => {
       '<div><b>v'+v+'　'+title+'</b><p>'+detail+'</p></div>').join('');
     return '<section class="release"><div class="release-head"><b>v'+version+'</b>当前版本</div>'+
       '<h3>山海六境</h3><p>从松间走到无尽，每过一境，都能听到一首新曲。</p></section>'+
-      '<div class="changes"><p><strong>过境换曲</strong>　新曲准备好后接着上一曲的节拍进入，慢网下原曲继续播放。悔棋退回上一境，音乐也跟着回来。</p>'+
+      '<div class="changes"><p><strong>提前备曲</strong>　对局时会提前加载下一境的配乐。同一浏览器再次游玩时，优先使用已缓存的曲目。</p>'+
+      '<p><strong>过境换曲</strong>　新曲准备好后接着上一曲的节拍进入，慢网下原曲继续播放。悔棋退回上一境，音乐也跟着回来。</p>'+
       '<p><strong>8-bit 音效</strong>　黑棋低、白棋高。连五时音阶跟着计分上行，配乐暂时减弱。</p>'+
       '<p><strong>声音设置</strong>　轻点屏幕开始播放。在「玩法」里分别调节音乐和音效，点顶栏扬声器可全部静音。</p></div>'+
       '<details class="past"><summary>往期更新</summary>'+history+'</details>';

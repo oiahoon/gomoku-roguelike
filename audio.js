@@ -3,7 +3,7 @@
 const Sfx = (() => {
   let ctx, bus, noise, pulse, enabled = true, visible = true;
   let music, musicBus, dip, duckOwner;
-  let stage = 0;
+  let stage = 0, advance = false, library;
   let musicLevel = 50, effectsLevel = 80;
   const active = new Set();
   // A quadratic fader gives fine control at quiet listening levels.
@@ -26,20 +26,26 @@ const Sfx = (() => {
           musicBus.connect(dip);
           dip.connect(ctx.destination);
         }
-        music = Soundtrack.createPlayer(ctx,musicBus,window);
+        music = Soundtrack.createPlayer(ctx,musicBus,window,library);
       }
       if (musicBus) {
         const gain = musicBus.gain, now = ctx.currentTime;
         if (music.paused) gain.setValueAtTime(0,now);
         gain.setTargetAtTime(musicGain(),now,music.paused ? .18 : .025);
       }
-      music.play(Soundtrack.forStage(stage),musicGain());
+      music.play(Soundtrack.forStage(stage),musicGain(),advance);
     } catch { /* A media failure must not disable game sounds. */ }
   }
 
-  function setStage(value) {
-    if (Soundtrack.forStage(stage)===Soundtrack.forStage(value)) return;
+  function setStage(value,canAdvance=false) {
+    const track=Soundtrack.forStage(value);
+    if(!ctx && enabled && musicLevel && window.location?.protocol!=='file:') {
+      library ??= Soundtrack.createLibrary(window);
+      library.prime(track);
+    }
+    if (Soundtrack.forStage(stage)===track && canAdvance===advance) return;
     stage=value;
+    advance=canAdvance;
     syncMusic();
   }
 
@@ -365,5 +371,5 @@ const Sfx = (() => {
       });
     } catch { /* Keep gameplay available if audio is interrupted. */ }
   }
-  return { unlock, play, set, sequence, levels, visibility, setStage };
+  return { unlock, play, set, sequence, levels, visibility, setStage, retryMusic:syncMusic };
 })();
