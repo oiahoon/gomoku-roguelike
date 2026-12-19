@@ -65,7 +65,7 @@ test('gallery effects pay after multiplication and respect motion and duration l
     assert.equal(plan.steps.at(-1).total,b.points);
     assert.equal(t.items.filter(e=>e.kind==='land').length,b.returned);
     assert.deepEqual(t.items.filter(e=>e.tag).map(e=>e.tag),id==='epic'?['duet','duet']:[id]);
-    assert(t.duration<=(id==='epic'?2900:1900));
+    assert(t.duration<=({epic:4350,duet:2600,spirit:3000}[id]??1900));
     assert(B.timeline(plan,award,{quick:true}).duration<t.duration);
     const reduced=B.timeline(plan,award,{reduce:true,slow:true});
     assert(reduced.still && reduced.duration<=600 && !reduced.items.length);

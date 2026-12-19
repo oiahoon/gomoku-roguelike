@@ -1,8 +1,9 @@
 // Newest first. Version links, the dialog and cache-key checks share this entry.
 const Updates = (() => {
   'use strict';
-  const version = '1.30.0';
+  const version = '1.30.1';
   const past = [
+    ['1.30.0','连五迭奏','连线、发动棋诀和回收余子逐个加速弹跳，单手突破本局最高分时展开火翼。'],
     ['1.29.3','山海六境','六境配乐随境界切换，支持提前加载和本机缓存。玩法中可分别调节音乐和 8-bit 音效。'],
     ['1.28.0','化繁为简','棋诀自然成派，定向研习去重，精简看盘提示与终局复盘。'],
     ['1.27.0','流派构筑','五派棋诀、定向研习与金乌破阵试炼。'],
@@ -39,10 +40,10 @@ const Updates = (() => {
     const history=past.map(([v,title,detail])=>
       '<div><b>v'+v+'　'+title+'</b><p>'+detail+'</p></div>').join('');
     return '<section class="release"><div class="release-head"><b>v'+version+'</b>当前版本</div>'+
-      '<h3>连五迭奏</h3><p>听棋子一颗颗跳起，看棋诀接力，最后把余子收回手中。</p></section>'+
-      '<div class="changes"><p><strong>逐颗加速</strong>　连线、发动棋诀、回收余子各有一段由慢到快的节奏。每收回一颗，余子数就跳一下。</p>'+
-      '<p><strong>棋诀齐发</strong>　多枚棋诀依次点亮，合鸣时成对呼应。倍率逐次叠加，最后再计入额外得分。</p>'+
-      '<p><strong>本局新高</strong>　单手得分超过本局此前最高分时，金色火星升起，结算时火翼展开。追平不会重复庆祝。</p></div>'+
+      '<h3>多诀齐发</h3><p>前两诀慢慢亮起，后续节拍逐渐加快，最后诀印汇拢，总分跳出。</p></section>'+
+      '<div class="changes"><p><strong>看清加成</strong>　棋盘中央显示当前棋诀的加分或倍率。看漏了，可以在计分条上回看每一诀的贡献。</p>'+
+      '<p><strong>听见合鸣</strong>　音调随棋诀逐步升高。点「看万分合鸣」，听五枚棋诀如何把这一手推到 12,300 分。</p>'+
+      '<p><strong>跳过结算</strong>　实战中多枚棋诀同时触发时，也能点「跳过结算」或按 Esc，直接收回余子。</p></div>'+
       '<details class="past"><summary>往期更新</summary>'+history+'</details>';
   }
   return Object.freeze({version,html});

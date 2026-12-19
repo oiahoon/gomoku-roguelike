@@ -1095,7 +1095,7 @@
     const plan=Payout.plan(black,before);
     if(!plan) return false;
     let skip,controller;
-    if(black.points>=10000 && !options.signal && !reduce.matches) {
+    if((black.points>=10000 || plan.skills.length>=2) && !options.signal && !reduce.matches) {
       controller=new AbortController();
       skip=document.createElement('button');
       skip.className='skip-epic';
@@ -2842,6 +2842,8 @@
       points:$('effects').querySelector('.bloom-gain').textContent,
       multiplier:$('effects').querySelector('.bloom-mult').textContent,
       skills:Array.from($('effects').querySelectorAll('.bloom-art'),el=>el.textContent),
+      benefits:Array.from($('effects').querySelectorAll('.bloom-art'),el=>el.dataset.gain),
+      focus:$('effects').querySelector('.bloom-dial')?.innerText || null,
       paid:!!$('effects').querySelector('.bloom.paid')
     } : null,
     phase:$('phase').textContent, slot:slot+1,

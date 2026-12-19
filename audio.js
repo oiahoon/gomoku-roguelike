@@ -223,6 +223,7 @@ const Sfx = (() => {
   // D major pentatonic. Longer lines start lower to leave room for the
   // multipliers. Each ending has a different upper voice or bass interval.
   const scale = [50,52,54,57,59,62,64,66,69,71,74,76,78,81,83,86];
+  const climb = [69,71,74,76,78,81,83,86,88,90,93];
   const endings = {
     clear:[74,57], peak:[86,50,69], cross:[81,57,66],
     rescue:[74,59,66], borrow:[81,62,69], streak:[83,59,66]
@@ -270,6 +271,8 @@ const Sfx = (() => {
         const t = start + c.at * .001;
         const gap = ((events[i+1]?.at ?? c.at+90)-c.at)*.001;
         const ring = Math.min(.29,3*gap);
+        // Carry one rising phrase across flat points, multipliers and duets.
+        const step = c.chain == null ? null : climb[Math.min(c.chain,climb.length-1)];
         // Use a short pulse and a soft triangle under each
         // stone. Shorten the tails on dense lines and rapid recoveries.
         const note = (midi,level,decay,harmonic=.34,delay=0) => {
@@ -287,22 +290,23 @@ const Sfx = (() => {
             if (++pitch>12) pitch=8;
             break;
           case 'add':
-            note(scale[Math.min(13,Math.max(10,pitch)+adds++)],.115,ring,.48);
+            note(step ?? scale[Math.min(13,Math.max(10,pitch)+adds++)],.115,ring,.48);
             break;
           case 'multiply':
-            note(c.rank ? [78,81,83,86][c.rank-1] : scale[Math.min(14,Math.max(12,pitch+adds)+powers++)],.134,ring,.5);
+            note(step ?? (c.rank ? [78,81,83,86][c.rank-1] : scale[Math.min(14,Math.max(12,pitch+adds)+powers++)]),.134,ring,.5);
             note(c.rank ? [50,54,57,62][c.rank-1] : c.value>=3 ? 50 : 57,.145,ring,0);
             break;
           case 'skill':
-            note(scale[10+support++%5],.127,ring,.55);
+            note(step ?? scale[10+support++%5],.127,ring,.55);
             note(62,.078,ring,0);
             break;
           case 'bonus':
-            note(c.pair ? [81,86,88,90][c.pair-1] : ({trace:88,spirit:85,omen:90})[c.tag]||83,.135,ring);
+            note(step ?? (c.pair ? [81,86,88,90][c.pair-1] : ({trace:88,spirit:85,omen:90})[c.tag]||83),.135,ring);
             if(c.tag==='trace' || c.tag==='duet') note(c.tag==='trace'?64:c.pair>1?78:74,.1,ring,0);
             break;
           case 'final': {
             const [top,bass,fifth] = Object.hasOwn(endings,c.tone) ? endings[c.tone] : endings.clear;
+            if(c.gather!=null) note(45,.15,.12*c.speed,0,(c.gather-c.at)*.001);
             note(top,.15,.54);
             note(bass,.17,.45,0);
             if (fifth) note(fifth,.082,.39,0);

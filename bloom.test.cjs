@@ -41,7 +41,7 @@ test('all five scenes sync sound, score and actual returns at each playback spee
     const scene = Showcase.scene(id);
     const normal = inspect(scene), quick = inspect(scene,{quick:true}), slow = inspect(scene,{slow:true});
     assert.equal(normal.tier,tiers[id]);
-    assert(normal.duration<=(id==='plain'?900:1900));
+    assert(normal.duration<=({plain:900,skills:3200,rescue:2900}[id]??1900));
     assert(quick.duration<normal.duration && normal.duration<slow.duration);
     assert(quick.final<normal.final && normal.final<slow.final);
   }
@@ -50,8 +50,12 @@ test('all five scenes sync sound, score and actual returns at each playback spee
 test('stones, skills and recoveries each accelerate without changing their order or amount',()=>{
   for(const options of [{},{slow:true},{quick:true}]) {
     for(const id of ['epic','skills','rescue','duet']) {
-      const {items,final,cues}=inspect(Showcase.scene(id),options);
-      const phrases=[items.filter(e=>e.kind==='stone'),items.filter(e=>e.kind!=='stone' && e.at<final),
+      const {items,final,cues,gather,speed}=inspect(Showcase.scene(id),options);
+      const chain=cues.filter(c=>c.chain!=null);
+      assert(chain.length>=2 && chain.every((c,i)=>c.chain===i));
+      assert.equal(gather,cues.find(c=>c.kind==='final').gather);
+      assert(Math.abs(final-gather-165*speed)<=1);
+      const phrases=[items.filter(e=>e.kind==='stone'),[...chain,{at:gather}],
         items.filter(e=>e.kind==='land')];
       for(const phrase of phrases) {
         const gaps=phrase.slice(1).map((e,i)=>e.at-phrase[i].at);
@@ -63,6 +67,33 @@ test('stones, skills and recoveries each accelerate without changing their order
         assert.deepEqual(cues.filter(c=>c.pair).map(c=>c.pair),[1,2]);
       }
     }
+  }
+});
+
+test('the first two skills keep their reading time across preceding terrain and intervening pieces',()=>{
+  for(const options of [{},{slow:true},{quick:true}]) {
+    const {items,gather,speed}=inspect(Showcase.scene('epic'),options);
+    const skills=items.filter(e=>e.skill || e.tag==='duet');
+    assert.deepEqual(skills.map(e=>e.label),['临渊','飞星','揽月借位','破釜','贪狼','星落天涯','孤注一掷']);
+    const holds=skills.map(e=>Math.min(gather,items[items.indexOf(e)+1].at)-e.at);
+    for(const [i,ms] of [500,400,295,210,155,120,100].entries()) {
+      assert(Math.abs(holds[i]-ms*speed)<=1);
+    }
+    const three=inspect(Showcase.scene('skills'),options);
+    const chain=three.cues.filter(c=>c.chain!=null);
+    assert.deepEqual(chain.map(c=>c.kind),['add','multiply','multiply','skill']);
+    for(const [i,ms] of [500,450,400,295].entries()) {
+      assert(Math.abs((chain[i+1]?.at??three.gather)-chain[i].at-ms*speed)<=1);
+    }
+  }
+});
+
+test('ordinary clears and single-skill effects keep their speed and skip the wind-up',()=>{
+  for(const [id,duration] of [['plain',894],['cross',1307],['omen',1627],['peak',1895]]) {
+    const clock=inspect(Showcase.scene(id));
+    assert.equal(clock.duration,duration);
+    assert.equal(clock.gather,undefined);
+    assert(clock.cues.every(c=>c.chain==null));
   }
 });
 
@@ -121,7 +152,7 @@ test('a four-way clear fits the playback cap even with many returns or no remova
   const clock = inspect({before,move});
   assert.equal(clock.tier,5);
   assert.match(clock.title,/天元/);
-  assert(clock.duration<=1900);
+  assert(clock.stacked && clock.duration<=3950);
   assert.equal(clock.items.filter(e=>e.i===24 && e.kind==='stone').length,4);
 
   before.skills = [];

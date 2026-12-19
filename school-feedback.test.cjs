@@ -54,7 +54,7 @@ test('a single path cannot earn harmony with a school, two or more can still ear
   for(const {label,value} of P.extras(black)) assert(award.subtitle.includes(label+' +'+value));
   const clock=B.timeline(plan,award);
   assert.equal(clock.motif,'harmony');
-  assert(clock.duration<=1900);
+  assert(clock.stacked && clock.duration<=3950);
   const quick=B.timeline(plan,award,{quick:true}), slow=B.timeline(plan,award,{slow:true});
   assert(quick.duration<clock.duration && clock.duration<slow.duration);
   for(const c of [quick,clock,slow]) {

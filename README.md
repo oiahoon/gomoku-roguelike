@@ -1,8 +1,12 @@
-# 弈境 · 血战五子棋 v1.30.0
+# 弈境 · 血战五子棋 v1.30.1
 
 [开始游戏](https://gomoku.miaowu.org/) · [结算演示](https://gomoku.miaowu.org/?showcase=skills) · [绝境借位](https://gomoku.miaowu.org/?tutorial=last) · [借势回春](https://gomoku.miaowu.org/?tutorial=link) · [棋手生涯](https://gomoku.miaowu.org/?career=1) · [版本更新](https://gomoku.miaowu.org/?updates=1) · [顺水推舟](https://gomoku.miaowu.org/?tutorial=tide) · [棋诀共鸣](https://gomoku.miaowu.org/?tutorial=skills) · [山海行](https://gomoku.miaowu.org/?mode=adventure) · [今日挑战](https://gomoku.miaowu.org/?daily=today) · [今日榜](https://gomoku.miaowu.org/?rank=today) · [历史总榜](https://gomoku.miaowu.org/?rank=journey) · [每日同盘](https://gomoku.miaowu.org/?rank=daily) · [教学局](https://gomoku.miaowu.org/?tutorial=1)
 
 一款浏览器里的单人五子棋 Roguelike。你执黑棋，连成五子就能得分、清线、回收棋子。白棋也会连五。你可以提前封住它，或者等它清线，借腾出的空位反击。棋子耗尽且无法补充，或轮到你时无处可下，本局结束。
+
+## v1.30.1 · 多诀齐发
+
+[万象归一](https://gomoku.miaowu.org/?showcase=epic)中，先看临渊加 80 分、飞星加 120 分，再听倍率与合鸣逐拍加速。棋盘中央显示这一拍的加成，计分条保留每枚棋诀的贡献。最后五枚诀印汇拢，总分一齐跳出。实战中可跳过多诀结算。
 
 ## v1.30.0 · 连五迭奏
 
@@ -216,7 +220,8 @@
 
 - **逐颗计分**　普通五连每颗 20 分，六子以上按整条线分配 100 分。多线从交点分别计分，移除和回收只算一次。随后计入地形、棋诀、倍率和连击。总分和余子按各自到账时间变化。
 - **单手高分**　单手达到 1,000 分显示「一手千钧」，2,000 分起显示「天元」，自 v1.16 起达到 10,000 分显示「万象归一」。首次得分建立本局基准。后续单手超过此前最高分的那一拍点燃「本局新高」，追平不触发。若同时超过该模式已有的生涯单手纪录，印章显示「生涯新高」。
-- **节奏**　常速下普通五连演示约 0.89 秒，万分以下结算在 1.9 秒以内，「万象归一」演示约 2.82 秒。实战可在「玩法」开启快节奏。系统开启减少动态效果时直接展示算式与回收数。演示切换速度不更改实战设置。
+- **多诀齐发**　棋盘中央逐项显示单次加成，计分条保留已触发的棋诀、加成和累计算式。前两诀留出读数时间，后续节拍越来越快，最后诀印汇拢，总分跳出。实战可点「跳过结算」或按 Esc 直接完成多诀或万分结算。
+- **节奏**　常速下普通五连演示约 0.89 秒，「棋诀共鸣」约 3.11 秒，「万象归一」约 4.16 秒。实战可在「玩法」开启快节奏。系统开启减少动态效果时直接展示算式与回收数。演示切换速度不更改实战设置。
 
 | 演示 | 落点与结算过程 | 回收 |
 | --- | --- | ---: |

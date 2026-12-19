@@ -23,7 +23,12 @@ function run(seed,starter,survival) {
       assert.equal(clock.best,before.peak>0 && b.points>before.peak);
       assert.equal(clock.cues.filter(c=>c.ignite).length,Number(clock.best));
       if(clock.best) assert.equal(clock.ignite,clock.items.find(e=>e.total>before.peak).at);
-      assert(clock.duration<(b.points>=10000?2900:1900));
+      if(plan.skills.length>=2) {
+        assert(clock.duration<=(b.points>=10000?4350:3950));
+        const chain=clock.cues.filter(c=>c.chain!=null);
+        assert(chain.length && chain.at(-1).at<clock.gather && clock.gather<clock.final);
+        assert((chain[1]?.at??clock.gather)-chain[0].at>=350);
+      } else assert(clock.duration<(b.points>=10000?2900:1900));
       assert.equal(clock.items.filter(x=>x.kind==='land').length,b.returned);
       assert.equal(clock.items.filter(x=>x.kind==='stone').length,b.lines.flat().length);
       times.push(clock.duration);

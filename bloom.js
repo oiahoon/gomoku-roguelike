@@ -4,6 +4,29 @@ const Bloom = (() => {
   'use strict';
   const fmt = n => n.toLocaleString('en-US');
   const marked = e => ['inscribe','risk','legend'].includes(e.tag);
+  // Milliseconds *after* each skill appears. Keep both opening beats
+  // available even when terrain or a borrowed multiplier pays first.
+  function skillHolds(steps,skills) {
+    const beats=[500,400,295,210,155,120,100];
+    const anchors=[];
+    for(const [i,e] of steps.entries()) {
+      if(skills.includes(e.skill) || e.tag==='duet') anchors.push(i);
+    }
+    const holds=[];
+    for(const [n,i] of anchors.entries()) {
+      const end=anchors[n+1] ?? steps.length;
+      const hold=beats[n] ?? 90;
+      const next=beats[n+1] ?? 90;
+      for(let j=i;j<end;j++) {
+        // Interpolate intervening pieces. After the last skill let every
+        // remaining bonus take one faster beat, down to a 90ms floor.
+        holds.push(n===anchors.length-1 ? beats[n+j-i] ?? 90 :
+          hold+(next-hold)*(j-i)/(end-i));
+      }
+    }
+    return holds;
+  }
+
   function timeline(plan, award, {quick=false,reduce=false,slow=false,record=false,peak=0}={}) {
     const tone=award.tone || 'clear';
     const marks=plan.steps.filter(marked);
@@ -51,12 +74,23 @@ const Bloom = (() => {
     // event even on a many-line clear with a large recovery.
     const floor=Math.min(28,budget/steps.length);
     const scale=Math.min(1,(budget-floor*(steps.length-1))/(span-floor*(steps.length-1)));
-    let t=0,rank=0,duets=0;
+    // Preserve the ordinary stone sweep and recovery. Extend only the
+    // chain, including a short wind-up before the common downbeat.
+    const holds=stacked?skillHolds(steps,plan.skills):[];
+    const first=steps.length-holds.length;
+    const gather=holds.length?165:0;
+    let t=0,rank=0,duets=0,chainScale=1;
     for(const [k,step] of steps.entries()) {
-      if(k) t+=floor+(gaps[k]-floor)*scale;
+      if(k>first) t+=holds[k-first-1]*chainScale;
+      else if(k) t+=floor+(gaps[k]-floor)*scale;
+      if(k===first) {
+        const room=(epic?4350:3950)-t-tail-gather;
+        chainScale=Math.min(1,room/holds.reduce((a,b)=>a+b,0));
+      }
       const at=beat(t);
       items.push({...step,at});
       const cue={kind:step.kind,at,value:step.value,tone,tag:step.tag,paced:true};
+      if(k>=first) cue.chain=k-first;
       if(accent && step.kind==='multiply') cue.rank=++rank;
       if(step.tag==='duet') cue.pair=++duets;
       if(best && step.total>peak && scene.ignite==null) {
@@ -65,9 +99,10 @@ const Bloom = (() => {
       }
       cues.push(cue);
     }
-    const final=t+pause;
+    const final=t+(gather?holds.at(-1)*chainScale+gather:pause);
+    if(gather) scene.gather=beat(final-gather);
     items.push({kind:'final',at:beat(final)});
-    cues.push({kind:'final',at:beat(final),tone:tier===5 || rare || best?'peak':tone,accent,speed,best});
+    cues.push({kind:'final',at:beat(final),tone:tier===5 || rare || best?'peak':tone,accent,speed,best,gather:scene.gather});
     let index=0;
     for(const group of plan.returns) {
       for(let n=0;n<group.count;n++) {
@@ -134,18 +169,18 @@ const Bloom = (() => {
       '<strong></strong><span></span>';
     const wheel=el.firstElementChild, number=wheel.nextElementSibling;
     let turn=0;
-    return (value,caption,paid=false)=>{
+    return (value,caption,paid=false,hold=Infinity)=>{
       el.classList.toggle('closing',paid);
       el.classList.toggle('wide',!paid && value.length>=5);
       text(number,value);
       text(el.lastElementChild,caption);
       const size=paid?1:.76;
       const pose=k=>'translate(-50%,-50%) scale('+(k*size)+')';
-      animate(el,[{opacity:turn?1:0,transform:pose(.67)},
+      animate(el,[{opacity:turn?1:0,transform:pose(turn && Number.isFinite(hold) ? .88 : .67)},
         {opacity:1,offset:.32,transform:pose(1.09)},{opacity:1,transform:pose(1)}],
-        paid?245:130,{fill:'forwards'});
+        paid?245:Math.min(130,hold),{fill:'forwards'});
       animate(wheel,[{transform:'rotate('+turn+'deg)'},{transform:'rotate('+(turn+=paid?75:25)+'deg)'}],
-        paid?550:180,{fill:'forwards'});
+        paid?550:Math.min(180,hold),{fill:'forwards'});
       if(paid) animate(number,[{transform:'scale(1.32)'},{transform:'scale(1)'}],270);
     };
   }
@@ -178,7 +213,8 @@ const Bloom = (() => {
       const badge=node(card.name.parentElement,'b','bloom-school');
       text(badge,(title===school.label?'':school.label+' ')+'+'+school.value);
     }
-    if(ids.some(i=>Math.abs(xy(i)[1]-top)<12)) {
+    if(stacked) card.card.style.top=top<50?'18%':'82%';
+    else if(ids.some(i=>Math.abs(xy(i)[1]-top)<12)) {
       card.card.classList.add('edge');
       card.card.style.top=top<50?'14%':'86%';
     }
@@ -230,16 +266,43 @@ const Bloom = (() => {
     // Preserve the full strip on paused/hidden replays even if the last
     // animation frame was skipped by the browser.
     const badges=new Map();
+    function benefit(id) {
+      const step=plan.steps.find(e=>e.skill===id);
+      if(step) return (step.kind==='multiply'?'×':'+')+step.value;
+      const group=plan.returns.find(g=>g.skill===id);
+      return group?'+'+group.count+'颗':id==='forge'?'转金':'发动';
+    }
     function badgeFor(id) {
       if(!chain || !plan.skills.includes(id)) return;
       if(!badges.has(id)) {
         const badge=tray.querySelector('[data-ability="'+id+'"]')?.cloneNode(true);
         if(!badge) return;
         badge.className='bloom-art';
+        badge.dataset.gain=benefit(id);
         chain.append(badge);
         badges.set(id,badge);
       }
       return badges.get(id);
+    }
+    // Pull the active seals into the dial before the score bursts out.
+    function gather(ms) {
+      const target=root.querySelector('.bloom-dial');
+      const [x,y]=ends.local(target);
+      const sources=Array.from(badges.values(),badge=>badge.querySelector('.sigil')).filter(Boolean);
+      const starts=sources.map(ends.local);
+      animate(target,[{transform:'translate(-50%,-50%) scale(.76)',filter:'brightness(1)'},
+        {transform:'translate(-50%,-50%) scale(.56)',filter:'brightness(1.6)'}],ms,{easing:'ease-in'});
+      for(const [i,source] of sources.entries()) {
+        const [u,v]=starts[i];
+        const icon=source.cloneNode(true);
+        icon.classList.add('bloom-rush');
+        icon.style.left=u+'px';icon.style.top=v+'px';
+        root.append(icon);
+        const pose=(p,s)=>'translate(-50%,-50%) translate('+((x-u)*p)+'px,'+((y-v)*p)+'px) scale('+s+')';
+        animate(icon,[{opacity:.5,transform:pose(0,.7)},
+          {opacity:1,offset:.53,transform:pose(.46,1.15)},
+          {opacity:0,transform:pose(1,.35)}],ms,{easing:'ease-in'});
+      }
     }
     function light(id,again=false) {
       if(!id || (lights.has(id) && !again)) return;
@@ -306,6 +369,7 @@ const Bloom = (() => {
         {opacity:0,transform:pose(closing?2.2:1.45,69)}],closing?415:310);
     }
     function burst() {
+      for(const badge of badges.values()) pop(badge,1.13,210);
       if(best) {
         // Two brush flames unfold from the seal on the closing downbeat.
         const wings=node(root,'div','bloom-wings');
@@ -390,11 +454,10 @@ const Bloom = (() => {
       }
       if(e.kind==='skill') {
         light(e.skill);
-        const group=plan.returns.find(g=>g.skill===e.skill);
         const label=tray.querySelector('[data-ability="'+e.skill+'"]')?.textContent || '棋诀';
-        const value=group?'+'+group.count+' 颗':e.skill==='forge'?'转金':'发动';
+        const value=benefit(e.skill);
         text(card.name,label+' '+value);
-        if(strike) strike(value,label);
+        if(strike) strike(value,label,false,stacked?ms:Infinity);
         else ping(b.i,label+' '+value,true);
         return;
       }
@@ -434,9 +497,11 @@ const Bloom = (() => {
         if(e.tag==='school') stamp(e.i,e.tag,e.level===3);
         for(const id of e.skills||[]) light(id,true);
         light(e.skill);
-        const focus=strike && (mult || e.kind==='bonus');
-        if(focus) strike(mult?'×'+e.multiplier:'+'+fmt(e.value),mult?e.label+' '+amount:e.label);
-        if(accent) text(card.name,mult?'累计倍率':e.kind==='bonus'?(e.tag==='duet'?'棋诀合鸣':'额外得分'):e.label+' '+amount);
+        const focus=strike && (mult || e.kind==='bonus' || (stacked && plan.skills.includes(e.skill)));
+        if(focus && stacked) strike(amount,e.label,false,ms);
+        else if(focus) strike(mult?'×'+e.multiplier:'+'+fmt(e.value),mult?e.label+' '+amount:e.label);
+        const heading=mult?'累计倍率':e.tag==='duet'?'棋诀合鸣':e.kind==='bonus'?'额外得分':'基础加分';
+        if(accent) text(card.name,focus?heading:e.label+' '+amount);
         else text(card.foot,e.label+' '+amount);
         if(accent && !stacked) text(card.foot,e.label+' '+amount);
         ping(e.i??b.i,focus?'':e.label+' '+amount,true);
@@ -479,7 +544,7 @@ const Bloom = (() => {
       }
       stopSound=Sfx.sequence(clock.cues);
       const start=performance.now();
-      let cursor=0,banking=false;
+      let cursor=0,banking=false,gathered=false;
       await new Promise((resolve,reject)=>{
         done=cancel=>{if(cancel) stopSound?.();resolve()};
         const frame=()=>{
@@ -488,6 +553,10 @@ const Bloom = (() => {
             while(cursor<clock.items.length && clock.items[cursor].at<=elapsed) {
               reveal(clock.items[cursor],clock.items[cursor+1]);
               cursor++;
+            }
+            if(!gathered && elapsed>=clock.gather && elapsed<final) {
+              gathered=true;
+              gather((final-elapsed)/speed);
             }
             if(elapsed>=final) {
               if(!banking) {banking=true;pop(score,1.115,315)}
