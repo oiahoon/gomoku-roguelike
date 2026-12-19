@@ -1,8 +1,12 @@
-# 弈境 · 血战五子棋 v1.30.1
+# 弈境 · 血战五子棋 v1.30.2
 
 [开始游戏](https://gomoku.miaowu.org/) · [结算演示](https://gomoku.miaowu.org/?showcase=skills) · [绝境借位](https://gomoku.miaowu.org/?tutorial=last) · [借势回春](https://gomoku.miaowu.org/?tutorial=link) · [棋手生涯](https://gomoku.miaowu.org/?career=1) · [版本更新](https://gomoku.miaowu.org/?updates=1) · [顺水推舟](https://gomoku.miaowu.org/?tutorial=tide) · [棋诀共鸣](https://gomoku.miaowu.org/?tutorial=skills) · [山海行](https://gomoku.miaowu.org/?mode=adventure) · [今日挑战](https://gomoku.miaowu.org/?daily=today) · [今日榜](https://gomoku.miaowu.org/?rank=today) · [历史总榜](https://gomoku.miaowu.org/?rank=journey) · [每日同盘](https://gomoku.miaowu.org/?rank=daily) · [教学局](https://gomoku.miaowu.org/?tutorial=1)
 
 一款浏览器里的单人五子棋 Roguelike。你执黑棋，连成五子就能得分、清线、回收棋子。白棋也会连五。你可以提前封住它，或者等它清线，借腾出的空位反击。棋子耗尽且无法补充，或轮到你时无处可下，本局结束。
+
+## v1.30.2 · 高分结算
+
+打开[版本更新](https://gomoku.miaowu.org/?updates=1)，点「看万分合鸣」体验从 500 分一路翻到 12,000 分的过程。分数越高，数字弹得越高，火焰越旺，低音也越饱满。点「看本局新高」，看这一手突破 1,130 分时的光环与提示，最后在火翼展开时收下 3,680 分。
 
 ## v1.30.1 · 多诀齐发
 
@@ -220,6 +224,7 @@
 
 - **逐颗计分**　普通五连每颗 20 分，六子以上按整条线分配 100 分。多线从交点分别计分，移除和回收只算一次。随后计入地形、棋诀、倍率和连击。总分和余子按各自到账时间变化。
 - **单手高分**　单手达到 1,000 分显示「一手千钧」，2,000 分起显示「天元」，自 v1.16 起达到 10,000 分显示「万象归一」。首次得分建立本局基准。后续单手超过此前最高分的那一拍点燃「本局新高」，追平不触发。若同时超过该模式已有的生涯单手纪录，印章显示「生涯新高」。
+- **高分动效**　随着这一手的分数逐步累积，数字弹得更高，计分盘周围的火焰升起，低音也更饱满。超过本局单手纪录时，画面标出刚刚突破的分数，配合一升一降的两声音效。总分跳出时火翼展开。
 - **多诀齐发**　棋盘中央逐项显示单次加成，计分条保留已触发的棋诀、加成和累计算式。前两诀留出读数时间，后续节拍越来越快，最后诀印汇拢，总分跳出。实战可点「跳过结算」或按 Esc 直接完成多诀或万分结算。
 - **节奏**　常速下普通五连演示约 0.89 秒，「棋诀共鸣」约 3.11 秒，「万象归一」约 4.16 秒。实战可在「玩法」开启快节奏。系统开启减少动态效果时直接展示算式与回收数。演示切换速度不更改实战设置。
 

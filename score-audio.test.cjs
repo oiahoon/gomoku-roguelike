@@ -22,7 +22,10 @@ function mock() {
     createBuffer() { return {getChannelData:()=>new Float32Array(1)}; }
     createOscillator() {
       const source=Object.assign(new Node(),{
-        frequency:{},stops:[],
+        frequency:{
+          setValueAtTime(hz,time) { this.from=hz; this.start=time; },
+          exponentialRampToValueAtTime(hz,time) { this.to=hz; this.end=time; }
+        },stops:[],
         start(time) { this.startTime=time; },
         stop(time) { this.stops.push(time); }
       });
@@ -49,6 +52,46 @@ const steps = [0,105,195,270,328].map(at=>({kind:'stone',at})).concat([
   {kind:'return',at:1050}, {kind:'return',at:1080}
 ]);
 const attacks = voices=>[...new Set(voices.map(s=>s.startTime))];
+
+test('higher subtotals strengthen the lead, lower octave and release without extra attacks',()=>{
+  const levels=[0,.35,.66,.96,1].map(heat=>{
+    const {audio,voices}=mock();
+    audio.sequence([{kind:'add',at:0,heat},{kind:'final',at:400,heat,tone:'peak'}]);
+    const [lead,body,top,,bass]=voices;
+    assert.equal(voices.length,6);
+    assert.equal(attacks(voices).length,2);
+    assert.equal(lead.frequency.value,2*body.frequency.value);
+    assert(voices.every(v=>v.output.gain.peak<=.18));
+    return [lead.output.gain.peak,body.output.gain.peak,body.stops[0]-body.startTime,
+      top.output.gain.peak,top.stops[0]-top.startTime,bass.output.gain.peak];
+  });
+  assert.deepEqual(levels[0].slice(0,2),[.115,.115*.48]);
+  for(let i=1;i<levels.length;i++) assert(levels[i].every((v,j)=>v>levels[i-1][j]));
+});
+
+test('the crossing has a single rising pulse and a record resolves higher at every speed',()=>{
+  for(const speed of [.53,1,2.25]) {
+    const play=best=>{
+      const {audio,voices}=mock();
+      audio.sequence([{kind:'add',at:0,heat:.4},
+        {kind:'multiply',at:200*speed,heat:.8,ignite:best,best},
+        {kind:'bonus',at:300*speed,heat:1,best},
+        {kind:'final',at:410*speed,heat:1,accent:3,best,speed,tone:'peak'}]);
+      return voices;
+    };
+    const plain=play(false), record=play(true);
+    const rising=v=>v.frequency.from<v.frequency.to;
+    assert.deepEqual(plain.filter(rising),[]);
+    const [up]=record.filter(rising);
+    assert.equal(record.filter(rising).length,1);
+    const kick=record.find(v=>v.frequency.from>v.frequency.to);
+    assert(Math.abs((kick.startTime-record[0].startTime)-.2*speed)<1e-6);
+    assert.equal(kick.frequency.from,up.frequency.from);
+    assert(up.startTime>=kick.startTime && up.startTime<kick.startTime+.1*speed);
+    assert(record.every(v=>!v.frequency.from || (v.frequency.start===v.startTime && v.frequency.end<v.stops[0])));
+    assert(Math.max(...record.map(v=>v.frequency.value))>Math.max(...plain.map(v=>v.frequency.value)));
+  }
+});
 
 test('every paced cue sounds, including quick recovery, with distinct multiplier and record notes',()=>{
   const Showcase=require('./showcase.js'), Bloom=require('./bloom.js'), Payout=require('./payout.js');

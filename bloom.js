@@ -4,6 +4,9 @@ const Bloom = (() => {
   'use strict';
   const fmt = n => n.toLocaleString('en-US');
   const marked = e => ['inscribe','risk','legend'].includes(e.tag);
+  // Every doubling above 250 adds the same amount of heat. Use the
+  // running subtotal, never the player's bank or a future multiplier.
+  const scoreHeat = points => Math.min(1,Math.log2(Math.max(250,points)/250)/6);
   // Milliseconds *after* each skill appears. Keep both opening beats
   // available even when terrain or a borrowed multiplier pays first.
   function skillHolds(steps,skills) {
@@ -79,7 +82,7 @@ const Bloom = (() => {
     const holds=stacked?skillHolds(steps,plan.skills):[];
     const first=steps.length-holds.length;
     const gather=holds.length?165:0;
-    let t=0,rank=0,duets=0,chainScale=1;
+    let t=0,rank=0,duets=0,chainScale=1,heat=0;
     for(const [k,step] of steps.entries()) {
       if(k>first) t+=holds[k-first-1]*chainScale;
       else if(k) t+=floor+(gaps[k]-floor)*scale;
@@ -89,7 +92,8 @@ const Bloom = (() => {
       }
       const at=beat(t);
       items.push({...step,at});
-      const cue={kind:step.kind,at,value:step.value,tone,tag:step.tag,paced:true};
+      if(step.total!=null) heat=scoreHeat(step.total);
+      const cue={kind:step.kind,at,value:step.value,tone,tag:step.tag,paced:true,heat};
       if(k>=first) cue.chain=k-first;
       if(accent && step.kind==='multiply') cue.rank=++rank;
       if(step.tag==='duet') cue.pair=++duets;
@@ -97,12 +101,13 @@ const Bloom = (() => {
         scene.ignite=at;
         cue.ignite=true;
       }
+      cue.best=scene.ignite!=null;
       cues.push(cue);
     }
     const final=t+(gather?holds.at(-1)*chainScale+gather:pause);
     if(gather) scene.gather=beat(final-gather);
     items.push({kind:'final',at:beat(final)});
-    cues.push({kind:'final',at:beat(final),tone:tier===5 || rare || best?'peak':tone,accent,speed,best,gather:scene.gather});
+    cues.push({kind:'final',at:beat(final),tone:tier===5 || rare || best?'peak':tone,accent,speed,best,heat,gather:scene.gather});
     let index=0;
     for(const group of plan.returns) {
       for(let n=0;n<group.count;n++) {
@@ -156,9 +161,73 @@ const Bloom = (() => {
     return {card,name,seal,base:get('base'),mult:get('mult'),extra:get('extra'),gain:get('gain'),foot:get('foot')};
   }
 
+  // Draw the fire behind the dial in board coordinates. Its tongues lean
+  // upwards even on the sides. No independent timers or particle nodes.
+  function fire(root,top) {
+    const canvas=node(root,'canvas','bloom-fire');
+    canvas.setAttribute('aria-hidden','true');
+    pos(canvas,[50,top<50?59:41]);
+    const size=Math.min(900,Math.ceil(root.clientWidth*devicePixelRatio));
+    canvas.width=canvas.height=size;
+    const ctx=canvas.getContext('2d');
+    if(!ctx) {canvas.remove();return ()=>{}}
+    ctx.setTransform(size/100,0,0,size/100,size/2,size/2);
+    const glow=ctx.createRadialGradient(0,0,10,0,0,42);
+    glow.addColorStop(0,'#fff880');
+    glow.addColorStop(.48,'#ff7100bd');
+    glow.addColorStop(1,'#ff370000');
+    // Nested brush strokes share a root but not a tip.
+    function tongue(width,height,bend,curl,color) {
+      ctx.fillStyle=color;
+      ctx.beginPath();
+      ctx.moveTo(-width,0);
+      ctx.bezierCurveTo(-width*1.65,-height*.48,bend+curl-width*.4,-height*.56,bend,-height);
+      ctx.bezierCurveTo(bend+curl+width*1.3,-height*.69,-curl*.5+width*1.6,-height*.29,width,0);
+      ctx.closePath();
+      ctx.fill();
+    }
+    return (ms,radius,power,kick)=>{
+      ctx.clearRect(-50,-50,100,100);
+      const t=ms*.011;
+      const strength=power*(1+.35*kick);
+      ctx.globalAlpha=Math.min(1,strength);
+      ctx.fillStyle=glow;
+      ctx.fillRect(-42,-42,84,84);
+      ctx.globalAlpha=Math.min(1,power*2.8);
+      for(let i=-8;i<=8;i++) {
+        const phase=i*8.32+t;
+        const a=i*.26+.045*Math.sin(phase*.67);
+        const drift=Math.sin(a);
+        const wave=.72+.18*Math.sin(phase)+.1*Math.sin(phase*1.63);
+        const w=radius*.17;
+        const reach=Math.min(22,38-radius+9*drift*drift);
+        const h=3+reach*wave*Math.min(1.08,strength)*(1-.5*(i/8)**4);
+        const curl=h*.47*Math.sin(phase*.76);
+        const bend=h*(-.48*drift+.28*Math.cos(phase*.8));
+        ctx.save();
+        ctx.rotate(a);
+        ctx.translate(0,-radius+2);
+        tongue(w*1.25,h,bend,curl,'#ed350bc9');
+        tongue(w,h*.88,bend*.82,curl*.83,'#ff8311');
+        tongue(w*.76,h*.69,bend*.58,curl*.65,'#ffdb43');
+        tongue(w*.61,h*.46,bend*.35,curl*.3,'#fff9ca');
+        ctx.restore();
+      }
+      for(let i=0;i<28*power;i++) {
+        const u=(i*.618+ms*(.0014+i%5*.00018))%1;
+        const a=i*2.4, r=radius+u*(8+power*13);
+        ctx.globalAlpha=Math.sin(Math.PI*u);
+        ctx.fillStyle=i%3?'#ffda55':'#fffde2';
+        ctx.beginPath();
+        ctx.ellipse(Math.sin(a)*r+Math.sin(t+i)*u,Math.cos(a)*r-9*u,.32,1.2,a,0,Math.PI*2);
+        ctx.fill();
+      }
+    };
+  }
+
   // The dial holds one focus at a time. Keep its centre away from the
   // ribbon even when the winning move was on an outside intersection.
-  function dial(root,top,animate) {
+  function dial(root,top,animate,speed) {
     const el=node(root,'div','bloom-dial');
     pos(el,[50,top<50?59:41]);
     const rays=Array.from({length:12},(_,i)=>
@@ -169,7 +238,7 @@ const Bloom = (() => {
       '<strong></strong><span></span>';
     const wheel=el.firstElementChild, number=wheel.nextElementSibling;
     let turn=0;
-    return (value,caption,paid=false,hold=Infinity)=>{
+    return (value,caption,{paid=false,hold=Infinity,power=0}={})=>{
       el.classList.toggle('closing',paid);
       el.classList.toggle('wide',!paid && value.length>=5);
       text(number,value);
@@ -177,11 +246,25 @@ const Bloom = (() => {
       const size=paid?1:.76;
       const pose=k=>'translate(-50%,-50%) scale('+(k*size)+')';
       animate(el,[{opacity:turn?1:0,transform:pose(turn && Number.isFinite(hold) ? .88 : .67)},
-        {opacity:1,offset:.32,transform:pose(1.09)},{opacity:1,transform:pose(1)}],
+        {opacity:1,offset:.32,transform:pose(1.09+power*.07)},{opacity:1,transform:pose(1)}],
         paid?245:Math.min(130,hold),{fill:'forwards'});
       animate(wheel,[{transform:'rotate('+turn+'deg)'},{transform:'rotate('+(turn+=paid?75:25)+'deg)'}],
         paid?550:Math.min(180,hold),{fill:'forwards'});
-      if(paid) animate(number,[{transform:'scale(1.32)'},{transform:'scale(1)'}],270);
+      if(paid && power>0) {
+        // Leave the value readable as a whole while a wave travels
+        // across the digits. The last one lands before the shortest tail.
+        number.replaceChildren();
+        const jump=power*.18;
+        for(const [index,ch] of [...value].entries()) {
+          const glyph=node(number,'i','');
+          text(glyph,ch);
+          animate(glyph,[{transform:'scaleY(.72)'},
+            {offset:.24,transform:'translateY(-'+jump+'em) scale(1.06,'+(1.1+jump)+')'},
+            {offset:.55,transform:'translateY(.025em) scaleY(.92)'},
+            {offset:.74,transform:'translateY(-'+jump*.32+'em)'},
+            {transform:'none'}],285+power*120,{delay:index*17*speed,easing:'linear'});
+        }
+      } else if(paid) animate(number,[{transform:'scale(1.32)'},{transform:'scale(1)'}],270);
     };
   }
 
@@ -235,7 +318,34 @@ const Bloom = (() => {
       {offset:.34,transform:'translateY(-'+lift+'em) rotate('+tilt+'deg) scale(1.22,1.32)'},
       {offset:.8,transform:'translateY(.03em) scale(1.06,.93)'},
       {transform:'none'}],ms,{easing:'linear'});
-    const strike=accent && !reduce && dial(root,top,animate);
+    let power=0,drawFire,lastHit=0;
+    // Grow mostly upwards so the running total never covers the equals
+    // sign or pushes the skill row around when a fifth digit appears.
+    function kickGain(ms,closing=false) {
+      if(!power) {
+        if(closing) pop(card.gain,1.12+tier*.035,320);
+        else bounce(card.gain,Math.min(ms,170),0,.1);
+        return;
+      }
+      const height=1.12+.18*power;
+      animate(card.gain,[{transform:'scaleY(.79)'},
+        {offset:.28,transform:'translateY(-.05em) scale('+(1.05+.07*power)+','+height+')'},
+        {offset:.7,transform:'scaleY(.96)'},{transform:'none'}],
+        Math.min(ms,175+power*60),{easing:'linear'});
+    }
+    const showDial=accent && !reduce && dial(root,top,animate,speed);
+    const strike=showDial && ((value,caption,options)=>{
+      if(power>.15 && !drawFire) drawFire=fire(root,top);
+      showDial(value,caption,{power,...options});
+    });
+    function burn(elapsed) {
+      const since=(elapsed-lastHit)/speed;
+      const hit=Math.max(0,1-since/260);
+      const swell=lastHit===clock.ignite || lastHit===final?1:.45;
+      const radius=elapsed>=final ? (plan.total>=10000?24:21.5)*(1-.32*Math.max(0,1-since/90)):
+        (stacked?14.6:13)*(elapsed>=clock.gather?1-.25*((elapsed-clock.gather)/(final-clock.gather))**2:1);
+      drawFire(elapsed/speed,radius,power,hit*swell);
+    }
     const pairs=plan.steps.filter(e=>e.tag==='duet').map(e=>e.label);
     const headline=best?'本局新高':pairs.length>2 ? pairs.length+' 组合鸣' : pairs.length ? pairs.join(' · ') : stacked ? plan.skills.length+' 诀齐发' :
       plan.total>=10000?'单手破万':plan.total>=1000?'单手千分':'单手新高';
@@ -244,6 +354,16 @@ const Bloom = (() => {
       text(card.seal,record?'生涯新高':'本局新高');
       if(reduce) return;
       bounce(card.seal,245,-8);
+      const halo=node(root,'div','bloom-halo');
+      pos(halo,[50,top<50?59:41]);
+      animate(halo,[{opacity:1,transform:'scale(.32)'},{opacity:0,transform:'scale(1.25)'}],395);
+      const mark=node(root,'div','bloom-break');
+      text(mark,'突破 '+fmt(before.peak));
+      pos(mark,[50,top<50?39:61]);
+      animate(mark,[{opacity:0,transform:'scale(1.65) rotate(-10deg)'},
+        {offset:.13,opacity:1,transform:'scale(1) rotate(-4deg)'},
+        {offset:.8,opacity:1,transform:'translateY(-.25em) rotate(-4deg)'},
+        {opacity:0,transform:'translateY(-.85em) rotate(-4deg)'}],760);
       const embers=node(root,'div','bloom-embers');
       for(let k=0;k<20;k++) {
         const ember=node(embers,'i','');
@@ -399,7 +519,7 @@ const Bloom = (() => {
         const ring=node(impact,'i','bloom-wave');
         animate(ring,[{opacity:1,transform:'scale(.12)'},{opacity:0,transform:'scale('+(k?1.4:1)+')'}],400+k*110);
       }
-      const n=6+tier*4;
+      const n=6+tier*4+Math.round(10*power);
       for(let k=0;k<n;k++){
         const spark=node(impact,'i','bloom-spark');
         const a=k*360/n,reach=accent?(41+(k*37)%21)+'cqi':(38+(k*37)%77)+'px';
@@ -434,6 +554,11 @@ const Bloom = (() => {
     let line=-1;
     function reveal(e,next) {
       const ms=next ? (next.at-e.at)/speed : 82;
+      if(e.total!=null) {
+        power=scoreHeat(e.total)+(e.at>=clock.ignite ? .32 : 0);
+        root.style.setProperty('--heat',power);
+      }
+      if(e.at<=final) lastHit=e.at;
       if(e.at===clock.ignite) ignite();
       if(e.kind==='launch') return launch(e);
       if(e.kind==='land') {
@@ -457,13 +582,13 @@ const Bloom = (() => {
         const label=tray.querySelector('[data-ability="'+e.skill+'"]')?.textContent || '棋诀';
         const value=benefit(e.skill);
         text(card.name,label+' '+value);
-        if(strike) strike(value,label,false,stacked?ms:Infinity);
+        if(strike) strike(value,label,{hold:stacked?ms:Infinity});
         else ping(b.i,label+' '+value,true);
         return;
       }
       if(e.kind==='final') {
         root.classList.add('paid');
-        if(strike) strike('+'+fmt(plan.total),headline,true);
+        if(strike) strike('+'+fmt(plan.total),headline,{paid:true});
         for(const prev of root.querySelectorAll('.bloom-label')) prev.remove();
         if(clock.motif==='harmony' || clock.motif==='legend') stamp(b.i,clock.motif,true);
         if(b.spiritHit?.awake) converge([b.spiritHit.i],b.spiritHit.i,'spirit');
@@ -478,7 +603,7 @@ const Bloom = (() => {
         text(card.foot,gains());
         text(clears,String(before.clears+1));
         pop(clears);
-        pop(card.gain,1.12+tier*.035,320);
+        kickGain(320,true);
         for(const i of b.removed) animate(stone(i),[{opacity:1},{opacity:0,transform:'scale(.18) translateY(-34%)'}],215,{fill:'forwards'});
         burst();
         return;
@@ -497,8 +622,8 @@ const Bloom = (() => {
         if(e.tag==='school') stamp(e.i,e.tag,e.level===3);
         for(const id of e.skills||[]) light(id,true);
         light(e.skill);
-        const focus=strike && (mult || e.kind==='bonus' || (stacked && plan.skills.includes(e.skill)));
-        if(focus && stacked) strike(amount,e.label,false,ms);
+        const focus=strike && (mult || e.kind==='bonus' || (stacked && plan.skills.includes(e.skill)) || e.at===clock.ignite);
+        if(focus && stacked) strike(amount,e.label,{hold:ms});
         else if(focus) strike(mult?'×'+e.multiplier:'+'+fmt(e.value),mult?e.label+' '+amount:e.label);
         const heading=mult?'累计倍率':e.tag==='duet'?'棋诀合鸣':e.kind==='bonus'?'额外得分':'基础加分';
         if(accent) text(card.name,focus?heading:e.label+' '+amount);
@@ -507,7 +632,7 @@ const Bloom = (() => {
         ping(e.i??b.i,focus?'':e.label+' '+amount,true);
         pop(mult?card.mult:e.kind==='bonus'?card.extra:card.base,1.24);
       }
-      bounce(card.gain,Math.min(ms,170),0,.1);
+      kickGain(ms);
     }
     // A hidden tab may not receive a single animation frame. Commit instantly
     // on visibility change and keep an independent deadline for suspended RAF.
@@ -558,8 +683,14 @@ const Bloom = (() => {
               gathered=true;
               gather((final-elapsed)/speed);
             }
+            if(drawFire) burn(elapsed);
             if(elapsed>=final) {
-              if(!banking) {banking=true;pop(score,1.115,315)}
+              if(!banking) {
+                banking=true;
+                pop(score,1.115+.08*power,315);
+                if(power) animate(score,[{color:'#fff7bf',textShadow:'0 0 .45em #ff7615'},
+                  {color:'#ffad5b',offset:.48},{textShadow:'none'}],480);
+              }
               const u=Math.min(1,(elapsed-final)/(285*speed));
               text(score,fmt(before.score+Math.round(plan.total*(1-(1-u)**3))));
             }

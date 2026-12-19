@@ -128,7 +128,7 @@ const Sfx = (() => {
     return bus;
   }
 
-  function voice(start, hz, level, decay, wave = 'triangle', group) {
+  function voice(start, hz, level, decay, wave = 'triangle', group, fromHz = hz) {
     const hiss = wave === 'noise';
     const source = hiss ? ctx.createBufferSource() : ctx.createOscillator();
     const gain = ctx.createGain();
@@ -144,6 +144,10 @@ const Sfx = (() => {
       if (wave === 'pulse' && pulse) source.setPeriodicWave(pulse);
       else source.type = wave === 'pulse' ? 'square' : wave;
       source.frequency.value = hz;
+      if (fromHz !== hz && source.frequency.exponentialRampToValueAtTime) {
+        source.frequency.setValueAtTime(fromHz,start);
+        source.frequency.exponentialRampToValueAtTime(hz,start+Math.min(.055,decay*.22));
+      }
       source.connect(gain);
     }
     const attack = hiss ? 0.0005 : Math.min(0.004, decay * 0.027);
@@ -270,19 +274,24 @@ const Sfx = (() => {
       for (const [i,c] of events.entries()) {
         const t = start + c.at * .001;
         const gap = ((events[i+1]?.at ?? c.at+90)-c.at)*.001;
-        const ring = Math.min(.29,3*gap);
+        // Save the last fifth of the dynamic range for an in-run record.
+        // Keep rapid hits separate even at the top of the crescendo.
+        const drive = .8*(c.heat ?? 0) + (c.best ? .2 : 0);
+        const ring = Math.min(.29+.1*drive,3*gap);
         // Carry one rising phrase across flat points, multipliers and duets.
         const step = c.chain == null ? null : climb[Math.min(c.chain,climb.length-1)];
-        // Use a short pulse and a soft triangle under each
-        // stone. Shorten the tails on dense lines and rapid recoveries.
+        // Let the lower octave grow into the lead without adding voices.
         const note = (midi,level,decay,harmonic=.34,delay=0) => {
           const hz = hzFor(midi);
-          voice(t+delay,hz,level,decay,harmonic ? 'pulse' : 'triangle',group);
-          if (harmonic) voice(t+delay,hz/2,level*harmonic,decay*.75,'triangle',group);
+          if (!harmonic) return voice(t+delay,hz,level,decay,'triangle',group);
+          voice(t+delay,hz,level*(1+.18*drive),decay,'pulse',group);
+          voice(t+delay,hz/2,level*(harmonic+.48*drive),decay*(.75+.25*drive),'triangle',group);
         };
         if(c.ignite) {
-          note(38,.165,.26,0);
-          note(62,.11,.2,.3,.016);
+          // Split from middle D in opposite directions on the crossing beat.
+          // The rising pulse carries the impact on small speakers.
+          voice(t,hzFor(38),.18,.34,'triangle',group,hzFor(62));
+          voice(t+Math.min(.016,gap/4),hzFor(81),.12,.24,'pulse',group,hzFor(62));
         }
         switch(c.kind) {
           case 'stone':
@@ -307,8 +316,8 @@ const Sfx = (() => {
           case 'final': {
             const [top,bass,fifth] = Object.hasOwn(endings,c.tone) ? endings[c.tone] : endings.clear;
             if(c.gather!=null) note(45,.15,.12*c.speed,0,(c.gather-c.at)*.001);
-            note(top,.15,.54);
-            note(bass,.17,.45,0);
+            note(top,.15,.54+.18*drive);
+            note(bass,.17+.009*drive,.45+.1*drive,0);
             if (fifth) note(fifth,.082,.39,0);
             // A short answer between the downbeat and the first landing.
             // Use the same playback rate as the visible burst.
@@ -317,8 +326,9 @@ const Sfx = (() => {
               note(81,.082,.21,.24,.064*c.speed);
               if(c.accent>=2) note(86,.09,.28,.26,.124*c.speed);
               if(c.best || c.accent===3) {
-                note(38,.18,.46,0);
-                note(90,.074,.33,.21,.158*c.speed);
+                // Double the root on impact, then drop one octave underneath.
+                voice(t,hzFor(38),.18,.46,'triangle',group,hzFor(50));
+                note(c.best?93:90,c.best ? .095 : .074,.33,.21,.158*c.speed);
               }
             }
             break;

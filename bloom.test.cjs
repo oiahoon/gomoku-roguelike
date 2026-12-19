@@ -97,6 +97,38 @@ test('ordinary clears and single-skill effects keep their speed and skip the win
   }
 });
 
+test('heat tracks only points already shown and survives support skills at every speed',()=>{
+  for(const options of [{},{quick:true},{slow:true}]) {
+    const {items,cues}=inspect(Showcase.scene('epic'),options);
+    const heatAt=total=>cues[items.findIndex(e=>e.total===total)].heat;
+    const heat=[200,500,1000,3000,6000,12000,12120,12300].map(heatAt);
+    assert.equal(heat[0],0);
+    assert(heat.every((h,i)=>h<=1 && (!i || h>heat[i-1])));
+    assert.equal(cues.find(c=>c.kind==='final').heat,heat.at(-1));
+    const three=inspect(Showcase.scene('skills'),options);
+    const tail=three.cues.slice(three.cues.findIndex(c=>c.kind==='skill')-1);
+    assert.deepEqual(tail.slice(0,3).map(c=>c.kind),['multiply','skill','final']);
+    assert(tail[0].heat>0 && tail.slice(1,3).every(c=>c.heat===tail[0].heat));
+    assert(tail.slice(3).every(c=>c.kind==='return' && !c.heat));
+  }
+  assert(inspect(Showcase.scene('plain')).cues.every(c=>!c.heat));
+});
+
+test('the record boost starts above a tie, without changing the score, tempo or recovery',()=>{
+  const scene=Showcase.scene('epic');
+  const normal=inspect(scene);
+  for(const peak of [0,500,1000,12000,12120,12300,12301]) {
+    const clock=inspect(scene,{peak});
+    assert.deepEqual(clock.items,normal.items);
+    assert.equal(clock.duration,normal.duration);
+    const crossing=peak && clock.items.find(e=>e.total>peak);
+    for(const [i,c] of clock.cues.entries()) {
+      assert.equal(c.heat,normal.cues[i].heat);
+      assert.equal(!!c.best,!!crossing && c.at>=crossing.at && c.at<=clock.final);
+    }
+  }
+});
+
 test('a run record ignites once on crossing the prior peak, independent of career best',()=>{
   const scene=Showcase.scene('skills');
   for(const peak of [0,100,299,600,1799,1800,2000]) {

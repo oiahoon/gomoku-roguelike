@@ -1,8 +1,9 @@
 // Newest first. Version links, the dialog and cache-key checks share this entry.
 const Updates = (() => {
   'use strict';
-  const version = '1.30.1';
+  const version = '1.30.2';
   const past = [
+    ['1.30.1','多诀齐发','多枚棋诀依次显示加成，前两诀放慢，随后逐拍加速。实战可跳过多诀结算。'],
     ['1.30.0','连五迭奏','连线、发动棋诀和回收余子逐个加速弹跳，单手突破本局最高分时展开火翼。'],
     ['1.29.3','山海六境','六境配乐随境界切换，支持提前加载和本机缓存。玩法中可分别调节音乐和 8-bit 音效。'],
     ['1.28.0','化繁为简','棋诀自然成派，定向研习去重，精简看盘提示与终局复盘。'],
@@ -40,10 +41,10 @@ const Updates = (() => {
     const history=past.map(([v,title,detail])=>
       '<div><b>v'+v+'　'+title+'</b><p>'+detail+'</p></div>').join('');
     return '<section class="release"><div class="release-head"><b>v'+version+'</b>当前版本</div>'+
-      '<h3>多诀齐发</h3><p>前两诀慢慢亮起，后续节拍逐渐加快，最后诀印汇拢，总分跳出。</p></section>'+
-      '<div class="changes"><p><strong>看清加成</strong>　棋盘中央显示当前棋诀的加分或倍率。看漏了，可以在计分条上回看每一诀的贡献。</p>'+
-      '<p><strong>听见合鸣</strong>　音调随棋诀逐步升高。点「看万分合鸣」，听五枚棋诀如何把这一手推到 12,300 分。</p>'+
-      '<p><strong>跳过结算</strong>　实战中多枚棋诀同时触发时，也能点「跳过结算」或按 Esc，直接收回余子。</p></div>'+
+      '<h3>高分结算</h3><p>这一手分数越高，数字弹得越高，火焰越旺，低音也越饱满。</p></section>'+
+      '<div class="changes"><p><strong>逐拍升温</strong>　点「看万分合鸣」，看棋诀接连翻倍，最后 12,300 分逐位跳出。</p>'+
+      '<p><strong>本局新高</strong>　超过本局单手纪录的那一拍，光环扩散，两个音符一升一降。总分落定，火翼展开。</p>'+
+      '<p><strong>亲眼见证</strong>　点「看本局新高」，留意这一手突破 1,130 分的瞬间。</p></div>'+
       '<details class="past"><summary>往期更新</summary>'+history+'</details>';
   }
   return Object.freeze({version,html});
