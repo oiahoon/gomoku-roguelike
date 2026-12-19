@@ -1,8 +1,26 @@
-# 弈境 · 血战五子棋 v1.26.0
+# 弈境 · 血战五子棋 v1.27.0
 
 [开始游戏](https://gomoku.miaowu.org/) · [结算演示](https://gomoku.miaowu.org/?showcase=skills) · [绝境借位](https://gomoku.miaowu.org/?tutorial=last) · [借势回春](https://gomoku.miaowu.org/?tutorial=link) · [棋手生涯](https://gomoku.miaowu.org/?career=1) · [版本更新](https://gomoku.miaowu.org/?updates=1) · [顺水推舟](https://gomoku.miaowu.org/?tutorial=tide) · [棋诀共鸣](https://gomoku.miaowu.org/?tutorial=skills) · [山海行](https://gomoku.miaowu.org/?mode=adventure) · [今日挑战](https://gomoku.miaowu.org/?daily=today) · [今日榜](https://gomoku.miaowu.org/?rank=today) · [历史总榜](https://gomoku.miaowu.org/?rank=journey) · [每日同盘](https://gomoku.miaowu.org/?rank=daily) · [教学局](https://gomoku.miaowu.org/?tutorial=1)
 
 一款浏览器里的单人五子棋 Roguelike。你执黑棋，连成五子就能得分、清线、回收棋子。白棋也会连五。你可以提前封住它，或者等它清线，借腾出的空位反击。棋子耗尽且无法补充，或轮到你时无处可下，本局结束。
+
+## v1.27.0 · 流派构筑
+
+[两手试炼 · 金乌破阵](https://gomoku.miaowu.org/?tutorial=school) · [看金乌借位 1,700 分](https://gomoku.miaowu.org/?highlight=n.0.1.2i1j2p243b0xgo2l2o2f2c6x3o3r3u3l3igt392f1b1u041z251h2t3h0r) · [看星罗大成 1,060 分](https://gomoku.miaowu.org/?highlight=n.3.32.20251z1u26gs2326296x231c2q281vgs3c0o6x2i1c062p371h2n0u6v1j0j1p10)
+
+山海行和每日同盘开局可选心仪流派，第一次连五后再决定入派。开局的意向只影响菜单展示。每局有两次定向研习机会，每次占用一次选诀，按顺序习得本派第一门未学棋诀。第 3 次连五时可同时接取奇遇。
+
+| 流派 | 定向研习顺序 | 绝学条件 | 成型 / 大成 |
+| --- | --- | --- | --- |
+| 金乌 | 流金 → 破釜 → 贪狼 | 翻倍棋参与，并连击或穿过金脉 | +100 / +200 |
+| 青木 | 长生 → 留影 → 生生不息 | 永恒棋或留场棋参与连五 | +90 / +180 |
+| 逐浪 | 揽月 → 厚积薄发 → 借东风 | 借位连五 | +180 / +360 |
+| 镇岳 | 镇山 → 回天 → 厚积薄发 | 封锁棋参与连五，或阻断成功后紧接着连五 | +140 / +280 |
+| 星罗 | 临渊 → 飞星 → 留影 | 同一条斜线触边，或一手多线 | +120 / +240 |
+
+**两门成型，三门大成**　先定向一次入派，普通选诀补齐的棋诀同样算数。比如先从普通选项中拿到临渊，再定向星罗，可直接习得飞星并成型。改修会保留所有棋诀，只有最后定向的一派能触发绝学。每局合计最多触发三手，固定分在倍率之后追加，不参与回锋和山海同鸣。点开棋盘上方的棋诀栏，能看到条件、进度和已得分数。
+
+**同一落点，三种收益**　金乌破阵取自平衡棋袋 1 号开局第 24 手后的局面。先用普通棋下 E5，白棋清线后余子降至 8 颗。若用普通棋下 C2，连五和金脉合计 200，破釜翻倍到 400。换翻倍棋可得 800，另加金乌绝学 100。进阶挑战把第一手改到 G6，第二手仍下 C2，六子连成一线且经过上一手，借位再翻倍，得 1,700 分。试炼不影响原局、纪录和榜单。
 
 ## v1.26.0 · 读懂棋局
 

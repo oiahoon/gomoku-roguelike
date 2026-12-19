@@ -7,15 +7,18 @@ const Bloom = (() => {
   function timeline(plan, award, {quick=false,reduce=false,slow=false,record=false}={}) {
     const tone=award.tone || 'clear';
     const marks=plan.steps.filter(marked);
-    const motif=marks.length>1?'harmony':marks[0]?.tag;
-    const rare=motif==='harmony' || motif==='legend';
+    const school=plan.steps.find(e=>e.tag==='school');
+    const motif=marks.length>1?'harmony':marks[0]?.tag || school?.tag;
+    const rare=motif==='harmony' || motif==='legend' || school?.level===3;
     const stones=plan.steps.filter(e=>e.kind==='stone').length;
     const tier=record || plan.total>=2000 ? 5 : plan.total>=1000 ? 4 :
-      rare || award.tone || plan.multiplier>=4 ? 3 : plan.steps.length>stones || plan.forge ||
+      rare || school || award.tone || plan.multiplier>=4 ? 3 : plan.steps.length>stones || plan.forge ||
       plan.returns.some(g=>g.skill) ? 2 : 1;
     const title=award.title, epic=plan.total>=10000;
     const items=[], cues=[];
-    if(reduce) return {tone,tier,title,motif,items,cues:[{kind:'final',at:0,tone}],duration:520,final:0,still:true};
+    const scene={tone,tier,title,motif,items};
+    if(school) scene.school=school;
+    if(reduce) return {...scene,cues:[{kind:'final',at:0,tone}],duration:520,final:0,still:true};
     const speed=quick ? .53 : slow ? 2.25 : 1;
     let t=0;
     const moves=plan.steps.map((step,k)=>{
@@ -26,7 +29,7 @@ const Bloom = (() => {
       }
       return {step,t};
     });
-    t+=tier===1?82:tier<4?110:160;
+    t+=school?235:tier===1?82:tier<4?110:160;
     // Reserve the payoff, including travel to stock, even for a 4-way cross.
     const final=Math.min(t,epic?1780:1280), scale=final/t;
     const beat=v=>Math.round(v*speed);
@@ -51,7 +54,7 @@ const Bloom = (() => {
     }
     items.sort((a,b)=>a.at-b.at);
     const duration=Math.max(beat(final+(epic?1040:[0,401,455,495,548,596][tier])),items.at(-1).at+beat(65));
-    return {tone,tier,title,motif,items,cues,final:beat(final),duration,flight,speed};
+    return {...scene,cues,final:beat(final),duration,flight,speed};
   }
 
   // Place the ribbon in the less crowded half, favouring the winning point.
@@ -106,6 +109,13 @@ const Bloom = (() => {
     root.style.setProperty('--rate',speed);
     const top=side(b,xy);
     const card=ribbon(root,top,reduce?title:'连五计分',record);
+    // Preserve the school's own payout even when a path title takes the
+    // headline or reduced motion skips every intermediate step.
+    const {school}=clock;
+    if(school) {
+      const badge=node(card.name.parentElement,'b','bloom-school');
+      text(badge,(title===school.label?'':school.label+' ')+'+'+school.value);
+    }
     if(ids.some(i=>Math.abs(xy(i)[1]-top)<12)) {
       card.card.classList.add('edge');
       card.card.style.top=top<50?'12%':'88%';
@@ -121,6 +131,7 @@ const Bloom = (() => {
     const pop=(el,factor=1.16,ms=170)=>animate(el,
       [{transform:'scale(1)'},{offset:.3,transform:'scale('+factor+')'},{transform:'scale(1)'}],ms);
     const tally=e=>{
+      if(school && (e.tag==='school' || e===plan)) root.dataset.school=school.school;
       text(card.base,fmt(e.base));
       text(card.mult,'×'+fmt(e.multiplier));
       text(card.extra,e.bonus?'+'+fmt(e.bonus):'');
@@ -279,6 +290,7 @@ const Bloom = (() => {
         if(e.tag==='omen') converge(before.omen.marks.filter(i=>ids.includes(i)),b.i,'omen');
         if(e.tag==='spirit') converge([e.i],b.i,'spirit');
         if(marked(e)) stamp(e.i,e.tag);
+        if(e.tag==='school') stamp(e.i,e.tag,e.level===3);
         for(const id of e.skills||[]) {
           lights.delete(id);
           light(id);

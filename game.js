@@ -64,6 +64,7 @@
     return `<i class="sigil" style="--tone:${marks[id]}" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="${codex[id][3]}"/></svg></i>`;
   }
   const skillName = id => codex[id][0];
+  const study=SchoolUI.create(skillName);
   const allSkills = [...Game.skills, ...Game.resources];
   const combos = {
     link:['回春','借位或多线连五，触发续航联动'],
@@ -427,12 +428,13 @@
     $('invite').disabled=busy || s.demo;
     $('build').disabled = busy;
     const label=trainingSkills?'查看试炼棋诀':'本局棋诀与得分明细';
-    $('build').setAttribute('aria-label',label+($('signs').hidden?'':'，'+$('signs').textContent));
+    $('build').querySelector('.build-label').innerHTML=SchoolUI.badge(s);
+    $('build').setAttribute('aria-label',label+(SchoolUI.title(s)?'，'+SchoolUI.title(s):'')+($('signs').hidden?'':'，'+$('signs').textContent));
     $('build').classList.toggle('await',skillPending());
     $('inscriptions').classList.toggle('compact',skills.length+Number(!!s.path?.legend)>3);
     $('inscriptions').innerHTML = skills.length ?
       skills.map(id => `<span class="charm" data-ability="${id}" title="${skillName(id)}">${sigil(id)}<span>${skillName(id)}</span></span>`).join('') :
-      `<span class="empty-skill">${skillPending() ? '现在可选' : s.clears ? '本局暂未习得' : '首次连五后，三选一'}</span>`;
+      `<span class="empty-skill">${skillPending() ? '现在可选' : s.clears ? '本局暂未习得' : Schools.enabled(s)?'首次连五后，可定向研习':'首次连五后，三选一'}</span>`;
     if(s.path?.legend) $('inscriptions').insertAdjacentHTML('afterbegin',PathUI.charm(s));
     $('fuse').hidden = s.demo && !s.lockTrial && !s.drill;
     if (s.drill) {
@@ -522,7 +524,7 @@
       && (!state.goal || (Number.isSafeInteger(state.goal) && state.goal>0 && state.goal<1e8))
       && Number.isInteger(state.turn) && Number.isInteger(state.score) && Number.isInteger(state.seed)
       && Array.isArray(state.bag) && state.bag.every(t => Object.hasOwn(powers,t))
-      && Array.isArray(state.board) && state.board.length === state.w * state.h && validSigns(state) && Paths.valid(state)
+      && Array.isArray(state.board) && state.board.length === state.w * state.h && validSigns(state) && Paths.valid(state) && Schools.valid(state)
       && state.board.every(t => t === null || Object.hasOwn(names,t))
       && Array.isArray(state.bans) && state.bans.length === state.board.length
       && Array.isArray(state.borrow) && Array.isArray(state.upgrades)
@@ -577,7 +579,8 @@
   let showHints=true;
   const drillStep = () => s.turn-(Moments.drills[s.drill]?.start??4);
   const trialDone = () => s.demo && (s.drill ? drillStep()>=2 : s.turn >= (s.lockTrial ? 7 : 16));
-  const initialSlot = () => (['trace','harmony'].includes(s.drill) && !drillStep()) || isOpening() || (s.lockTrial && s.turn===5 && s.tryLock) ? 1 : 0;
+  const initialSlot = () => s.drill==='school' && !drillStep()?2:
+    (['trace','harmony'].includes(s.drill) && !drillStep()) || isOpening() || (s.lockTrial && s.turn===5 && s.tryLock) ? 1 : 0;
   const isTarget = i => s.drill ? showHints && i===drillTarget() : s.lockTrial ? (s.turn===5 && i===(s.bag[slot]==='lock'?0:1)) : isOpening() ? i === 36 : s.demo ? (s.turn === 14 ? i === 17 : s.turn===15 && i === 24 && s.borrow.includes(i)) : false;
   readHigh(Campaign.recordId(s));
   slot = initialSlot();
@@ -685,6 +688,9 @@
     if (coach && best?.points && !(s.threat!=null && s.bag[slot]==='lock' && board.querySelector('.lock-point'))) {
       const pos=coord(best.i), type=liveSpirit(s)?.slot===best.slot?soulName(s.spirit):names[s.bag[best.slot]];
       const next=s.threat!=null?'白棋瞄准 '+coord(s.threat)+'。':'';
+      const hit=s.school && Game.preview(s,best.i,best.slot)?.schoolHit;
+      if(hit) return phase(pos+' · '+Schools.info(s).name+(hit.level===3?'大成':'绝学')+' +'+hit.value,
+        type+'可得 '+fmt(best.points)+' 分。'+(next || (best.factor>1?'借位 ×'+best.factor+'。':'')),'spark');
       return phase(pos+(best.factor>1?' · 借位 ×'+best.factor:' · 可连五，未借位'),
         type+'可得 '+fmt(best.points)+' 分。'+(next || (best.factor>1?'仅此一手。':'没有连上上一手。')),'spark');
     }
@@ -1056,8 +1062,8 @@
     Sfx.play(white ? 'whiteClear' : award?.tone || (ribbon ? 'rare' : enhanced ? 'resonate' : 'clear'),quick || reduce.matches);
     rays.innerHTML = trace(lines,white ? '#fffbed' : '#fff7aa','sweep');
     for (const j of new Set(lines.flat())) cell(j).querySelector('.stone').classList.add('hit');
-    if(award && (award.tone || award.multiplier>1 || result.flat)) {
-      const pointsCard=!award.tone && result.effects.length===1 ?
+    if(award && (award.tone || award.multiplier>1 || result.flat || result.schoolHit)) {
+      const pointsCard=!award.tone && !result.schoolHit && result.effects.length===1 ?
         {...award,title:skillName(result.effects[0])} : award;
       const ms=Highlights.show({host:$('effects'),black:result,points:pointsCard,quick,reduce:reduce.matches,xy});
       const exit=reduce.matches?0:quick?125:260;
@@ -1118,7 +1124,7 @@
     const peak=!s.demo && !s.intro && b.points ? career.best(Journey.mode(s))?.peak : 0;
     const newPeak=!!peak && b.points>Math.max(peak,s.peak||0);
     if (b.points) {
-      next.receipt = {turn:next.turn, i, slot, boons:b.boons, traceBonus:b.traceBonus,traceHit:b.traceHit,duets:b.duets,
+      next.receipt = {turn:next.turn, i, slot, boons:b.boons, schoolHit:b.schoolHit, traceBonus:b.traceBonus,traceHit:b.traceHit,duets:b.duets,
         spiritBonus:b.spiritBonus,spiritHit:b.spiritHit,omenBonus:b.omenBonus,omenHit:b.omenHit,extra:b.extra, w:s.w, count:b.lines.length, flat:b.flat, pivotBonus:b.pivotBonus, link:b.link, linkBonus:b.linkBonus, points:b.points,
         gold:b.gold, borrowFactor:b.borrowFactor, effects:b.effects, streakBonus:b.streakBonus,returned:b.returned,tiles:b.tiles,decay:b.decay};
     } else delete next.receipt;
@@ -1287,14 +1293,15 @@
   const starterName = state => Campaign.starters[state.starter]?.name || '平衡';
   const journeyName = state => state.daily ? '每日同盘' : '山海行';
   const high = state => records[Campaign.recordId(state)] || 0;
-  function startJourney({seed = randomSeed(), starter = 'plain', daily, goal}) {
+  function startJourney({seed = randomSeed(), starter = 'plain', daily, goal, planSchool}) {
     const base=Game.adventure(seed,starter);
     const state=daily?Festival.open(base,daily):base;
     if (goal) state.goal=goal;
+    if (Schools.list.some(t=>t.id===planSchool)) state.planSchool=planSchool;
     newRun(state);
   }
   function retryRun() {
-    if (s.drill) return startDrill(s.drill);
+    if (s.drill) return startDrill(s.drill,s.advanced);
     if (s.adventure) return startJourney(s);
     if (s.lockTrial) return lockTrial(s.tryLock);
     if (s.demo) return newRun(Game.demo());
@@ -1312,14 +1319,19 @@
     if (request) readHigh(Campaign.recordId(request));
     const chosen = request?.starter ?? 'plain';
     const daily = request?.daily;
-    let starter = chosen;
+    let starter = chosen, planSchool;
     const locked = id => id!==chosen && (request?.goal || Campaign.starters[id].need>progress);
     const switchTo = id => {
       starter = id;
       for (const el of $('origins').children) el.setAttribute('aria-pressed',el.dataset.act === id);
       $('originTip').textContent = Campaign.starters[id].description;
     };
-    const actions = {week:()=>leaderboard(Standings.week(daily)),begin:()=>startJourney({...request,starter}), back:request ? () => {close();checkDialog()} : () => restart()};
+    const actions = {week:()=>leaderboard(Standings.week(daily)),begin:()=>startJourney({...request,starter,planSchool}), back:request ? () => {close();checkDialog()} : () => restart()};
+    for(const {id} of Schools.list) actions['study-'+id]=()=>{
+      planSchool=planSchool===id?undefined:id;
+      $('schoolPlan').innerHTML=study.plan(planSchool);
+      $('schoolPlan').querySelector('[data-act="study-'+id+'"]').focus({preventScroll:true});
+    };
     const origins = Object.entries(Campaign.starters).map(([id,entry]) => {
       actions[id] = () => switchTo(id);
       return `<button data-act="${id}" ${locked(id)?'disabled':''}>${stone(entry.piece)}
@@ -1338,7 +1350,7 @@
     const teaser=tomorrow && Festival.rule(tomorrow)?'<details class="tomorrow"><summary>明日奇局 · '+Festival.rule(tomorrow).name+'</summary>'+festivalNote(tomorrow,true)+'</details>':'';
     modal(daily ? '每日同盘' : request ? '同盘挑战 · '+request.seed : '山海行',versus+hint+teaser+
       (daily?'<button class="week-link" data-act="week">七日论剑 · 同盘最高三天计分 ›</button>':'')+
-      `<p class="new-note">开始后替换当前对局，保留纪录与已解锁棋袋。</p>`+
+      `<div id="schoolPlan">${study.plan()}</div><p class="new-note">开始后替换当前对局，保留纪录与已解锁棋袋。</p>`+
       row(action('back',request?'返回原局':'返回'),action('begin',request?'开始挑战':'开始冒险',true)), actions);
     if (!daily) switchTo(starter);
     else if(daily===Campaign.day()) {
@@ -1392,6 +1404,7 @@
   function trialMenu() {
     const option=(id,symbol,title,hint)=>`<button class="option route" data-act="${id}">${icon(symbol)}<span><strong>${title}</strong>${hint}</span></button>`;
     modal('两手试炼','<p>每题两手，随时可以返回原局。试炼不计入纪录、解锁或排名。</p>'+
+      option('school','spark','金乌破阵','等白棋腾出空位，一手打出破釜和金乌绝学。')+
       option('harmony','prize','山海同鸣','用最后一次机会化龙、寻宝，借位收下 3,680 分。')+
       option('trace','spark','精准回锋','同一排棋，两端收尾为什么差 400 分？')+
       option('spirit','water','月魂初醒','全是普通棋，怎样多拿 240 分？')+
@@ -1404,15 +1417,18 @@
       option('chain','attempt','连续阻断','抓住两个预告点，让白棋连续停两手。')+
       option('lock','hint','封锁试炼','试试普通棋和封锁棋有什么区别。')+
       option('borrow','grid','借位试炼','借位补上十字交点，同时连成两线。')+
-      row(action('back','返回棋局',true)),{harmony:()=>startDrill('harmony'),epic:()=>startDrill('epic'),spirit:()=>startDrill('spirit'),trace:()=>startDrill('trace'),last:()=>startDrill('last'),link:()=>startDrill('link'),tide:()=>startDrill('tide'),skills:()=>startDrill('skills'),peak:()=>startDrill('peak'),chain:()=>startDrill('chain'),
+      row(action('back','返回棋局',true)),{school:()=>startDrill('school'),harmony:()=>startDrill('harmony'),epic:()=>startDrill('epic'),spirit:()=>startDrill('spirit'),trace:()=>startDrill('trace'),last:()=>startDrill('last'),link:()=>startDrill('link'),tide:()=>startDrill('tide'),skills:()=>startDrill('skills'),peak:()=>startDrill('peak'),chain:()=>startDrill('chain'),
         lock:()=>lockTrial(),borrow:()=>newRun(Game.demo()),back:close});
   }
-  function startDrill(key) {
+  function startDrill(key,advanced=false) {
     showHints=true;
-    newRun(Moments.trial(key));
+    const trial=Moments.trial(key);
+    if(key==='school' && advanced) trial.advanced=true;
+    newRun(trial);
   }
   function drillTarget() {
     if(trialDone()) return null;
+    if(s.drill==='school') return !drillStep()?(s.advanced?41:32):s.borrow.includes(9) && Game.legal(s,9)?9:null;
     if(s.drill==='harmony') return !drillStep()?40:s.borrow.includes(8) && s.lastBlack===40?8:null;
     if(s.drill==='epic') return !drillStep()?37:s.borrow.includes(19) && s.lastBlack===37?19:null;
     if(s.drill==='spirit') return !drillStep()?4:s.borrow.includes(18)?18:null;
@@ -1428,8 +1444,17 @@
     if (trialDone()) return phase('试炼结束','点「再试一次」重玩，或返回棋局。','attempt');
     const info=Moments.drills[s.drill];
     const title=info.name+' · 第'+(drillStep()===0?'一':'二')+'手';
-    if(!showHints) return phase(title,info.goal+'。','attempt');
+    if(!showHints) return phase(title,s.advanced?'借位触发金乌绝学，单手拿到 1,700 分。':info.goal+'。','attempt');
     const target=drillTarget();
+    if(s.drill==='school') {
+      const start=s.advanced?'G6':'E5';
+      if(!drillStep()) return phase(s.advanced?'进阶 · 挑战 1,700 分':title,
+        s.advanced?'普通棋下 G6，接长斜线，等白棋清线。':'普通棋下 E5，让白棋清线，把余子降到 8 颗。','spark');
+      if(target!==9 || (s.advanced && s.lastBlack!==41))
+        return phase('再想想第一手','点悔棋，先在 '+start+' 放普通棋，等白棋清线。','hint');
+      return phase('金乌成型 · 破釜就绪',s.lastBlack===41?
+        '翻倍棋下 C2，连上 G6，借位再翻倍。':'翻倍棋下 C2，斜穿 B1 金脉，发动金乌绝学。','spark');
+    }
     if(s.drill==='harmony') {
       if(!drillStep()) return phase(title,s.bag[slot]==='gold'?'翻倍棋下 F6 金脉，下一手用普通棋借位。':'先用普通棋下 F6 金脉，等白棋清线。','spark');
       if(target!==8) return phase('错过借位','点悔棋，先在 F6 的金脉放一颗普通棋。','hint');
@@ -1489,6 +1514,24 @@
   function drillResult() {
     const isPeak=s.drill==='peak', count=Moments.chain(trialHistory);
     const items=Moments.list(trialHistory), top=Moments.best(items);
+    if(s.drill==='school') {
+      const hit=top?.black.schoolHit?.id==='gold';
+      const borrowed=hit && top.points===1700 && top.black.borrow;
+      const ok=hit && (!s.advanced || borrowed);
+      const text=borrowed?'斜线连上了刚下的 G6，借位再翻一倍。金乌绝学在倍率算完后加 100 分。':
+        s.advanced?'先用普通棋下 G6，等白棋清线。翻倍棋下 C2 连上 G6，借位多拿 800 分。':
+        ok?'流金与破釜让金乌成型。翻倍棋穿过金脉，绝学再加 100 分。换个起点，试试借位多拿 800 分。':
+        '普通棋下 E5，等白棋清线。选翻倍棋落 C2，斜穿 B1 金脉。若改用普通棋，只能拿到 400 分。';
+      const math=hit && (borrowed || top.points===900)?
+        '<div class="review-math"><span>连五 100 ＋ 金脉 100</span><strong><span>× 2 翻倍</span> <span>× 2 破釜</span>'+
+        (borrowed?' <span>× 2 借位</span>':'')+' <span>＋ 100 金乌</span> <span>＝ '+fmt(top.points)+' 分</span></strong></div>':'';
+      const advance=ok && !borrowed;
+      return modal(borrowed?'进阶达成 · 金乌破阵':ok?'试炼成功 · 金乌破阵':'再试一次',
+        '<b class="big">'+fmt(s.score)+' 分</b><p>'+text+'</p>'+math+
+        bestLink(top)+'<p class="note">取自平衡棋袋 1 号开局。原局和排名不受影响。</p>'+
+        row(action('back','返回棋局',borrowed),action('again',advance?'挑战 1,700 分':'再试一次',!borrowed)),
+        {back:returnToRun,again:()=>startDrill('school',advance || s.advanced),best:()=>review(items,top,drillResult)});
+    }
     if(s.drill==='harmony') {
       const ok=top?.points===3680 && top.black.boons?.length===2;
       return modal(ok?'试炼成功 · 山海同鸣':'再试一次','<b class="big">'+fmt(s.score)+' 分</b><p>'+
@@ -1977,7 +2020,7 @@
     const title = '弈境 · ' + label;
     const ranking=shareRank(typeof board==='string'?board:null);
     const caption=InviteCard.rankText(s,ranking);
-    const body = [title+(s.daily?' '+s.daily:''),wardrobe.title() && '棋士 · '+wardrobe.title(),PathUI.title(s,states),caption,
+    const body = [title+(s.daily?' '+s.daily:''),wardrobe.title() && '棋士 · '+wardrobe.title(),s.school && SchoolUI.title(s)+' · 绝学 '+s.school.hits+' 次，累计 +'+s.school.bonus,PathUI.title(s,states),caption,
       fmt(s.score)+' 分　连五 '+s.clears+' 次　单手最高 '+fmt(s.peak||0)+' 分',
       best && best.points===s.peak && '第 '+best.turn+' 手 '+coord(best.i,best.w)+' · '+best.title,
       s.bestStreak>1 && '最长 '+Number(s.bestStreak)+' 连击',
@@ -2089,9 +2132,9 @@
     if (busy) return;
     save('seenVersion',Updates.version);
     versionLink.classList.remove('fresh');
-    modal('版本更新',Updates.html()+row(action('watch','看实战回放'),action('try','试试放行借位',true))+
+    modal('版本更新',Updates.html()+row(action('watch','看实战回放'),action('try','试试金乌破阵',true))+
       row(action('back',viaRules?'返回玩法':'返回棋局'),action('closet','棋士收藏')),
-      {try:()=>startDrill('tide'),watch:()=>openShow('personal',true,HighlightLink.decode(PathUI.example),()=>updates(viaRules)),
+      {try:()=>startDrill('school'),watch:()=>openShow('personal',true,HighlightLink.decode(SchoolUI.example),()=>updates(viaRules)),
         back:viaRules?rules:close,closet:()=>closet(()=>updates(viaRules))});
   }
   versionLink.onclick=e=>{
@@ -2109,6 +2152,7 @@
     <p>你执黑棋，选一颗手中棋子，点击交叉点落子。横、竖、斜任意方向<strong>连成至少五子</strong>，每条线 100 分。连六也算一条，一手多线可叠加。</p>
     <p>成线后腾出位置，移走的黑棋按 60% 向下取整返还普通棋。普通五连返 3 颗。余子包括手中的棋，用尽且没能补充或无处可下时结束。</p>
     <p>红圈是白棋预告，青色标记可用封锁棋阻断。点最高分看生涯，点棋盘下方回看最近 8 手。</p>
+    ${study.manual()}
     ${PathUI.manual()}
     <details class="manual"><summary>白棋应手、借位与试炼</summary>
     <p><strong>白棋预告</strong>　红色虚线表示白棋下一手想连五。用普通棋占住预告点，白棋会另选位置。若提示有两处可连五，只占一处挡不住。放行前先长按空位或悬停，看看手里的棋能不能借位反击。</p>
@@ -2172,7 +2216,10 @@
   function upgrade(kind, target) {
     const u = Game.upgrade(s,kind,target);
     if (!u) return;
-    const learned = known(kind);
+    const directed=kind==='school' || kind==='schoolRisk';
+    const learned=directed?u.skills.at(-1):known(kind)?kind:null;
+    const active=learned && Schools.info(u);
+    const grew=active && (directed || active.level>Schools.info(s).level);
     close(); mode = ''; s = u;
     states[states.length-1] = u;
     lastNotice = {gold:['翻倍棋已备好','下一次补棋时留意手中的金色棋子。','spark'],
@@ -2181,15 +2228,21 @@
     if (kind==='temp' && target===undefined) lastNotice=['留场棋已备好','棋袋中一颗普通棋转为留场棋。参与连五加 90 基础分。','spark'];
     if (kind==='edge' && u.event?.prepared==='lock') lastNotice[1]='棋盘扩至 '+s.w+' × '+s.h+'，一颗普通棋转为封锁棋。';
     if (kind==='edge' && u.event?.land) lastNotice[0] += ' · 开源 +2 颗';
-    if (learned) lastNotice = [`习得${skillName(kind)}${!s.adventure && s.clears===5?' · 补 4 颗':''}`,describeSkill(kind),'spark'];
-    const pair=learned && pairing(kind);
+    if (learned) lastNotice = [`习得${skillName(learned)}${!s.adventure && s.clears===5?' · 补 4 颗':''}`,describeSkill(learned),'spark'];
+    const pair=learned && pairing(learned);
     if(pair) lastNotice=['合鸣就绪 · '+pair.name,pair.description+'加 '+pair.bonus+' 分。','spark'];
     const notice=PathUI.notice(s,target==='risk'?'risk':kind);
     if(notice) {
-      if(target==='risk') notice[0]=skillName(kind)+' · '+notice[0];
+      if(target==='risk') notice[0]=skillName(learned)+' · '+notice[0];
       lastNotice=notice;
     }
-    slot = 0;persist();render();Sfx.play(kind==='legend'?'rare':'reward');
+    if(grew) {
+      const risk=target==='risk' || kind==='schoolRisk';
+      const text=s.school.hits===3?'本局绝学已触发三次。':active.level===1?'再学一门本派棋诀即可成型。':active.condition+'，+'+(active.bonus*(active.level===3?2:1))+' 分。';
+      lastNotice=[active.name+SchoolUI.stages[active.level]+' · '+skillName(learned),
+        risk?'已押 1 颗 · '+PathUI.notice(s,'risk')[1]:text,'spark'];
+    }
+    slot = 0;persist();render();Sfx.play(kind==='legend' || (grew && active.level>=2)?'rare':'reward');
     if(['inscribe','mine','well'].includes(kind)) {
       const chosen=cell(target);
       chosen?.classList.add('path-chosen');
@@ -2202,7 +2255,7 @@
     if (kind==='edge') lightNewEdge(target);
     if (learned) {
       $('inscriptions').lastElementChild.classList.add('born');
-      skillCue({learned:kind});
+      skillCue({learned});
     }
   }
   function reward() {
@@ -2229,10 +2282,26 @@
         view:close
       });
   }
+  function schoolChoice() {
+    const risk=!!$('takeRisk')?.checked;
+    let selected=SchoolUI.suggest(s);
+    if(!selected) return skillChoice();
+    const actions={back:skillChoice,confirm:()=>upgrade(risk?'schoolRisk':'school',selected)};
+    const panel=()=>study.panel(s,selected,describeSkill,risk);
+    for(const {id} of Schools.list) actions['study-'+id]=()=>{
+      selected=id;
+      for(const btn of $('body').querySelectorAll('.school-tabs button')) btn.setAttribute('aria-pressed',btn.dataset.act==='study-'+id);
+      $('studyPanel').innerHTML=panel();
+    };
+    modal('定向研习','<p class="study-intro">按序习得首门未学棋诀。两门成型，三门大成。普通选诀也算，绝学每局共触发三手。</p>'+
+      SchoolUI.tabs(s,selected)+'<div id="studyPanel">'+panel()+'</div>',actions);
+    // Opening the picker must never spend a choice on a repeated Enter.
+    $('body').querySelector('[aria-pressed=true]').focus({preventScroll:true});
+  }
   function skillChoice() {
     const options = Game.offers(s);
     const gifts = !s.adventure && s.clears===5 ? '<strong>选定后补充 4 颗普通棋。</strong>' : s.adventure && s.clears===1 ? '本局持续生效。下次连五可以改造棋盘。' : '本局持续生效。';
-    const actions = {view: close,legend:()=>upgrade('legend')};
+    const actions = {view: close,study:schoolChoice,legend:()=>upgrade('legend')};
     const choices = options.map(id => {
       const boost=branches() && s.rulesVersion>=17 && ['heal','spring','cross','patience','wind'].includes(id) ?
         '<small class="link-tip">'+(id==='wind'?'免扣后借位':'触发时借位或多线')+'且有回收，基础分 +150</small>' : '';
@@ -2240,9 +2309,9 @@
       const harmony=pair?'<small class="link-tip">配成「'+pair.name+'」 +'+pair.bonus+' 分 · '+pair.description+'</small>':'';
       const hint=PathUI.skillHint(s,id);
       actions[id] = () => upgrade(id,$('takeRisk')?.checked?'risk':undefined);
-      return `<button class="option art" data-act="${id}">${sigil(id)}<span><strong>${skillName(id)} <em${hint?' class="skill-hint"':''}>${hint||codex[id][2]}</em></strong>${describeSkill(id)}${boost}${harmony}</span></button>`;
+      return `<button class="option art" data-act="${id}">${sigil(id)}<span><strong>${skillName(id)} <em${hint?' class="skill-hint"':''}>${hint||codex[id][2]}</em></strong>${describeSkill(id)}${boost}${harmony}${study.hint(s,id)}</span></button>`;
     }).join('');
-    modal('领悟棋诀',`${rewardReceipt()}${celebrationText()}<p>第 ${s.clears} 次连五，选一项。${gifts}</p>` + PathUI.offer(s)+choices +
+    modal('领悟棋诀',`${rewardReceipt()}${celebrationText()}<p>第 ${s.clears} 次连五，选一项。${gifts}</p>` + PathUI.offer(s)+study.offer(s)+choices +
       row(action('view','看看盘面')), actions);
     PathUI.bindRisk(s,$('takeRisk'));
   }
@@ -2270,17 +2339,17 @@
     if (busy) return;
     if (s.drill && !$('build').hidden) {
       const arts=s.skills.map(id=>`<div class="skill-stat">${sigil(id)}<div><strong>${skillName(id)}</strong><p>${describeSkill(id)}</p></div></div>`).join('');
-      return modal('试炼棋诀',currentSigns()+arts+row(action('close','继续试炼',true)),{close});
+      return modal('试炼棋诀',study.details(s)+currentSigns()+arts+row(action('close','继续试炼',true)),{close});
     }
     if (s.demo) return;
     if (skillPending()) return skillChoice();
     const items=Moments.list(states), top=bestMove(items);
-    modal('本局棋诀',currentSigns()+bestLink(top)+supplyPlan()+pastChoices() + (s.adventure ? collection() : '') +
+    modal('本局棋诀',study.details(s)+currentSigns()+bestLink(top)+supplyPlan()+pastChoices() + (s.adventure ? collection() : '') +
       row(action('all','棋诀图鉴'),action('share','分享战绩'),action('close','返回棋局',true)),{all:allArts,share:shareDialog,best:()=>review(items,top,showBuild),close});
   }
   function allArts() {
     const list = (s.adventure ? allSkills : Game.skills).map(id => `<div class="skill-stat">${sigil(id)}<div><strong>${skillName(id)}</strong><span>${own(id)?'已习得':codex[id][2]}</span><p>${describeSkill(id)}</p></div></div>`);
-    modal('棋诀图鉴',`<p>每次选一门，本局最多${s.adventure ? '六' : '三'}门。同一棋诀在一手中只触发一次，先加基础分，再计算倍率。</p>${s.adventure?duetBook():''}${list.join('')}`+row(action('back','本局棋诀'),action('close','返回棋局',true)),{back:showBuild,close});
+    modal('棋诀图鉴',`<p>每次选一门，本局最多${s.adventure ? '六' : '三'}门。同一棋诀在一手中只触发一次，先加基础分，再计算倍率。</p>${s.adventure?study.manual()+duetBook():''}${list.join('')}`+row(action('back','本局棋诀'),action('close','返回棋局',true)),{back:showBuild,close});
   }
   function fuseDialog() {
     if(s.demo || s.reward || s.over || busy) return;
@@ -2347,7 +2416,7 @@
           '<p class="note">旧局无法按新版规则复盘，成绩保留在本机。同局重试可挑战新版。</p>' : opponentNote())+
         (s.adventure ? '<div id="finishRank" role="status">'+finishRank()+'</div>' : '')+
         row(action('same','同局重试'),action('share','分享战绩'),parked ? action('resume','返回棋局',true) : action('new','新一局',!mayPost))+
-        recap.html+PathUI.summary(s,states)+(s.adventure?collectionLink(s):'')+bestLink(top)+pastChoices() + (s.adventure ? collection() : '') + row(action('close','回看棋盘')),
+        recap.html+study.details(s,true)+PathUI.summary(s,states)+(s.adventure?collectionLink(s):'')+bestLink(top)+pastChoices() + (s.adventure ? collection() : '') + row(action('close','回看棋盘')),
         {rehearse:()=>Practice.open(recap.lesson,{modal,stone,tileIcon,xy,unit,coord,names,liveSpirit,soulName,soulClass,back:checkDialog}),
           resume:returnToRun,week:()=>leaderboard(Standings.week(s.daily)),closet:()=>closet(checkDialog),career:()=>careerPanel(Journey.mode(s),checkDialog),best:()=>review(items,top,checkDialog),same:retryRun,new:restart,post:postScore,rank:()=>leaderboard(rankBoard()),share:shareDialog,close});
       if (!s.intro && typeof s.landmark==='string' && s.landmark) {
@@ -2387,7 +2456,7 @@
   $('logbook').onclick = viewLog;
   $('fuse').onclick = () => {
     if(!s.drill) return s.lockTrial ? compareLock() : fuseDialog();
-    if(trialDone()) return startDrill(s.drill);
+    if(trialDone()) return startDrill(s.drill,s.advanced);
     showHints=!showHints;
     render();
   };
@@ -2526,6 +2595,7 @@
     $('build').hidden=false;
     $('build').disabled=true;
     $('build').setAttribute('aria-label','演示棋诀');
+    $('build').querySelector('.build-label').innerHTML=SchoolUI.badge(before);
     $('build').classList.remove('await');
     $('inscriptions').classList.toggle('compact',before.skills.length+Number(!!before.path?.legend)>3);
     $('inscriptions').innerHTML=before.skills.length ? before.skills.map(id=>
@@ -2674,7 +2744,7 @@
   const request = Campaign.fromQuery(params);
   const updatesLink=params.get('updates')==='1';
   const careerLink=params.get('career')==='1', kitLink=params.get('wardrobe')==='1';
-  const demoLink = ['1','lock','peak','chain','borrow','skills','link','tide','last','trace','spirit','epic','harmony'].includes(params.get('tutorial'));
+  const demoLink = ['1','lock','peak','chain','borrow','skills','link','tide','last','trace','spirit','epic','harmony','school'].includes(params.get('tutorial'));
   const rankLink = ['journey','daily','today','yesterday','week'].includes(params.get('rank'));
   if(params.has('highlight')) {
     const scene=HighlightLink.decode(params.get('highlight'));

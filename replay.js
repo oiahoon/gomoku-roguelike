@@ -12,7 +12,10 @@ const Replay = (() => {
   // token, including the choice to risk a particular offered skill.
   const sites = ['inscribe','mine','well'], SITE = TEMP_DRAW + 1;
   const RISK = SITE + sites.length * 81, LEGEND = RISK + 3;
-  const isReward = code => Number.isInteger(code) && code>=SKILL && code<=LEGEND;
+  // The replay order is fixed even if the school menu is rearranged.
+  const schools = ['gold','wood','tide','guard','star'], SCHOOL = 600, SCHOOL_RISK = 605;
+  const isSchool = code => code>=SCHOOL && code<SCHOOL_RISK+schools.length;
+  const isReward = code => Number.isInteger(code) && ((code>=SKILL && code<=LEGEND) || isSchool(code));
   const maxTurns = 320, maxActions = 400;
   const token = n => n.toString(36).padStart(2,'0');
   function initial({seed, starter},daily) {
@@ -44,7 +47,11 @@ const Replay = (() => {
       const skill = s.clears===3 && G.offers(s)[code - RISK];
       return skill ? G.upgrade(s, skill, 'risk') : null;
     }
-    return code===LEGEND ? G.upgrade(s, 'legend') : null;
+    if (code===LEGEND) return G.upgrade(s, 'legend');
+    if (isSchool(code)) return code<SCHOOL_RISK
+      ? G.upgrade(s, 'school', schools[code-SCHOOL])
+      : G.upgrade(s, 'schoolRisk', schools[code-SCHOOL_RISK]);
+    return null;
   }
   function verify(input) {
     const moves = input?.moves;
@@ -72,10 +79,17 @@ const Replay = (() => {
   const layers = ['trace','echoes','spirit','omen'];
   function matches(s, saved) {
     return s && saved?.adventure && JSON.stringify(s.path)===JSON.stringify(saved.path) &&
+      JSON.stringify(s.school)===JSON.stringify(saved.school) &&
       (!(saved.rulesVersion>=20) || layers.every(k=>JSON.stringify(s[k])===JSON.stringify(saved[k]))) && fields.every(k => s[k] === saved[k]) &&
       arrays.every(k => s[k].length === saved[k]?.length && s[k].every((v,i) => v === saved[k][i]));
   }
   function rewardCode(s, saved) {
+    // Directed study can produce an offered skill and a risk path entry
+    // simultaneously. Both still represent one choice on this turn.
+    if (saved.school?.at===s.turn) {
+      const index = schools.indexOf(saved.school.id);
+      return index<0 ? -1 : (saved.school.risk ? SCHOOL_RISK : SCHOOL)+index;
+    }
     // A previous path choice persists through later ordinary rewards.
     // Its turn identifies which placement actually made the choice.
     const last=saved.path?.last;

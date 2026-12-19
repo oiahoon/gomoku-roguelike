@@ -7,11 +7,12 @@ const Game = (() => {
   const S = typeof Spirit !== 'undefined' ? Spirit : require('./spirit.js');
   const O = typeof Omens !== 'undefined' ? Omens : require('./omens.js');
   const P = typeof Paths !== 'undefined' ? Paths : require('./paths.js');
+  const C = typeof Schools !== 'undefined' ? Schools : require('./schools.js');
   const same = (s,i,j) => S.same(s,i,j);
   const AXES = [[1, 0], [0, 1], [1, 1], [1, -1]];
   const EDGES = ['N', 'E', 'S', 'W'];
   const milestones = Object.freeze([1, 3, 5]);
-  const journeyMilestones = Object.freeze([1, 3, 5, 8, 12, 18]);
+  const journeyMilestones = C.milestones;
   const resources = Object.freeze(['heal', 'spring', 'revive', 'wind', 'land', 'patience', 'greed', 'cross']);
   const goals = [3, 6, 10, 15, 21];
   const target = s => goals[s.stage] ?? (21 + (s.stage - goals.length + 1) * 7);
@@ -268,6 +269,13 @@ const Game = (() => {
       if(s.path) {
         b.boons=P.preview(s,b);
         for(const e of b.boons) b.extra+=e.value;
+      }
+      if(s.school) {
+        const hit=C.preview(s,b);
+        if(hit) {
+          b.schoolHit=hit;
+          b.extra+=hit.value;
+        }
       }
       b.points += b.extra;
     }
@@ -698,6 +706,8 @@ const Game = (() => {
       s.clears++;
       s.lines += black.lines.length;
       s.score += black.points;
+      if (black.schoolHit) s.school={...state.school,hits:state.school.hits+1,
+        bonus:state.school.bonus+black.schoolHit.value};
       s.peak = Math.max(s.peak ?? 0, black.points);
       s.fused = false;
       for (const id of black.effects) s.triggers[id] = (s.triggers[id] ?? 0) + 1;
@@ -711,10 +721,11 @@ const Game = (() => {
     }
     if (s.adventure) {
       stageReward(s, black);
-      if (s.rulesVersion>=20 && !s.intro && (!s.demo || ['trace','duet','epic','harmony'].includes(s.drill))) {
+      if (s.rulesVersion>=20 && !s.intro && (!s.demo || ['trace','duet','epic','harmony','school'].includes(s.drill))) {
         if (black.points) {
           // Each mark can pay once. Only the newest scoring move is stored.
-          s.trace = {lines:black.lines.map(l=>l.slice()),left:4,points:black.points-black.traceBonus};
+          s.trace = {lines:black.lines.map(l=>l.slice()),left:4,
+            points:black.points-black.traceBonus-(black.schoolHit?.value??0)};
           s.echoes = (state.echoes || []).filter(j=>!black.lines.some(l=>l.includes(j)));
           if (black.effects.includes('echo')) s.echoes.push(i);
           for (const id of black.duets) s.triggers[id]=(s.triggers[id]||0)+1;
@@ -869,6 +880,7 @@ const Game = (() => {
 
   function upgrade(state, kind, target) {
     if (!state.reward || state.over) return null;
+    if (kind==='school' || kind==='schoolRisk') return C.upgrade(state,target,kind==='schoolRisk');
     if (['inscribe','mine','well','legend'].includes(kind)) return P.upgrade(state,kind,target);
     if (target==='risk') return offers(state).includes(kind) ? P.upgrade(state,'risk',kind) : null;
     if (milestonesFor(state).includes(state.clears) && !state.demo) {

@@ -22,6 +22,16 @@ const Payout = (() => {
     }
     return out;
   }
+  // A school can coincide with all three path rewards. Keep it out of
+  // boons so that learning a school never counts towards 山海同鸣.
+  function school(b) {
+    if (!b.schoolHit || !Number.isInteger(b.i) || b.i<0 || b.i>=81) return null;
+    const {id,level,value}=b.schoolHit;
+    const {list}=typeof Schools !== 'undefined' ? Schools : require('./schools.js');
+    const art=list.find(s=>s.id===id);
+    if (!art || ![2,3].includes(level) || value!==art.bonus*(level-1)) return null;
+    return {tag:'school',school:id,level,label:art.name+(level===3?'大成':'绝学'),value,i:b.i};
+  }
   function extras(b) {
     const out=[];
     function add(tag,label,value,i,skills) {
@@ -38,6 +48,8 @@ const Payout = (() => {
     }
     if (b.traceHit) add('trace',b.traceHit.precise?'精准回锋':'回锋',b.traceBonus,b.traceHit.i);
     out.push(...boons(b));
+    const hit=school(b);
+    if (hit) out.push(hit);
     return out;
   }
   const names = {
@@ -129,6 +141,6 @@ const Payout = (() => {
     const reclaimed=Number(steps.some(e=>e.tag==='risk'));
     return {steps,base,multiplier,bonus,total:b.points,reclaimed,...stock};
   }
-  return Object.freeze({plan,extras,boons});
+  return Object.freeze({plan,extras,boons,school});
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Payout;

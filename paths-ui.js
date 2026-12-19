@@ -119,7 +119,7 @@ const PathUI=(()=>{
       p.site && siteName(p.site.kind)+(p.site.spent?'已用':'未用'),
       p.legend && art(s).name+' ×'+p.legend.hits].filter(Boolean);
     const note=p.bonus?'奇遇、点睛与传奇共加 '+p.bonus.toLocaleString('en-US')+' 分':'';
-    return '<section class="path-result"><i class="path-seal">弈</i><div><small>本局流派</small><b>'+(name||'蓄势待发')+
+    return '<section class="path-result"><i class="path-seal">弈</i><div><small>'+(s.school?'山海际遇':'本局流派')+'</small><b>'+(name||'蓄势待发')+
       '</b><p>'+list.join(' · ')+'</p>'+(note?'<p>'+note+'</p>':'')+'</div></section>';
   }
   function manual() {
