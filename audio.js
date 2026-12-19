@@ -12,6 +12,7 @@ const Sfx = (() => {
 
   function syncMusic() {
     if (!ctx || !enabled || !visible || !musicLevel) {
+      if (!enabled || !visible || !musicLevel) library?.cancelPrime();
       music?.pause();
       return;
     }
@@ -39,7 +40,7 @@ const Sfx = (() => {
 
   function setStage(value,canAdvance=false) {
     const track=Soundtrack.forStage(value);
-    if(!ctx && enabled && musicLevel && window.location?.protocol!=='file:') {
+    if(!ctx && visible && enabled && musicLevel && window.location?.protocol!=='file:') {
       library ??= Soundtrack.createLibrary(window);
       library.prime(track);
     }

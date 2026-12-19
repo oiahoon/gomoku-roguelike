@@ -9,7 +9,9 @@ const Soundtrack = (() => {
     ['deng-feng','云鼓登峰',-12.0],
     ['wen-yue','一弦问月',-14.9],
     ['wu-jin','山海无尽',-12.9]
-  ].map(([file,title,lufs])=>({src:'audio/'+file+'.mp3',title,trim:10**((-12.8-lufs)/20)}));
+  ].map(([file,title,lufs])=>({
+    src:'audio/'+file+'.mp3',compact:'audio/'+file+'.m4a',title,trim:10**((-12.8-lufs)/20)
+  }));
   const beat = 60/72;
   const forStage = stage => tracks[Math.min(stage,tracks.length-1)] || tracks[0];
   const bar = beat*4;
@@ -24,35 +26,61 @@ const Soundtrack = (() => {
     try {
       store=host.caches?.open('yijing-music').catch(()=>null);
     } catch { /* Storage may be blocked even on a secure origin. */ }
-    let opening, ready;
+    const aac=host.document?.createElement('audio').canPlayType?.('audio/mp4; codecs="mp4a.40.2"');
+    const source=track=>aac ? track.compact : track.src;
+    const mime=src=>src.endsWith('.m4a') ? 'audio/mp4' : 'audio/mpeg';
+    let opening, ready, starter;
     async function local(track) {
       try {
-        const entry=await (await store)?.match(track.src);
-        if(entry?.headers.get('X-Yijing-Music')===revision) {
+        const cache=await store;
+        // The previous MP3 has the same score, timing and loudness.
+        for(const src of aac ? [track.compact,track.src] : [track.src]) {
+          const entry=await cache?.match(src);
+          if(entry?.headers.get('X-Yijing-Music')!==revision) continue;
           const blob=await entry.blob();
-          if(blob.size && blob.type==='audio/mpeg') return blob;
+          if(blob.size && blob.type===mime(src)) return blob;
         }
       } catch { /* Missing or evicted files can be fetched again. */ }
     }
-    async function save(track,blob) {
+    async function save(src,blob) {
       try {
         const cache=await store;
-        if(cache) await cache.put(track.src,new host.Response(blob,{
-          headers:{'Content-Type':'audio/mpeg','X-Yijing-Music':revision}
+        if(cache) await cache.put(src,new host.Response(blob,{
+          headers:{'Content-Type':mime(src),'X-Yijing-Music':revision}
         }));
       } catch { /* Quota or private mode: keep the in-memory copy. */ }
     }
+    function cancelPrime() {
+      if(starter) {
+        starter.removeAttribute('src');
+        starter.load();
+      }
+      starter=ready=opening=null;
+    }
     async function prime(track) {
-      // Disk only. Retain synchronous play() in the first touch handler.
-      if(!store || opening===track) return;
+      if(opening===track) return;
+      cancelPrime();
       opening=track;
-      ready=null;
       const blob=await local(track);
-      if(opening===track) ready=blob;
+      if(opening!==track) return;
+      ready=blob;
+      // Reuse this exact element at first touch. Never play before a gesture.
+      if(!blob && aac && host.Audio && !host.document.hidden && !host.navigator?.connection?.saveData &&
+         host.navigator?.onLine!==false) {
+        starter=new host.Audio();
+        starter.preload='metadata';
+        starter.src=source(track);
+      }
+    }
+    function claim(track) {
+      if(opening!==track || !starter) return;
+      const media=starter;
+      starter=null;
+      return media;
     }
     function take(track) {
       const blob=opening===track && ready;
-      ready=opening=null;
+      cancelPrime();
       return blob;
     }
     function request(track,background=false) {
@@ -64,18 +92,24 @@ const Soundtrack = (() => {
           if(hit) return hit;
         }
         if(signal.aborted || (background && host.navigator?.onLine===false)) return;
-        const response=await host.fetch(track.src,{signal,priority:background?'low':'auto'});
+        let src=source(track);
+        const options={signal,priority:background?'low':'auto'};
+        let response=await host.fetch(src,options);
+        if(src===track.compact && response.status===404 && !signal.aborted) {
+          src=track.src;
+          response=await host.fetch(src,options);
+        }
         if(!response.ok || response.status===206) throw Error('Incomplete music');
         const blob=await response.blob();
         if(signal.aborted) return;
         if(blob.size===0 || (blob.type && !blob.type.startsWith('audio/')))
           throw Error('Invalid music');
-        if(store) save(track,blob);
+        if(store) save(src,blob);
         return blob;
       }
       return {track,controller,result:load().catch(()=>null)};
     }
-    return {prime,take,request};
+    return {prime,cancelPrime,claim,take,source,request};
   }
 
   // Two streaming players share the music fader and ducking envelope. Only
@@ -96,8 +130,7 @@ const Soundtrack = (() => {
       const job=warm;
       job.result.then(blob=>{if(!blob && job===warm) warm=null});
     }
-    function channel() {
-      const media=new host.Audio();
+    function channel(media=new host.Audio()) {
       media.loop=true;
       media.onplaying=()=>{if(current?.media===media) preload()};
       let fader;
@@ -120,7 +153,16 @@ const Soundtrack = (() => {
         slot.blob=url;
         slot.track=track;
         media.title=track.title;
-        media.src=url || track.src;
+        const existing=media.getAttribute?.('src');
+        const failed=media.error && existing===track.compact;
+        const src=url || (failed ? track.src : library.source(track));
+        media.onerror=src===track.compact ? ()=>{
+          media.onerror=null;
+          media.src=track.src;
+          if(!paused && (slot===current || slot===next)) media.play()?.catch(()=>{});
+        } : null;
+        if(media.error || existing!==src) media.src=src;
+        media.preload='auto';
       }
       level(slot,weight);
       if(media.paused) media.play()?.catch(()=>{});
@@ -217,7 +259,7 @@ const Soundtrack = (() => {
       if(warm && warm.track!==track && warm.track!==upcoming) discardWarm();
       target=track;
       volume=gain;
-      if(!current) current=channel();
+      if(!current) current=channel(library.claim(track));
       if(paused || current.media.paused) {
         paused=false;
         const cached=output && library.take(track);

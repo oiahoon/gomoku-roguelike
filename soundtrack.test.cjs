@@ -238,3 +238,84 @@ test('failed, partial, empty and non-audio responses never enter the music cache
   await flush();
   assert.equal(files.size,0);
 });
+
+const aacDocument={createElement:()=>({canPlayType:type=>type.includes('mp4a.40.2')?'probably':''})};
+
+test('all six compact scores have a front-loaded MP4 index and save at least half the bytes',()=>{
+  for(const track of tracks) {
+    const bytes=fs.readFileSync(path.join(__dirname,track.compact));
+    const moov=bytes.indexOf('moov');
+    assert.ok(moov>0 && moov<bytes.indexOf('mdat'));
+    assert.ok(bytes.includes('mp4a'));
+    assert.ok(bytes.length<fs.statSync(path.join(__dirname,track.src)).size/2);
+  }
+});
+
+test('AAC playback reuses the previous MP3 cache and saves new AAC files with the correct type',async()=>{
+  const {host,loads,files}=storage();
+  await createLibrary(host).request(tracks[0]).result;
+  await flush();
+  host.document=aacDocument;
+  const lib=createLibrary(host);
+  await lib.prime(tracks[0]);
+  assert.equal(lib.take(tracks[0]).type,'audio/mpeg');
+  host.fetch=async src=>{
+    loads.push(src);
+    return new Response('aac',{headers:{'Content-Type':'audio/x-m4a'}});
+  };
+  await lib.request(tracks[1],true).result;
+  await flush();
+  assert.equal(files.get(tracks[1].compact).headers.get('Content-Type'),'audio/mp4');
+  await lib.prime(tracks[1]);
+  assert.equal(lib.claim(tracks[1]),undefined);
+  assert.equal(lib.take(tracks[1]).type,'audio/mp4');
+  assert.deepEqual(loads,[tracks[0].src,tracks[1].compact]);
+});
+
+test('the opening player reuses its metadata request and avoids early traffic in data saver mode',async()=>{
+  const media=[];
+  const host={document:aacDocument,navigator:{connection:{saveData:true}},
+    Audio:class {
+      constructor(){media.push(this)}
+      paused=true;
+      writes=0;
+      set src(value){this.url=value;this.writes++}
+      getAttribute(){return this.url}
+      play(){this.paused=false}
+      removeAttribute(){this.url=null}
+      load(){this.cancelled=true}
+    }};
+  const lib=createLibrary(host);
+  await lib.prime(tracks[0]);
+  assert.equal(media.length,0);
+  host.navigator.connection.saveData=false;
+  await lib.prime(tracks[1]);
+  assert.ok(media[0].paused);
+  assert.equal(media[0].preload,'metadata');
+  lib.cancelPrime();
+  assert.ok(media[0].cancelled);
+  await lib.prime(tracks[0]);
+  const player=createPlayer({},null,host,lib);
+  player.play(tracks[0],.07);
+  assert.equal(media.length,2);
+  assert.equal(media[1].url,tracks[0].compact);
+  assert.equal(media[1].writes,1);
+  assert.equal(media[1].paused,false);
+  media[1].onerror();
+  assert.equal(media[1].url,tracks[0].src);
+  assert.equal(media[1].onerror,null);
+});
+
+test('a missing AAC asset falls back to the original MP3 without confusing the cache keys',async()=>{
+  const {host,files,loads}=storage();
+  host.document=aacDocument;
+  host.fetch=async src=>{
+    loads.push(src);
+    return src===tracks[1].compact ? new Response(null,{status:404}) : mp3();
+  };
+  const lib=createLibrary(host);
+  assert.equal((await lib.request(tracks[1]).result).type,'audio/mpeg');
+  await flush();
+  assert.deepEqual(loads,[tracks[1].compact,tracks[1].src]);
+  assert.deepEqual([...files.keys()],[tracks[1].src]);
+});

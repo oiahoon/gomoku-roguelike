@@ -1,10 +1,10 @@
-# 弈境 · 血战五子棋 v1.29.2
+# 弈境 · 血战五子棋 v1.29.3
 
 [开始游戏](https://gomoku.miaowu.org/) · [结算演示](https://gomoku.miaowu.org/?showcase=skills) · [绝境借位](https://gomoku.miaowu.org/?tutorial=last) · [借势回春](https://gomoku.miaowu.org/?tutorial=link) · [棋手生涯](https://gomoku.miaowu.org/?career=1) · [版本更新](https://gomoku.miaowu.org/?updates=1) · [顺水推舟](https://gomoku.miaowu.org/?tutorial=tide) · [棋诀共鸣](https://gomoku.miaowu.org/?tutorial=skills) · [山海行](https://gomoku.miaowu.org/?mode=adventure) · [今日挑战](https://gomoku.miaowu.org/?daily=today) · [今日榜](https://gomoku.miaowu.org/?rank=today) · [历史总榜](https://gomoku.miaowu.org/?rank=journey) · [每日同盘](https://gomoku.miaowu.org/?rank=daily) · [教学局](https://gomoku.miaowu.org/?tutorial=1)
 
 一款浏览器里的单人五子棋 Roguelike。你执黑棋，连成五子就能得分、清线、回收棋子。白棋也会连五。你可以提前封住它，或者等它清线，借腾出的空位反击。棋子耗尽且无法补充，或轮到你时无处可下，本局结束。
 
-## v1.29.2 · 山海六境
+## v1.29.3 · 山海六境
 
 [试听六境过渡（51 秒）](audio/realms-preview.mp3)　从游戏音频输出录制，约每 8 秒换一境，试听版提高了整体音量。
 
@@ -19,7 +19,7 @@
 | 问月 | 15 | [一弦问月](audio/wen-yue.mp3) | 拉长音尾，留出整拍休止 |
 | 无尽 | 21 起 | [山海无尽](audio/wu-jin.mp3) | 弦、箫和鼓交替回应，后续补给不重播 |
 
-音乐响起后，山海行和每日同盘会提前加载下一境的一首配乐（约 1.7 MB）。同一浏览器在同一站点上再次游玩，优先使用已缓存的曲目。关闭音乐、切到后台或进入无尽后不再预取。清除站点数据或存储空间不足时，浏览器可能需要重新下载。
+浏览器支持 AAC 时，每首双声道配乐约 0.77 MB，较原版 MP3 节省约 55% 流量。打开游戏后，浏览器可以提前读取开局曲目的文件头，首次操作后才会播放。音乐响起后，山海行和每日同盘会提前加载下一境的一首配乐。同一浏览器在同一站点上再次游玩，优先使用已缓存的曲目。关闭音乐、切到后台或进入无尽后不再预取。清除站点数据或存储空间不足时，浏览器可能需要重新下载。
 
 六首曲子共用每小节的和声与节拍。过境时旧曲继续播放，待新曲就绪并对齐播放位置，从下一拍开始用一小节交叉淡化。悔棋可反向过渡，读档时按存档境界选曲。新曲加载失败或无法对齐时延续原曲。
 
@@ -543,8 +543,8 @@ LEVELS=1 TACTICAL=1 node scripts/balance.cjs 500
 - `scripts/settlement.cjs` 逐手核对结算动画与引擎结果，统计演出时长。
 - `highlights.js`、`highlights.css` 结算明细无法还原时的备用动画。
 - `audio.js` 用 Web Audio 合成脉冲波、三角波与短噪声，配乐通过独立音轨循环播放。通过 HTTP 访问时，计分、阻断等音效会暂时压低配乐。直接打开本地 HTML 时使用普通媒体播放。
-- `soundtrack.js` 按游戏境界选曲，最多使用两个播放器。开局曲目优先从本地读取，未命中时直接流式播放。下一境的压缩音频会以低优先级预取，过境复用同一请求，用本地对象 URL 定位到对应小节。Cache Storage 中的 `yijing-music` 按音频路径保存完整曲目，更新音源时同步更新 `revision`。存储不可用时保留内存预取。慢网下载期间原曲继续播放，新曲对齐后才开始淡化计时。每首按实测响度调整增益，交接阶段使用等功率曲线。
-- `scripts/render-music.cjs` 保存六首乐谱与合成器。D 宫五声，72 BPM，4/4 拍，每首 32 小节，约 107 秒。安装 FFmpeg（含 libmp3lame）后可用 `node scripts/render-music.cjs` 重新生成全部六首配乐，或用 `node scripts/render-music.cjs ting-quan` 单独生成《石上清泉》。玩家无需安装软件。试听文件单独做过响度调整，游戏不会加载它们。
+- `soundtrack.js` 按游戏境界选曲，最多使用两个播放器。开局曲目优先从本地读取，未命中时直接流式播放。下一境的压缩音频会以低优先级预取，过境复用同一请求，用本地对象 URL 定位到对应小节。Cache Storage 中的 `yijing-music` 按音频路径保存完整曲目，可以复用旧版 MP3 缓存，变更乐谱时同步更新 `revision`。存储不可用时保留内存预取。慢网下载期间原曲继续播放，新曲对齐后才开始淡化计时。每首按实测响度调整增益，交接阶段使用等功率曲线。
+- `scripts/render-music.cjs` 保存六首乐谱与合成器。D 宫五声，72 BPM，4/4 拍，每首 32 小节，约 107 秒。从同一份未压缩音轨生成 AAC-LC（32 kHz，56 kbps，M4A 索引前置）和兼容用的 MP3（44.1 kHz，128 kbps）。安装 FFmpeg（含 AAC 编码器和 libmp3lame）后可用 `node scripts/render-music.cjs` 重新生成全部六首配乐，或用 `node scripts/render-music.cjs ting-quan` 单独生成《石上清泉》。玩家无需安装软件。试听文件单独做过响度调整，游戏不会加载它们。
 - `rank.js` 访客凭据、在线排行请求与错误提示。
 - `standings.js` 榜单缓存、局中预估、日期和分差。
 - `replay.js` 将最终走法编码，按相同规则重建整局并核分。

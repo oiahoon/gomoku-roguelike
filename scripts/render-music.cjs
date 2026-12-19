@@ -352,9 +352,13 @@ for(let i=0;i<frames;i++) {
   }
 }
 for(let i=0;i<pcm.length;i++) pcm[i]*=.78/peak;
-const target=path.resolve(__dirname,'..',track.src);
+// Encode both versions from the same stereo master. Match the MP3 playback
+// level and keep the MP4 seek table up front for progressive playback.
+const metadata=['-metadata','title='+track.title,'-metadata','album=弈境'];
 const result=spawnSync('ffmpeg',['-v','error','-y','-f','f32le','-ar',String(rate),'-ac','2','-i','-',
-  '-codec:a','libmp3lame','-b:a','128k','-metadata','title='+track.title,'-metadata','album=弈境',target],
+  '-codec:a','libmp3lame','-b:a','128k',...metadata,path.resolve(__dirname,'..',track.src),
+  '-codec:a','aac','-profile:a','aac_low','-ar','32000','-b:a','56k','-af','volume=-0.45dB',
+  '-movflags','+faststart',...metadata,path.resolve(__dirname,'..',track.compact)],
   {input:pcm,stdio:['pipe','inherit','inherit']});
 if(result.error) throw result.error;
 process.exitCode=result.status;
