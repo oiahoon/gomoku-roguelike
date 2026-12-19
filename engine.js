@@ -878,17 +878,20 @@ const Game = (() => {
     return true;
   }
 
-  function upgrade(state, kind, target) {
+  function upgrade(state, kind, target, major) {
     if (!state.reward || state.over) return null;
-    if (kind==='school' || kind==='schoolRisk') return C.upgrade(state,target,kind==='schoolRisk');
-    if (['inscribe','mine','well','legend'].includes(kind)) return P.upgrade(state,kind,target);
-    if (target==='risk') return offers(state).includes(kind) ? P.upgrade(state,'risk',kind) : null;
+    if (kind==='school' || kind==='schoolRisk') return C.upgrade(state,target,kind==='schoolRisk',major);
+    const choosing=major!==undefined && major!==false;
+    if (['inscribe','mine','well','legend'].includes(kind)) return choosing ? null : P.upgrade(state,kind,target);
     if (milestonesFor(state).includes(state.clears) && !state.demo) {
       if (!offers(state).includes(kind)) return null;
+      if (state.adventure) return C.learn(state,kind,target==='risk',major);
+      if (choosing || target==='risk') return null;
       const next = { ...state, skills: [...(state.skills ?? []), kind], reward: false };
-      if (!state.adventure && state.clears === 5) next.bag = state.bag.concat(Array(4).fill('normal'));
+      if (state.clears === 5) next.bag = state.bag.concat(Array(4).fill('normal'));
       return next;
     }
+    if (choosing || target==='risk') return null;
     const s = { ...state, upgrades: [...state.upgrades, kind], reward: false };
     const branch = s.adventure && s.rulesVersion >= 16 && s.clears === 4 && !s.demo;
     if (kind === 'gold') {

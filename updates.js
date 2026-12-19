@@ -1,8 +1,9 @@
 // Newest first. Version links, the dialog and cache-key checks share this entry.
 const Updates = (() => {
   'use strict';
-  const version = '1.27.0';
+  const version = '1.28.0';
   const past = [
+    ['1.27.0','流派构筑','五派棋诀、定向研习与金乌破阵试炼。'],
     ['1.26.0','读懂棋局','双点预告、放行借位、看盘选诀和终局重练，教学保留原局。'],
     ['1.25.0','山海同鸣','点睛、奇遇、传奇在同一手触发至少两项，解锁专属结算。新增山海同鸣试炼。'],
     ['1.24.0','传奇棋诀','叠金、纵横与归潮在第 5、8、12 次连五时有机会现身，每局最多选一门。'],
@@ -36,10 +37,10 @@ const Updates = (() => {
     const history=past.map(([v,title,detail])=>
       '<div><b>v'+v+'　'+title+'</b><p>'+detail+'</p></div>').join('');
     return '<section class="release"><div class="release-head"><b>v'+version+'</b>当前版本</div>'+
-      '<h3>流派构筑</h3><p>留一颗翻倍棋等金脉，还是让白棋清线，借位逐浪？</p></section>'+
-      '<div class="changes"><p><strong>五派入局</strong>　金乌、青木、逐浪、镇岳、星罗。山海行和每日同盘开局可选意向，第一次连五后再决定入哪一派。</p>'+
-      '<p><strong>两次定向</strong>　选诀时点「定向研习」习得一门，普通选诀也能补齐。中途改修，已学棋诀全部保留。</p>'+
-      '<p><strong>绝学成型</strong>　两门成型，三门大成，绝学加分翻倍。每局最多触发三手，点棋诀栏随时查看。试试金乌破阵，看看同一落点为什么相差 500 分。</p></div>'+
+      '<h3>化繁为简</h3><p>选喜欢的棋诀，同派两门自动成型，三门大成。</p></section>'+
+      '<div class="changes"><p><strong>直接选诀</strong>　抽到就能学，省下定向次数。有多派可用时再选主修。</p>'+
+      '<p><strong>专心看棋</strong>　落子前先看得分和回收，点棋诀栏查看回锋、异象与灵棋。</p>'+
+      '<p><strong>快速复盘</strong>　最佳一手和重练放在前面，统计和收藏收入本局详情。</p></div>'+
       '<details class="past"><summary>往期更新</summary>'+history+'</details>';
   }
   return Object.freeze({version,html});

@@ -484,18 +484,19 @@ test('sustain combinations resolve without runaway inventory and replay after ea
   }
 });
 
-for (const legacy of [true,false]) test('seed 24 walkthrough interrupts C6 before a 1,200-point clear and automatic expansion, '+(legacy?'v1.10':'current'), () => {
+for (const version of ['v1.10','v1.27','current']) test('seed 24 walkthrough interrupts C6 before a 1,200-point clear and automatic expansion, '+version, () => {
+  const legacy=version==='v1.10', natural=version==='current';
   let s = G.adventure(24);
   if (legacy) {
     s.rulesVersion=19;
     delete s.spirit;
   }
-  for (const [coords, points, choice, trace=0, spirit=0, omen=0] of [
+  for (const [coords, points, choice, trace=0, spirit=0, omen=0, wood=0] of [
     ['D3 E3 D4 D5 D2 D1', 200, 'echo'],
     ['D2 C1 F4 F2 F3 F6 F5', 600, 'gold'],
     ['G5 E2 F4', 625, 'heal',500,210],
-    ['D2 C2 B2', 650, 'gold',300],
-    ['D3 F3', 275, 'greed',300,0,75],
+    ['D2 C2 B2', 650, 'gold',300,0,0,90],
+    ['D3 F3', 275, 'greed',300,0,75,90],
     ['D7 D5 D6 D4', 1200, null],
   ]) {
     const before = s.score;
@@ -503,6 +504,8 @@ for (const legacy of [true,false]) test('seed 24 walkthrough interrupts C6 befor
       const {state,black}=move(s,coord);
       if (black.points && !legacy) {
         assert.deepEqual([black.traceBonus,black.spiritBonus,black.omenBonus],[trace,spirit,omen]);
+        // The normal Echo + Heal pair forms Wood even without Root.
+        assert.deepEqual(black.schoolHit,natural && wood ? {id:'wood',level:2,value:wood} : undefined);
         assert.equal(black.points-black.extra,points);
       }
       s = state;
@@ -514,11 +517,11 @@ for (const legacy of [true,false]) test('seed 24 walkthrough interrupts C6 befor
         assert.equal(s.threat, at(s, 'C1'));
       }
     }
-    assert.equal(s.score - before, points + (legacy ? 0 : trace+spirit+omen));
-    if (choice) s = G.upgrade(copy(s), choice);
+    assert.equal(s.score - before, points + (legacy ? 0 : trace+spirit+omen) + (natural?wood:0));
+    if (choice) s = G.upgrade(copy(s),choice,undefined,version==='v1.27'?false:undefined);
   }
   assert.deepEqual([s.turn,s.score,s.peak,s.clears,s.bag.length,s.w,s.h,s.level],
-    [25,legacy?3550:4935,legacy?1200:1335,6,14,8,7,'standard']);
+    [25,legacy?3550:natural?5115:4935,legacy?1200:1335,6,14,8,7,'standard']);
   assert.equal(s.bestStreak, 4);
   assert.equal(s.replyAt, at(s, 'C1'));
 });

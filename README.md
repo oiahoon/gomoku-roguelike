@@ -1,14 +1,24 @@
-# 弈境 · 血战五子棋 v1.27.0
+# 弈境 · 血战五子棋 v1.28.0
 
 [开始游戏](https://gomoku.miaowu.org/) · [结算演示](https://gomoku.miaowu.org/?showcase=skills) · [绝境借位](https://gomoku.miaowu.org/?tutorial=last) · [借势回春](https://gomoku.miaowu.org/?tutorial=link) · [棋手生涯](https://gomoku.miaowu.org/?career=1) · [版本更新](https://gomoku.miaowu.org/?updates=1) · [顺水推舟](https://gomoku.miaowu.org/?tutorial=tide) · [棋诀共鸣](https://gomoku.miaowu.org/?tutorial=skills) · [山海行](https://gomoku.miaowu.org/?mode=adventure) · [今日挑战](https://gomoku.miaowu.org/?daily=today) · [今日榜](https://gomoku.miaowu.org/?rank=today) · [历史总榜](https://gomoku.miaowu.org/?rank=journey) · [每日同盘](https://gomoku.miaowu.org/?rank=daily) · [教学局](https://gomoku.miaowu.org/?tutorial=1)
 
 一款浏览器里的单人五子棋 Roguelike。你执黑棋，连成五子就能得分、清线、回收棋子。白棋也会连五。你可以提前封住它，或者等它清线，借腾出的空位反击。棋子耗尽且无法补充，或轮到你时无处可下，本局结束。
 
-## v1.27.0 · 流派构筑
+## v1.28.0 · 化繁为简
+
+[试一局平衡棋袋](https://gomoku.miaowu.org/?mode=adventure&seed=10&starter=plain) · [看青木借位 840 分](https://gomoku.miaowu.org/?highlight=n.0.e.1c2k221k303k6u2o0o3c6x1k303jh91i3010)
+
+在「山海行」和「每日同盘」中，拿到同一流派的任意两门棋诀即成型，集齐三门便大成。开局可以直接开始。展开「流派偏好」可标记心仪的流派，不影响抽取。
+
+- **选诀**　普通选项直接学。想补缺再看「定向研习」，每局两次，每次占本次选诀，只列各派第一门未学且本轮没有抽到的棋诀。相同棋诀只出现一次。
+- **主修**　有多派可选时再决定发动哪一派的绝学，已学棋诀全部保留。绝学每局合计最多触发三手，换派也共用次数。奇遇、传奇和更多改造可以按需展开。
+- **看盘**　落子前先看得分和回收。点棋诀栏可查绝学条件、异象、回锋和得分明细。结算页可直接看最佳一手，有解法时能重练。展开「本局详情与收藏」查看完整统计。
+
+**同一手棋，两种选择**　平衡棋袋 7 号，第 28 手已有生生不息和临渊，再选留影，青木、星罗同时成型。接下来依次用手牌第一颗下 G3、F5、F2、C7。最后这条斜线触边，符合星罗条件，没有用到永恒棋或留场棋。[主修星罗得 400 分](https://gomoku.miaowu.org/?highlight=n.0.7.1x222i1j31106u202k1c330r6x231r1c2k350r6u272p1k3a2j312m1a0l6x3612hc1o2r103o)，[主修青木得 280 分](https://gomoku.miaowu.org/?highlight=n.0.7.1x222i1j31106u202k1c330r6x231r1c2k350r6u272p1k3a2j312m1a0l6x3612h91o2r103o)。
+
+### 五派棋诀与试炼
 
 [两手试炼 · 金乌破阵](https://gomoku.miaowu.org/?tutorial=school) · [看金乌借位 1,700 分](https://gomoku.miaowu.org/?highlight=n.0.1.2i1j2p243b0xgo2l2o2f2c6x3o3r3u3l3igt392f1b1u041z251h2t3h0r) · [看星罗大成 1,060 分](https://gomoku.miaowu.org/?highlight=n.3.32.20251z1u26gs2326296x231c2q281vgs3c0o6x2i1c062p371h2n0u6v1j0j1p10)
-
-山海行和每日同盘开局可选心仪流派，第一次连五后再决定入派。开局的意向只影响菜单展示。每局有两次定向研习机会，每次占用一次选诀，按顺序习得本派第一门未学棋诀。第 3 次连五时可同时接取奇遇。
 
 | 流派 | 定向研习顺序 | 绝学条件 | 成型 / 大成 |
 | --- | --- | --- | --- |
@@ -18,7 +28,7 @@
 | 镇岳 | 镇山 → 回天 → 厚积薄发 | 封锁棋参与连五，或阻断成功后紧接着连五 | +140 / +280 |
 | 星罗 | 临渊 → 飞星 → 留影 | 同一条斜线触边，或一手多线 | +120 / +240 |
 
-**两门成型，三门大成**　先定向一次入派，普通选诀补齐的棋诀同样算数。比如先从普通选项中拿到临渊，再定向星罗，可直接习得飞星并成型。改修会保留所有棋诀，只有最后定向的一派能触发绝学。每局合计最多触发三手，固定分在倍率之后追加，不参与回锋和山海同鸣。点开棋盘上方的棋诀栏，能看到条件、进度和已得分数。
+绝学的固定分在倍率之后追加，不参与回锋和山海同鸣。v1.27 的存档若已凑齐同派棋诀且尚未入派，在下一次学习普通或定向棋诀时补认，之前的分数保持不变。旧棋谱仍按当时的选择回放。
 
 **同一落点，三种收益**　金乌破阵取自平衡棋袋 1 号开局第 24 手后的局面。先用普通棋下 E5，白棋清线后余子降至 8 颗。若用普通棋下 C2，连五和金脉合计 200，破釜翻倍到 400。换翻倍棋可得 800，另加金乌绝学 100。进阶挑战把第一手改到 G6，第二手仍下 C2，六子连成一线且经过上一手，借位再翻倍，得 1,700 分。试炼不影响原局、纪录和榜单。
 

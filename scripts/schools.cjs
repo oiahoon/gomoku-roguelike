@@ -1,10 +1,13 @@
 'use strict';
 // node scripts/schools.cjs [seeds per bag=50] [first seed=101]
+// Reproduce the v1.27 study-only baseline. Use simplify.cjs to compare
+// v1.28 natural formation with the same opening and ordinary drafts.
 // Same openings, board upgrade policy and move heuristics across all routes.
 // No risk or legendary picks. Only the skill priority changes. Scores include
 // the effects of different skills on later moves, not just the school bonus.
 const assert=require('node:assert/strict');
-const G=require('../engine.js');
+const engine=require('../engine.js');
+const G={...engine,upgrade:(s,kind,target)=>engine.upgrade(s,kind,target,false)};
 const Schools=require('../schools.js');
 const {select,upgrade}=require('./adventure.cjs');
 const count=Number(process.argv[2]??50), first=Number(process.argv[3]??101);
@@ -18,7 +21,7 @@ function pick(s,survival,id) {
     const missing=Schools.info(s,id).next;
     if(missing && G.offers(s).includes(missing)) return G.upgrade(s,missing);
   }
-  return upgrade(s,survival);
+  return upgrade(s,survival,G);
 }
 
 function play(seed,bag,survival,id) {

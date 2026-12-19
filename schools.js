@@ -1,4 +1,4 @@
-// Directed study replaces a skill pick. Only the active school pays, but
+// Any two matching skills form a school. The active school can change but
 // its hit limit and earned points belong to the whole run, across switches.
 const Schools = (() => {
   'use strict';
@@ -31,23 +31,64 @@ const Schools = (() => {
       s.skills.length<milestones.length && (s.school?.uses??0)<2 && id && info(s,id)?.next);
   }
 
-  function upgrade(s,id,risk) {
-    if(!can(s,id)) return null;
-    const skill=info(s,id).next;
+  // A decision is needed only when a second school forms or reaches
+  // mastery. An unrelated draw never asks the player again.
+  function choices(s,skill,studyId) {
+    if(!enabled(s) || s.skills.includes(skill)) return [];
+    const study=studyId===undefined ? null : info(s,studyId);
+    if(studyId!==undefined && (!study || study.next!==skill)) return [];
+    // No playable decision remains once the shared bonus is exhausted.
+    if(s.school?.hits===3) return study ? [s.school.id] : [];
+    const active=info(s);
+    const current=active?.level>=2 ? active.id : null;
+    const formed=list.filter(d=>{
+      if(d.id===current) return false;
+      const {level}=info(s,d.id);
+      // Older saves could already hold all three skills without a school.
+      // Offer recognition at the next skill pick, never retroactive points.
+      return (!s.school && level>=2) || (level>=1 && d.skills.includes(skill));
+    }).map(d=>d.id);
+    if(current && formed.length) formed.unshift(current);
+    if(study) {
+      // Studying the first skill of another school cannot displace an
+      // already formed one. Prioritize the requested school if ready.
+      if(!formed.length) return [current || study.id];
+      if(study.level) return [study.id,...formed.filter(id=>id!==study.id)];
+    }
+    return formed;
+  }
+
+  // The caller has already checked that a normal pick was offered. The
+  // fourth argument false is reserved for the pre-1.28 replay actions.
+  function learn(s,skill,risk,major,studyId) {
+    const study=studyId!==undefined;
+    const options=major===false ? [] : choices(s,skill,studyId);
+    if(major!==undefined && major!==false && !options.includes(major)) return null;
     const next=risk ? P.upgrade(s,'risk',skill) : {...s,skills:s.skills.concat(skill),reward:false};
-    if(!next) return null;
+    if(!next || (!study && !options.length)) return next;
     const {uses=0,hits=0,bonus=0}=s.school??{};
-    next.school={id,uses:uses+1,hits,bonus,at:s.turn,risk};
+    const id=major===false ? studyId : major ?? options[0];
+    next.school={id,uses:uses+Number(study),hits,bonus,at:s.turn,risk};
+    if(major!==false) {
+      next.school.mode=study?'study':'auto';
+      if(study) next.school.studyId=studyId;
+    }
     return next;
   }
 
-  // Root and Seal are always learned by the time their school is active.
-  // Use the previous placement's actual reply, never a projected stoppage.
+  function upgrade(s,id,risk,major) {
+    if(!can(s,id)) return null;
+    return learn(s,info(s,id).next,risk,major,id);
+  }
+
+  // A natural pair can form without Root or Seal. Check the stones on
+  // the winning lines, including the new one which isn't on the board yet.
+  const includes=(s,b,type)=>b.lines.some(line=>line.some(i=>(i===b.i?b.type:s.board[i])===type));
   const matches = {
     gold:(s,b) => b.gold && (b.streakBonus>0 || b.tiles.gold>0),
-    wood:(s,b) => b.effects.includes('root'),
+    wood:(s,b) => includes(s,b,'anchor') || includes(s,b,'temp'),
     tide:(s,b) => b.borrow,
-    guard:(s,b) => b.effects.includes('seal') || s.reply==='interrupted',
+    guard:(s,b) => includes(s,b,'lock') || s.reply==='interrupted',
     star:(s,b) => b.lines.length>=2 || b.lines.some(line=>
       Math.abs(Math.abs(line[1]-line[0])-s.w)===1 &&
       line.some(i=>i<s.w || i>=s.w*(s.h-1) || i%s.w===0 || i%s.w===s.w-1))
@@ -64,12 +105,19 @@ const Schools = (() => {
     if(s.school==null) return true;
     if(!enabled(s) || !Array.isArray(s.skills)) return false;
     const d=info(s);
-    const {uses,hits,bonus,at,risk}=s.school;
-    return !!d && s.skills.includes(d.skills[0]) && [1,2].includes(uses) && uses<=s.skills.length &&
-      [0,1,2,3].includes(hits) && Number.isSafeInteger(bonus) && bonus>=90*hits &&
+    const {uses,hits,bonus,at,risk,mode,studyId}=s.school;
+    if(!d || ![0,1,2].includes(uses) || uses>s.skills.length) return false;
+    if(mode==='auto') {
+      if(d.level<2 || studyId!==undefined) return false;
+    } else if(mode==='study') {
+      const study=info(s,studyId);
+      if(!uses || !studyId || !study || !s.skills.includes(study.skills[0]) ||
+         (studyId!==d.id && d.level<2)) return false;
+    } else if(mode!==undefined || studyId!==undefined || !uses || !s.skills.includes(d.skills[0])) return false;
+    return [0,1,2,3].includes(hits) && Number.isSafeInteger(bonus) && bonus>=90*hits &&
       bonus<=360*hits && bonus%10===0 && Number.isSafeInteger(at) && at>=0 && at<=s.turn &&
       typeof risk==='boolean' && (!risk || !!s.path?.risk);
   }
-  return Object.freeze({list,milestones,enabled,info,can,upgrade,preview,valid});
+  return Object.freeze({list,milestones,enabled,info,can,choices,learn,upgrade,preview,valid});
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Schools;

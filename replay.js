@@ -15,7 +15,13 @@ const Replay = (() => {
   // The replay order is fixed even if the school menu is rearranged.
   const schools = ['gold','wood','tide','guard','star'], SCHOOL = 600, SCHOOL_RISK = 605;
   const isSchool = code => code>=SCHOOL && code<SCHOOL_RISK+schools.length;
-  const isReward = code => Number.isInteger(code) && ((code>=SKILL && code<=LEGEND) || isSchool(code));
+  // v1.28 still uses one token per pick. Each row identifies a regular
+  // offer (0–2) or a study target (3–7); columns identify the active school.
+  // The second block also accepts the oath. No score or level is encoded.
+  const FORM = 620, PICKS = 3, WIDTH = schools.length, BLOCK = (PICKS+WIDTH)*WIDTH;
+  const isFormation = code => code>=FORM && code<FORM+2*BLOCK;
+  const isReward = code => Number.isInteger(code) &&
+    ((code>=SKILL && code<=LEGEND) || isSchool(code) || isFormation(code));
   const maxTurns = 320, maxActions = 400;
   const token = n => n.toString(36).padStart(2,'0');
   function initial({seed, starter},daily) {
@@ -23,6 +29,25 @@ const Replay = (() => {
       throw Error('Invalid opening');
     const s=G.adventure(seed,starter);
     return daily===undefined ? s : F.open(s,daily);
+  }
+  function formation(s,code) {
+    const n=code-FORM, risk=n>=BLOCK, major=schools[n%WIDTH];
+    const row=Math.floor(n%BLOCK/WIDTH), study=row>=PICKS;
+    const skill=study ? schools[row-PICKS] : G.offers(s)[row];
+    if (!skill || (risk && s.clears!==3)) return null;
+    const next=study ? G.upgrade(s,risk?'schoolRisk':'school',skill,major)
+      : G.upgrade(s,skill,risk?'risk':undefined,major);
+    // A regular pick with no new formation must keep its old action.
+    return next?.school?.at===s.turn && next.school.id===major &&
+      next.school.mode===(study?'study':'auto') ? next : null;
+  }
+  function ordinary(s,skill,target) {
+    if (!skill) return null;
+    // Before the first v1.28 action the move may belong to an older save.
+    // After that point a new formation must use the corresponding token.
+    if (!s.school?.mode) return G.upgrade(s,skill,target,false);
+    const next=G.upgrade(s,skill,target);
+    return next?.school?.at===s.turn ? null : next;
   }
   function step(s, code) {
     if (s.over || !Number.isInteger(code) || code < 0) return null;
@@ -34,7 +59,7 @@ const Replay = (() => {
     }
     if (code < SKILL) return G.fuse(s, fusions[code - FUSE]);
     if (!s.reward) return null;
-    if (code < GOLD) return G.upgrade(s, G.offers(s)[code - SKILL]);
+    if (code < GOLD) return ordinary(s,G.offers(s)[code-SKILL]);
     if (code === GOLD) return G.upgrade(s, 'gold');
     if (code < TEMP) return G.upgrade(s, 'edge', edges[code - EDGE]);
     if (code < TEMP_DRAW) return G.upgrade(s, 'temp', code - TEMP);
@@ -45,12 +70,13 @@ const Replay = (() => {
     }
     if (code < LEGEND) {
       const skill = s.clears===3 && G.offers(s)[code - RISK];
-      return skill ? G.upgrade(s, skill, 'risk') : null;
+      return ordinary(s,skill,'risk');
     }
     if (code===LEGEND) return G.upgrade(s, 'legend');
-    if (isSchool(code)) return code<SCHOOL_RISK
-      ? G.upgrade(s, 'school', schools[code-SCHOOL])
-      : G.upgrade(s, 'schoolRisk', schools[code-SCHOOL_RISK]);
+    if (isSchool(code) && !s.school?.mode) return code<SCHOOL_RISK
+      ? G.upgrade(s, 'school', schools[code-SCHOOL],false)
+      : G.upgrade(s, 'schoolRisk', schools[code-SCHOOL_RISK],false);
+    if (isFormation(code)) return formation(s,code);
     return null;
   }
   function verify(input) {
@@ -87,8 +113,14 @@ const Replay = (() => {
     // Directed study can produce an offered skill and a risk path entry
     // simultaneously. Both still represent one choice on this turn.
     if (saved.school?.at===s.turn) {
-      const index = schools.indexOf(saved.school.id);
-      return index<0 ? -1 : (saved.school.risk ? SCHOOL_RISK : SCHOOL)+index;
+      const {id,mode,studyId,risk}=saved.school;
+      const index=schools.indexOf(id);
+      if (index<0) return -1;
+      if (mode===undefined) return (risk ? SCHOOL_RISK : SCHOOL)+index;
+      const study=mode==='study';
+      const pick=study ? schools.indexOf(studyId) : G.offers(s).indexOf(saved.skills.at(-1));
+      if (pick<0 || (!study && mode!=='auto')) return -1;
+      return FORM+(risk?BLOCK:0)+((study?PICKS:0)+pick)*WIDTH+index;
     }
     // A previous path choice persists through later ordinary rewards.
     // Its turn identifies which placement actually made the choice.

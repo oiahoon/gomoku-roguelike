@@ -45,13 +45,14 @@ const PathUI=(()=>{
   }
   function offer(s) {
     const r=P.risk(s), l=P.legend(s);
-    if(r) return `<label class="oath"><input type="checkbox" id="takeRisk" autocomplete="off">
-      <span><b>奇遇 · ${r.name}</b>　押 1 颗普通棋<span class="price">${s.bag.length} → ${s.bag.length-1}</span>
-      <small>6 手内${r.goal}，取回押子并加 ${r.value} 分。未达成则失去押子。</small>
-      <small class="skip-risk">勾选接下奇遇，不勾选则跳过。</small>
-      <small class="accept-risk">选定棋诀时才押子，现在可取消勾选。</small></span></label>`;
-    if(l) return `<button class="option inlay legend-offer" data-act="legend"><i class="path-seal">传</i>
-      <span><strong>${l.name} <em>传奇棋诀 · 三次</em></strong>${l.description}占本次选诀机会，全局限一门传奇。</span></button>`;
+    if(r) return `<details class="fold risk-fold" ${drafts.has(s)?'open':''}>
+      <summary>奇遇 · ${r.name}<small class="when-off">可选 +${r.value}</small><small class="when-on">将押 1 颗</small></summary>
+      <label class="oath"><input type="checkbox" id="takeRisk" autocomplete="off">
+      <span>押 1 颗普通棋<span class="price">${s.bag.length} → ${s.bag.length-1}</span>
+      <small>6 手内${r.goal}，取回押子并加 ${r.value} 分。超时失去押子。</small>
+      <small class="accept-risk">确定棋诀后才押子，可取消勾选。</small></span></label></details>`;
+    if(l) return `<details class="fold"><summary>传奇棋诀 · ${l.name}</summary><button class="option inlay legend-offer" data-act="legend"><i class="path-seal">传</i>
+      <span><strong>${l.name} <em>本局限一门传奇</em></strong>${l.description}触发三次，占本次选诀。</span></button></details>`;
     return '';
   }
   function notice(s,kind) {
@@ -119,7 +120,7 @@ const PathUI=(()=>{
       p.site && siteName(p.site.kind)+(p.site.spent?'已用':'未用'),
       p.legend && art(s).name+' ×'+p.legend.hits].filter(Boolean);
     const note=p.bonus?'奇遇、点睛与传奇共加 '+p.bonus.toLocaleString('en-US')+' 分':'';
-    return '<section class="path-result"><i class="path-seal">弈</i><div><small>'+(s.school?'山海际遇':'本局流派')+'</small><b>'+(name||'蓄势待发')+
+    return '<section class="path-result"><i class="path-seal">弈</i><div><small>山海际遇</small><b>'+(name||'蓄势待发')+
       '</b><p>'+list.join(' · ')+'</p>'+(note?'<p>'+note+'</p>':'')+'</div></section>';
   }
   function manual() {

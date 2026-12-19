@@ -17,13 +17,13 @@ function opening(n=6) {
 
 test('plans guide the picker without spending a choice or changing the seeded replay',()=>{
   const s=opening(), choice={...s,planSchool:'star'};
-  assert.equal(UI.suggest(choice),'star');
-  assert.equal(UI.suggest({...s,starter:'anchor'}),'wood');
-  assert.equal(UI.suggest({...s,starter:'lock',skills:['moon']}),'tide');
-  assert.equal(UI.suggest({...s,planSchool:'<script>'}),'gold');
+  const offered=G.offers(choice);
+  assert.deepEqual(UI.missing(choice,offered).map(d=>d.id),['star','wood','tide','guard']);
+  assert.deepEqual(UI.missing({...s,planSchool:'gold'},offered).map(d=>d.next),['root','moon','seal','edgewise']);
+  assert.equal(UI.title({...s,planSchool:'<script>'}),'');
   assert.equal(UI.title(choice),'意向 · 星罗');
-  assert.match(ui.plan('star'),/已选星罗/);
-  assert.match(ui.offer(choice),/星罗 · edgewise/);
+  assert.match(ui.plan('star'),/study-star" aria-pressed="true"/);
+  assert.match(ui.offer(choice,offered),/定向研习 · 余 2 次/);
   assert(!ui.plan('<script>').includes('<script>'));
   assert.deepEqual(G.offers(choice),G.offers(s));
   assert.equal(ui.offer({...s,rulesVersion:22}),'');
@@ -34,19 +34,23 @@ test('plans guide the picker without spending a choice or changing the seeded re
   assert.equal(ui.details(learned,true),'');
 });
 
-test('two distinct decisions are visible before committing an oath, switch or natural mastery',()=>{
+test('directed choices skip regular and shared skills and show remaining uses only when useful',()=>{
   const s=opening(15);
-  assert.equal(UI.suggest(s),'gold');
-  assert.match(ui.panel(s,'gold',id=>id,true),/同时押 1 颗/);
-  assert.match(ui.panel(s,'wood',id=>id,false),/保留棋诀，金乌不再生效/);
+  const rest=UI.missing(s,G.offers(s));
+  assert.equal(rest[0].id,'gold');
+  assert.match(ui.directed(s,rest[0],id=>id),/金乌成型 · 绝学 \+100/);
+  assert.match(ui.offer(s,G.offers(s)),/余 1 次/);
+  const shared={...s,skills:['root','slant','edgewise']};
+  assert.equal(UI.missing(shared,[]).filter(d=>d.next==='echo').length,1);
+  assert(!UI.missing(shared,['echo']).some(d=>d.next==='echo'));
   const changed=G.upgrade(s,'school','wood');
   assert.equal(UI.title(changed),'青木 · 入门');
-  assert.equal(UI.suggest(changed),undefined);
+  assert.deepEqual(UI.missing(changed,[]),[]);
   assert.match(ui.details(changed),/定向已用完/);
   assert.match(ui.hint(changed,'heal'),/青木成型 · 绝学 \+90/);
   const formed=G.upgrade(s,'schoolRisk','gold');
   assert.match(ui.hint(formed,'greed'),/金乌大成 · 绝学 \+200/);
-  assert.match(ui.offer({...formed,reward:true,clears:5}),/定向已用完/);
+  assert.equal(ui.offer({...formed,reward:true,clears:5},[]),'');
   for(const d of C.list) assert(ui.manual().includes(d.condition));
 });
 
@@ -97,4 +101,43 @@ test('extending the gold line at G6 enables a six-stone borrow without multiplyi
   assert.equal(win.state.school.bonus,100);
   assert.equal(win.black.returned,4);
   assert.deepEqual(win.black,Link.decode(UI.example.slice(0,-4)+'3h0r').move.black);
+});
+
+test('a real dual pick waits for a major and lets the player go back without spending a stake',()=>{
+  const source=fs.readFileSync(require.resolve('./game.js'),'utf8');
+  const handler=source.slice(source.indexOf('  function learnSkill('),source.indexOf('  function schoolChoice('));
+  const s=opening(15);
+  s.skills=['root','slant'];
+  delete s.school;
+  const actions=[],calls=[];
+  const context={s,Schools:C,study:ui,skillName:id=>id,action:()=>'',row:()=>'',back:()=>calls.push('back'),
+    modal(title,html,buttons){
+      assert.equal(title,'选择主修');
+      assert.match(html,/青木 · 成型/);
+      assert.match(html,/星罗 · 成型/);
+      assert.match(html,/同时押 1 颗/);
+      actions.push(buttons);
+    },upgrade:(...args)=>calls.push(args)};
+  vm.runInNewContext(handler+"\nlearnSkill('echo',true,undefined,back)",context);
+  assert.deepEqual(calls,[]);
+  actions[0].back();
+  assert.deepEqual(calls,['back']);
+  actions[0]['major-star']();
+  assert.deepEqual(calls[1],['echo','risk','star']);
+  s.skills=['root'];
+  vm.runInNewContext(handler+"\nlearnSkill('echo',false,'wood',back)",context);
+  assert.equal(actions.length,1);
+  assert.deepEqual(calls[2],['school','wood','wood']);
+});
+
+test('concise move summary retains the important factors and the full score remains available',()=>{
+  const source=fs.readFileSync(require.resolve('./game.js'),'utf8');
+  const handler=source.slice(source.indexOf('  function keyGains('),source.indexOf('  function breakdown('));
+  const p=G.preview(G.play(M.trial('school'),41,2).state,9,0);
+  assert.equal(p.points,1700);
+  assert.equal(vm.runInNewContext(handler+'\nkeyGains(p)',{p,Payout:require('./payout.js')}),'翻倍棋 · 借位 ×2 · 金乌绝学');
+  const {before,move}=Link.decode(UI.natural);
+  assert.equal(before.school.uses,0);
+  assert.equal(move.black.schoolHit.id,'wood');
+  assert.equal(move.black.points,840);
 });

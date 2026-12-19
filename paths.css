@@ -35,9 +35,8 @@
 .oath span{color:#ffe7be;font-size:14px}
 .oath small,.landscape small{font-size:13px;line-height:1.55;color:#d7e6d9;display:block;margin-top:3px}
 .oath .price{padding-left:8px;font-variant-numeric:tabular-nums;white-space:nowrap;color:#ffcf93}
-.oath .skip-risk{color:#c3d4c9}
 .oath .accept-risk{color:#fff0c8}
-.oath input:not(:checked)+span .accept-risk,.oath input:checked+span .skip-risk{display:none}
+.oath input:not(:checked)+span .accept-risk{display:none}
 .option strong .skill-hint{display:inline-block;color:#afe4cf}
 .landscape{background:linear-gradient(140deg,#19584966,#0b2a2b);border-color:#7fb59e80}
 .landscape>small{display:inline-block;margin:0 0 0 10px}
