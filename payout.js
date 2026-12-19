@@ -139,7 +139,10 @@ const Payout = (() => {
     const stock = recovery(b);
     if (base*multiplier+bonus!==b.points || stock.returns.reduce((n,g)=>n+g.count,0)!==b.returned) return null;
     const reclaimed=Number(steps.some(e=>e.tag==='risk'));
-    return {steps,base,multiplier,bonus,total:b.points,reclaimed,...stock};
+    // Only actual black triggers count. A duet can relight a pair and a
+    // wind link can refer to the previous turn without firing again.
+    const skills=[...new Set(b.effects)];
+    return {steps,base,multiplier,bonus,total:b.points,reclaimed,skills,...stock};
   }
   return Object.freeze({plan,extras,boons,school});
 })();

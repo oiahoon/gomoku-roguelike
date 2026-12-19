@@ -78,6 +78,69 @@
 .bloom-sum:has(.bloom-extra:not(:empty)){font-size:.88em}
 .bloom-foot{font:500 1em/1.24 system-ui,sans-serif;color:#ffe5bf;min-height:1.24em}
 .bloom.paid .bloom-foot{color:#a5f3d4}
+.bloom-chain{display:flex;align-items:center;justify-content:center;gap:.73em;height:1.7em}
+.bloom-chain:empty,.bloom:not(.paid) .bloom-chain:not(:empty)+.bloom-foot{display:none}
+.bloom-art{display:flex;gap:.22em;align-items:center;color:#ffedc7;position:relative}
+.bloom-art+.bloom-art:before{content:"";position:absolute;right:calc(100% + .12em);
+  width:.5em;height:1px;background:var(--rim)}
+.bloom-art .sigil{width:1.32em;height:1.32em;background:#0a2129;box-shadow:0 0 0 1px currentColor,0 0 .45em #ffc46d60}
+.bloom-chain.compact .bloom-art span{display:none}
+.bloom-chain.compact{gap:.52em}
+.bloom.stacked .bloom-card{padding:.72em .84em .86em;gap:.08em}
+.bloom.stacked .bloom-card.edge{padding-block:.6em .7em}
+.bloom.stacked .bloom-chain:has(.bloom-art:nth-child(5)){font-size:.92em}
+.bloom.stacked .bloom-chain:has(.bloom-art:nth-child(5)) .bloom-art span{font-size:.98em}
+@container(max-width:290px){
+  .bloom.stacked .bloom-chain:has(.bloom-art:nth-child(5)) .bloom-art span{display:none}
+  .bloom.stacked .bloom-card{font-size:3.4cqi}
+}
+.bloom.stacked.paid .bloom-sum{min-height:2.26em}
+.bloom.stacked.paid .bloom-foot{margin-top:.17em}
+.bloom.stacked .bloom-kicker{letter-spacing:.09em}
+.bloom-dial{position:absolute;pointer-events:none;opacity:0;z-index:5;width:46%;aspect-ratio:1;
+  display:grid;place-content:center;justify-items:center;gap:1.1cqi;color:#ffe199;
+  background:radial-gradient(circle,#071f24fa 0%,#0a272bf2 39%,#174136e6 50%,#0c292ba6 56%,transparent 70%);
+  border-radius:50%;white-space:nowrap}
+.bloom-dial svg{position:absolute;inset:0;width:100%;height:100%;z-index:-1;filter:drop-shadow(0 1px 2px #452412)}
+.bloom-dial strong{position:relative;font:700 11.5cqi/.96 Georgia,serif;letter-spacing:-.04em;color:#fff0be;
+  text-shadow:0 .045em #ad6124,0 .08em .1em #210d08,0 0 .36em #ffae2699}
+.bloom-dial span{position:relative;font:700 4.2cqi/1.25 var(--serif);letter-spacing:.12em;text-shadow:0 1px 3px #000}
+.bloom-dial:before{content:"";position:absolute;inset:31% -14% 27%;z-index:0;
+  background:linear-gradient(90deg,transparent,#132021f2 25% 75%,transparent);
+  clip-path:polygon(0 17%,17% 13%,11% 8%,76% 3%,98% 12%,91% 20%,100% 23%,93% 39%,98% 67%,87% 74%,94% 83%,19% 97%,3% 88%,9% 80%,0 68%,6% 61%)}
+.bloom-dial.closing:before{background:linear-gradient(90deg,transparent,#451b11f2 22% 78%,transparent)}
+.bloom-dial.closing{width:58%;background:radial-gradient(circle,#130e0bf7,#551e13f2 36%,#904816bd 50%,transparent 71%)}
+.bloom-dial.closing strong{font-size:11cqi}
+.bloom-dial.closing span{font-size:3.75cqi;letter-spacing:.06em}
+.bloom.epic .bloom-dial.closing{width:66%;background:radial-gradient(circle,#290e24,#4c112fee 37%,#963544d6 49%,transparent 70%)}
+.bloom.epic .bloom-dial.closing strong{font-size:12.4cqi}
+.bloom.epic .bloom-dial.closing:before{background:linear-gradient(90deg,transparent,#401129f5 22% 78%,transparent)}
+.bloom.epic .bloom-dial.closing span{color:#fff3ce}
+.bloom:has(.bloom-dial).paid:before{content:"";position:absolute;inset:0;z-index:1;
+  background:radial-gradient(ellipse,#1a232d45,#031e26a6)}
+.bloom-comet{position:absolute;opacity:0;width:20px;aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(#fff 20%,#ffed97 45%,#ec9b2b88 65%,transparent 70%);
+  box-shadow:0 0 16px 5px #ffcb54}
+.bloom-flight{position:absolute;inset:0;isolation:isolate;pointer-events:none}
+.bloom-dial.wide strong{font-size:9cqi}
+.bloom-wings{position:absolute;width:96%;translate:-50% -54%;opacity:0;z-index:3;
+  filter:drop-shadow(0 0 2cqi #ff7000)}
+.bloom-wings svg{display:block;width:100%}
+.bloom-plus{position:absolute;opacity:0;font:bold 17px/1 Georgia,serif;color:#bcffdb;
+  text-shadow:0 2px 3px #002a21,0 0 7px #1cebb1;white-space:nowrap}
+.bloom.burning .bloom-kicker small{display:inline-block;color:#fffbdb;border-color:#ffe5a0;
+  background:#c13712;box-shadow:0 0 9px #ff922b94}
+.bloom.burning .bloom-gain{color:#ffefaf;text-shadow:0 1px 1px #9e2111,0 0 .35em #ff6818}
+.bloom-embers{position:absolute;inset:0;z-index:4;
+  box-shadow:inset 0 0 5cqi #ffab369c,inset 0 -4cqi 8cqi #df420e99}
+.bloom-embers i{position:absolute;opacity:0;width:.8cqi;height:2cqi;border-radius:100% 0;
+  background:#fffbc2;box-shadow:0 0 4px 2px #ff9216,0 0 10px #e73a13}
+.bloom.burning.paid:before{background:radial-gradient(ellipse,#cf481451,#360e09cc 70%,#8b2804cc)}
+.bloom.burning.paid .bloom-dial{color:#ffea92;
+  background:radial-gradient(circle,#43130c 24%,#932910 45%,#f87917b8 56%,transparent 71%)}
+.bloom.burning.paid .bloom-dial span{font:800 4.5cqi/1.15 var(--serif);letter-spacing:.24em;padding-left:.24em}
+.bloom.burning .bloom-dial strong{text-shadow:0 .04em #d5550e,0 0 .31em #ff8718,0 .06em .08em #461207}
+.bloom.burning .bloom-dial svg{filter:drop-shadow(0 0 3px #ff9000)}
 .bloom-label,.bloom-impact,.bloom-beam{position:absolute;pointer-events:none}
 .bloom-label{opacity:0;z-index:4;color:#fff9cf;text-shadow:0 2px 3px #110800,0 0 3px #271c06,0 0 9px #422400;
   white-space:nowrap;font:800 clamp(14px,4.6cqi,27px)/1.14 Georgia,serif}

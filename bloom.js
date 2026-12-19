@@ -4,7 +4,7 @@ const Bloom = (() => {
   'use strict';
   const fmt = n => n.toLocaleString('en-US');
   const marked = e => ['inscribe','risk','legend'].includes(e.tag);
-  function timeline(plan, award, {quick=false,reduce=false,slow=false,record=false}={}) {
+  function timeline(plan, award, {quick=false,reduce=false,slow=false,record=false,peak=0}={}) {
     const tone=award.tone || 'clear';
     const marks=plan.steps.filter(marked);
     const school=plan.steps.find(e=>e.tag==='school');
@@ -16,45 +16,72 @@ const Bloom = (() => {
       plan.returns.some(g=>g.skill) ? 2 : 1;
     const title=award.title, epic=plan.total>=10000;
     const items=[], cues=[];
-    const scene={tone,tier,title,motif,items};
+    const stacked=plan.skills.length>=2;
+    const best=peak>0 && plan.total>peak;
+    const accent=epic?3:plan.total>=1000 || record || best?2:stacked?1:0;
+    const scene={tone,tier,title,motif,items,accent,stacked,best};
     if(school) scene.school=school;
     if(reduce) return {...scene,cues:[{kind:'final',at:0,tone}],duration:520,final:0,still:true};
     const speed=quick ? .53 : slow ? 2.25 : 1;
-    let t=0;
-    const moves=plan.steps.map((step,k)=>{
-      if(k) {
-        const delay=step.kind==='stone' ? Math.max(52,118-k*14) :
-          step.tag==='trace' ? 348 : step.tag ? 226 : step.kind==='multiply' ? 177 : 136;
-        t+=delay;
-      }
-      return {step,t};
-    });
-    t+=school?235:tier===1?82:tier<4?110:160;
-    // Reserve the payoff, including travel to stock, even for a 4-way cross.
-    const final=Math.min(t,epic?1780:1280), scale=final/t;
     const beat=v=>Math.round(v*speed);
-    for (const {step,t} of moves) {
-      const at=beat(t*scale);
-      items.push({...step,at});
-      cues.push({kind:step.kind,at,value:step.value,tone,tag:step.tag});
+    // Give recovery-only skills their own beat without adding phantom
+    // points or paying twice for a skill already used in a scoring link.
+    const steps=plan.steps.slice();
+    for(const skill of plan.skills) {
+      if(!steps.some(e=>e.skill===skill || e.skills?.includes(skill)))
+        steps.push({kind:'skill',skill});
     }
+
+    // Three accelerating phrases. Reserve the flight and the last bounce
+    // first so the tail of a long return never gets cut off.
+    const travel=185,launchDelay=18,settle=82;
+    const flight=beat(travel);
+    let spread=0;
+    const offsets=Array.from({length:plan.returned},(_,k)=>{
+      if(k) spread+=23+68*.73**(k-1);
+      return spread;
+    });
+    const tail=Math.max(epic?1040:accent?630:tier===1?408:510,launchDelay+travel+spread+settle);
+    const pause=school?235:accent?160+accent*25:tier===1?82:110;
+    const gaps=steps.map((e,k)=>!k?0:e.kind==='stone'?
+      30+80*.82**(k-1):85+140*.81**(k-stones));
+    const span=gaps.reduce((a,v)=>a+v,0);
+    const budget=(epic?2820:1895)-tail-pause;
+    // Compress the slow opening first. Keep a distinct transient per
+    // event even on a many-line clear with a large recovery.
+    const floor=Math.min(28,budget/steps.length);
+    const scale=Math.min(1,(budget-floor*(steps.length-1))/(span-floor*(steps.length-1)));
+    let t=0,rank=0,duets=0;
+    for(const [k,step] of steps.entries()) {
+      if(k) t+=floor+(gaps[k]-floor)*scale;
+      const at=beat(t);
+      items.push({...step,at});
+      const cue={kind:step.kind,at,value:step.value,tone,tag:step.tag,paced:true};
+      if(accent && step.kind==='multiply') cue.rank=++rank;
+      if(step.tag==='duet') cue.pair=++duets;
+      if(best && step.total>peak && scene.ignite==null) {
+        scene.ignite=at;
+        cue.ignite=true;
+      }
+      cues.push(cue);
+    }
+    const final=t+pause;
     items.push({kind:'final',at:beat(final)});
-    cues.push({kind:'final',at:beat(final),tone:tier===5 || rare?'peak':tone});
-    const flight=beat(tier>2?305:245);
-    const spread=Math.min(228,Math.max(0,plan.returned-1)*51);
+    cues.push({kind:'final',at:beat(final),tone:tier===5 || rare || best?'peak':tone,accent,speed,best});
     let index=0;
     for(const group of plan.returns) {
       for(let n=0;n<group.count;n++) {
-        const at=beat(final+18+spread*index/Math.max(1,plan.returned-1));
+        const at=beat(final+launchDelay+offsets[index]);
         items.push({kind:'launch',at,group,first:n===0,index});
         items.push({kind:'land',at:at+flight,index});
-        cues.push({kind:'return',at:at+flight,tone});
+        cues.push({kind:'return',at:at+flight,tone,index,paced:true});
         index++;
       }
     }
     items.sort((a,b)=>a.at-b.at);
-    const duration=Math.max(beat(final+(epic?1040:[0,401,455,495,548,596][tier])),items.at(-1).at+beat(65));
-    return {...scene,cues,final:beat(final),duration,flight,speed};
+    const duration=beat(final+tail);
+    const kicks=offsets.map((at,i)=>i+1<offsets.length ? offsets[i+1]-at : settle);
+    return {...scene,cues,final:beat(final),duration,flight,speed,kicks};
   }
 
   // Place the ribbon in the less crowded half, favouring the winning point.
@@ -90,13 +117,42 @@ const Bloom = (() => {
     const get=cls=>card.querySelector('.bloom-'+cls);
     const name=get('kicker').firstElementChild, seal=name.nextElementSibling;
     text(name,title);
-    text(seal,record?'单手新高':'');
+    text(seal,record?'生涯新高':'');
     return {card,name,seal,base:get('base'),mult:get('mult'),extra:get('extra'),gain:get('gain'),foot:get('foot')};
+  }
+
+  // The dial holds one focus at a time. Keep its centre away from the
+  // ribbon even when the winning move was on an outside intersection.
+  function dial(root,top,animate) {
+    const el=node(root,'div','bloom-dial');
+    pos(el,[50,top<50?59:41]);
+    const rays=Array.from({length:12},(_,i)=>
+      '<g transform="rotate('+i*30+')"><path d="M0 -50 1.5 -43 0 -39 -1.5 -43Z"/>'+
+      '<path fill="none" d="M3 -42Q11 -41 18 -38M5 -44Q12 -43 17 -41"/></g>').join('');
+    el.innerHTML='<svg viewBox="-50 -50 100 100" fill="currentColor" stroke="currentColor" stroke-width=".45">'+
+      '<circle r="37" fill="none"/><circle r="35" fill="none" stroke-dasharray=".6 2.15"/>'+rays+'</svg>'+
+      '<strong></strong><span></span>';
+    const wheel=el.firstElementChild, number=wheel.nextElementSibling;
+    let turn=0;
+    return (value,caption,paid=false)=>{
+      el.classList.toggle('closing',paid);
+      el.classList.toggle('wide',!paid && value.length>=5);
+      text(number,value);
+      text(el.lastElementChild,caption);
+      const size=paid?1:.76;
+      const pose=k=>'translate(-50%,-50%) scale('+(k*size)+')';
+      animate(el,[{opacity:turn?1:0,transform:pose(.67)},
+        {opacity:1,offset:.32,transform:pose(1.09)},{opacity:1,transform:pose(1)}],
+        paid?245:130,{fill:'forwards'});
+      animate(wheel,[{transform:'rotate('+turn+'deg)'},{transform:'rotate('+(turn+=paid?75:25)+'deg)'}],
+        paid?550:180,{fill:'forwards'});
+      if(paid) animate(number,[{transform:'scale(1.32)'},{transform:'scale(1)'}],270);
+    };
   }
 
   async function play({host,board,black:b,before,award,plan,xy,score,stock,clears,
       tray,skillCue,quick=false,reduce=false,slow=false,record=false,signal,hold=false}) {
-    const clock=timeline(plan,award,{quick,reduce,slow,record}), {tier,tone,title,duration,final,flight,speed=1}=clock;
+    const clock=timeline(plan,award,{quick,reduce,slow,record,peak:before.peak}), {tier,tone,title,duration,final,flight,speed=1}=clock;
     const ids=[...new Set(b.lines.flat())];
     const cells=new Map(ids.map(i=>[i,board.querySelector('[data-i="'+i+'"]')]));
     const stone=i=>cells.get(i)?.querySelector('.stone');
@@ -111,14 +167,20 @@ const Bloom = (() => {
     const card=ribbon(root,top,reduce?title:'连五计分',record);
     // Preserve the school's own payout even when a path title takes the
     // headline or reduced motion skips every intermediate step.
-    const {school}=clock;
+    const {school,accent,stacked,best}=clock;
+    const chain=stacked && node(card.card,'div','bloom-chain');
+    if(chain) {
+      card.foot.before(chain);
+      root.classList.add('stacked');
+      if(plan.skills.length>5) chain.classList.add('compact');
+    }
     if(school) {
       const badge=node(card.name.parentElement,'b','bloom-school');
       text(badge,(title===school.label?'':school.label+' ')+'+'+school.value);
     }
     if(ids.some(i=>Math.abs(xy(i)[1]-top)<12)) {
       card.card.classList.add('edge');
-      card.card.style.top=top<50?'12%':'88%';
+      card.card.style.top=top<50?'14%':'86%';
     }
     const animations=new Set(), lights=new Set();
     let stopSound, sky, ends, done, raf, endTimer;
@@ -130,6 +192,32 @@ const Bloom = (() => {
     };
     const pop=(el,factor=1.16,ms=170)=>animate(el,
       [{transform:'scale(1)'},{offset:.3,transform:'scale('+factor+')'},{transform:'scale(1)'}],ms);
+    // Fit each counter kick inside its own beat. The next digit should
+    // start from rest, even at the end of a seven-stone recovery.
+    const bounce=(el,ms,tilt=0,lift=.24)=>animate(el,[
+      {transform:'translateY(0) scale(1.14,.81)'},
+      {offset:.34,transform:'translateY(-'+lift+'em) rotate('+tilt+'deg) scale(1.22,1.32)'},
+      {offset:.8,transform:'translateY(.03em) scale(1.06,.93)'},
+      {transform:'none'}],ms,{easing:'linear'});
+    const strike=accent && !reduce && dial(root,top,animate);
+    const pairs=plan.steps.filter(e=>e.tag==='duet').map(e=>e.label);
+    const headline=best?'本局新高':pairs.length>2 ? pairs.length+' 组合鸣' : pairs.length ? pairs.join(' · ') : stacked ? plan.skills.length+' 诀齐发' :
+      plan.total>=10000?'单手破万':plan.total>=1000?'单手千分':'单手新高';
+    function ignite() {
+      root.classList.add('burning');
+      text(card.seal,record?'生涯新高':'本局新高');
+      if(reduce) return;
+      bounce(card.seal,245,-8);
+      const embers=node(root,'div','bloom-embers');
+      for(let k=0;k<20;k++) {
+        const ember=node(embers,'i','');
+        pos(ember,[k%2?95-k*1.5:5+k*1.5,100]);
+        const rise=(k*23)%45+46;
+        animate(ember,[{opacity:0,transform:'translateY(0)'},
+          {opacity:1,offset:.22},{opacity:0,transform:'translate('+((k%5-2)*6)+'cqi,-'+rise+'cqi) rotate(40deg)'}],
+          490+k%5*85,{delay:k%7*35*speed,iterations:2});
+      }
+    }
     const tally=e=>{
       if(school && (e.tag==='school' || e===plan)) root.dataset.school=school.school;
       text(card.base,fmt(e.base));
@@ -139,30 +227,49 @@ const Bloom = (() => {
     };
     const gains=()=>[b.spiritHit?.awake && Spirit.forms[b.spiritHit.form].name+'觉醒','回收 '+plan.returned+' 颗',plan.forge && '流金 · 翻倍棋',plan.decay && '衰减 −'+plan.decay,
       plan.reclaimed && '取回押子 +1',plan.greed && '贪狼 −1'].filter(Boolean).join(' · ');
-    function light(id) {
-      if(!id || lights.has(id)) return;
+    // Preserve the full strip on paused/hidden replays even if the last
+    // animation frame was skipped by the browser.
+    const badges=new Map();
+    function badgeFor(id) {
+      if(!chain || !plan.skills.includes(id)) return;
+      if(!badges.has(id)) {
+        const badge=tray.querySelector('[data-ability="'+id+'"]')?.cloneNode(true);
+        if(!badge) return;
+        badge.className='bloom-art';
+        chain.append(badge);
+        badges.set(id,badge);
+      }
+      return badges.get(id);
+    }
+    function light(id,again=false) {
+      if(!id || (lights.has(id) && !again)) return;
       lights.add(id);
       const el=tray.querySelector('[data-ability="'+id+'"]');
-      if(el) {el.classList.add('triggered');pop(el,1.34,260)}
-      if(!reduce) skillCue?.({result:{...b,effects:[id]},boardOnly:true});
+      if(el) {
+        bounce(badgeFor(id),190,badges.size%2?5:-5);
+        el.classList.add('triggered');bounce(el,215,lights.size%2?6:-6,.38);
+      }
+      if(!reduce) skillCue?.({host:root,result:{...b,effects:[id]},boardOnly:true});
     }
     function ping(i,caption,special) {
       const el=stone(i);
       if(!el) return;
       el.classList.add('hit');
-      pop(el,special?1.31:1.19,special?220:155);
+      bounce(el,special?185:140,i%2?6:-6,.18);
       const [x,y]=xy(i);
       // Keep the point visible. A new ingredient replaces prior captions
       // where several skills fire on the same crossing.
       if(special) for(const prev of root.querySelectorAll('.bloom-label')) prev.remove();
+      if(!caption) return;
       const label=node(root,'span','bloom-label'+(special?' accent':''));
       text(label,caption);
       const up=y>17 && !(top<50 && y<43);
       const pad=special?22:7;
       pos(label,[Math.min(100-pad,Math.max(pad,x)),y+(up?-5.4:5.4)]);
-      animate(label,[{opacity:0,transform:'translate(-50%,-50%) scale(.55)'},
-        {opacity:1,offset:.15,transform:'translate(-50%,-50%) scale(1.1)'},
-        {opacity:1,offset:.65},{opacity:0,transform:'translate(-50%,'+(up?'-118%':'18%')+')'}],special?330:242);
+      animate(label,[{opacity:0,transform:'translate(-50%,-50%) scale(.5)'},
+        {opacity:1,offset:.22,transform:'translate(-50%,'+(up?'-86%':'-14%')+') scale(1.26)'},
+        {opacity:1,offset:.62,transform:'translate(-50%,-50%) scale(1)'},
+        {opacity:0,transform:'translate(-50%,'+(up?'-138%':'38%')+')'}],special?330:260);
     }
     function sweep(line) {
       const path=b.lines[line], [x,y]=xy(path[0]), [u,v]=xy(path.at(-1));
@@ -199,11 +306,22 @@ const Bloom = (() => {
         {opacity:0,transform:pose(closing?2.2:1.45,69)}],closing?415:310);
     }
     function burst() {
+      if(best) {
+        // Two brush flames unfold from the seal on the closing downbeat.
+        const wings=node(root,'div','bloom-wings');
+        pos(wings,[50,top<50?59:41]);
+        const flame='<path fill="#fa5215" d="M36 46Q10 42 6 23L16 29Q7 20 2 2Q12 15 25 18L19 9Q38 19 39 34Z"/>'+
+          '<path fill="#ffb22e" d="M36 42Q18 39 10 29L25 34Q11 24 8 13Q21 25 30 26L25 18Q35 24 36 42Z"/>'+
+          '<path fill="#fff5a4" d="M35 39Q20 31 15 23L27 30L25 25Z"/>';
+        wings.innerHTML='<svg viewBox="0 0 100 50"><g>'+flame+'</g><g transform="translate(100 0) scale(-1 1)">'+flame+'</g></svg>';
+        animate(wings,[{opacity:0,scale:'.42 .12'},{opacity:1,offset:.32,scale:'1 1'},
+          {opacity:.8,offset:.6,scale:'.97 .86'},{opacity:0,scale:'1.12 1.15'}],590);
+      }
       // Carry the result to the score, then bank the recovered stones in
       // the other counter. Both destinations use actual viewport positions.
       const [x,y]=ends.cells.get(b.i), [tx,ty]=ends.score;
-      const gain=node(sky,'strong','bloom-credit');
-      text(gain,'+'+fmt(plan.total));
+      const gain=node(sky,'strong',accent?'bloom-comet':'bloom-credit');
+      if(!accent) text(gain,'+'+fmt(plan.total));
       gain.style.left=x+'px';gain.style.top=y+'px';
       const pose=(dx,dy,size)=>'translate(-50%,-50%) translate('+dx+'px,'+dy+'px) scale('+size+')';
       animate(gain,[{opacity:0,transform:pose(0,0,.5)},
@@ -212,7 +330,7 @@ const Bloom = (() => {
         {offset:.83,opacity:.97,transform:pose(.8*(tx-x),.8*(ty-y)-25,.76)},
         {opacity:0,transform:pose(tx-x,ty-y,.5)}],315,{easing:'ease-in-out'});
       const impact=node(root,'div','bloom-impact');
-      pos(impact,xy(b.i));
+      pos(impact,accent?[50,top<50?59:41]:xy(b.i));
       for(let k=0;k<(tier>=4?2:1);k++){
         const ring=node(impact,'i','bloom-wave');
         animate(ring,[{opacity:1,transform:'scale(.12)'},{opacity:0,transform:'scale('+(k?1.4:1)+')'}],400+k*110);
@@ -220,23 +338,24 @@ const Bloom = (() => {
       const n=6+tier*4;
       for(let k=0;k<n;k++){
         const spark=node(impact,'i','bloom-spark');
-        const a=k*360/n,reach=38+(k*37)%77;
-        animate(spark,[{opacity:.1,transform:'rotate('+a+'deg) translateY(-6px) scale(0)'},
-          {opacity:1,offset:.23},{opacity:0,transform:'rotate('+a+'deg) translateY(-'+reach+'px) scale(1.25)'}],310+k%4*53);
+        const a=k*360/n,reach=accent?(41+(k*37)%21)+'cqi':(38+(k*37)%77)+'px';
+        const ray=(r,s)=>'rotate('+a+'deg) translateY(-'+r+') scale('+s+')';
+        animate(spark,[{opacity:.1,transform:ray('6px',0)},
+          {opacity:1,offset:.32,transform:ray(accent?'32cqi':'26px',1.25)},
+          {opacity:0,transform:ray(reach,.4)}],310+k%4*53);
       }
       if(tier>=3) animate(board.closest('.frame'),[
         {transform:'scale(1)'},{offset:.2,transform:'scale('+(tier>3?1.013:1.006)+')'},{transform:'scale(1)'}],245);
     }
     function launch(e) {
       const {group,index,first}=e;
-      if(first && group.skill) light(group.skill);
       if(first && group.label!=='基础回收') {
         text(card.foot,group.label+' +'+group.count+' 颗　·　共回收 '+plan.returned+' 颗');
         pop(card.foot,1.07);
       }
       const src=group.skill && tray.querySelector('[data-ability="'+group.skill+'"]');
       const i=b.removed[Math.floor(index*b.removed.length/plan.returned)]??b.i;
-      const [x,y]=src?.getClientRects().length?center(src):ends.cells.get(i);
+      const [x,y]=src?.getClientRects().length?ends.local(src):ends.cells.get(i);
       const [tx,ty]=ends.stock;
       const orb=node(sky,'i','bloom-orb'+(plan.forge && !index?' gold':''));
       orb.style.left=x+'px';orb.style.top=y+'px';
@@ -249,17 +368,40 @@ const Bloom = (() => {
       animate(orb,frames,flight/speed,{easing:'cubic-bezier(.35,0,.6,1)'});
     }
     let line=-1;
-    function reveal(e) {
+    function reveal(e,next) {
+      const ms=next ? (next.at-e.at)/speed : 82;
+      if(e.at===clock.ignite) ignite();
       if(e.kind==='launch') return launch(e);
       if(e.kind==='land') {
         text(stock,String(bank+e.index+1));
         stock.classList.toggle('low',bank+e.index+1<=5);
-        pop(stock,1.26,162);
+        // Later launches can fall between these two landings.
+        const kick=clock.kicks[e.index];
+        bounce(stock,kick,e.index%2?7:-7);
+        const tick=node(sky,'b','bloom-plus');
+        text(tick,'+1');
+        tick.style.left=ends.stock[0]+'px';tick.style.top=ends.stock[1]+'px';
+        const dx=e.index%2?1:-1;
+        animate(tick,[{opacity:0,transform:'translate(-50%,-50%) scale(.6)'},
+          {opacity:1,offset:.28,transform:'translate(-50%,-50%) translate('+dx*26+'px,-12px) scale(1.12)'},
+          {opacity:0,transform:'translate(-50%,-50%) translate('+dx*28+'px,-44px)'}],Math.min(225,kick*2.4));
         if(e.index+1===plan.returned) text(card.foot,gains());
+        return;
+      }
+      if(e.kind==='skill') {
+        light(e.skill);
+        const group=plan.returns.find(g=>g.skill===e.skill);
+        const label=tray.querySelector('[data-ability="'+e.skill+'"]')?.textContent || '棋诀';
+        const value=group?'+'+group.count+' 颗':e.skill==='forge'?'转金':'发动';
+        text(card.name,label+' '+value);
+        if(strike) strike(value,label);
+        else ping(b.i,label+' '+value,true);
         return;
       }
       if(e.kind==='final') {
         root.classList.add('paid');
+        if(strike) strike('+'+fmt(plan.total),headline,true);
+        for(const prev of root.querySelectorAll('.bloom-label')) prev.remove();
         if(clock.motif==='harmony' || clock.motif==='legend') stamp(b.i,clock.motif,true);
         if(b.spiritHit?.awake) converge([b.spiritHit.i],b.spiritHit.i,'spirit');
         if(plan.total>=10000) for(let n=0;n<3;n++) {
@@ -274,7 +416,6 @@ const Bloom = (() => {
         text(clears,String(before.clears+1));
         pop(clears);
         pop(card.gain,1.12+tier*.035,320);
-        for(const id of b.effects) if(!plan.returns.some(g=>g.skill===id)) light(id);
         for(const i of b.removed) animate(stone(i),[{opacity:1},{opacity:0,transform:'scale(.18) translateY(-34%)'}],215,{fill:'forwards'});
         burst();
         return;
@@ -291,16 +432,17 @@ const Bloom = (() => {
         if(e.tag==='spirit') converge([e.i],b.i,'spirit');
         if(marked(e)) stamp(e.i,e.tag);
         if(e.tag==='school') stamp(e.i,e.tag,e.level===3);
-        for(const id of e.skills||[]) {
-          lights.delete(id);
-          light(id);
-        }
+        for(const id of e.skills||[]) light(id,true);
         light(e.skill);
-        text(card.foot,e.label+' '+amount);
-        ping(e.i??b.i,e.label+' '+amount,true);
+        const focus=strike && (mult || e.kind==='bonus');
+        if(focus) strike(mult?'×'+e.multiplier:'+'+fmt(e.value),mult?e.label+' '+amount:e.label);
+        if(accent) text(card.name,mult?'累计倍率':e.kind==='bonus'?(e.tag==='duet'?'棋诀合鸣':'额外得分'):e.label+' '+amount);
+        else text(card.foot,e.label+' '+amount);
+        if(accent && !stacked) text(card.foot,e.label+' '+amount);
+        ping(e.i??b.i,focus?'':e.label+' '+amount,true);
         pop(mult?card.mult:e.kind==='bonus'?card.extra:card.base,1.24);
       }
-      pop(card.gain,e.kind==='stone'?1.085:1.19,e.kind==='stone'?95:165);
+      bounce(card.gain,Math.min(ms,170),0,.1);
     }
     // A hidden tab may not receive a single animation frame. Commit instantly
     // on visibility change and keep an independent deadline for suspended RAF.
@@ -317,14 +459,20 @@ const Bloom = (() => {
       for(const el of cells.values()) el?.classList.add('in-line');
       board.classList.add('counting');
       if(reduce) {
+        if(best) ignite();
         tally(plan);text(card.foot,gains());
         root.classList.add('paid');
         for(const i of ids) stone(i)?.classList.add('hit');
         for(const id of b.effects) light(id);
         finish();
       } else {
-        ends={stock:center(stock),score:center(score),cells:new Map(ids.map(i=>[i,center(cells.get(i))]))};
-        sky=node(document.body,'div','bloom-sky');
+        // Fly under the dial, above the wood. Keep viewport coordinates
+        // for ordinary clears whose credit can travel outside the frame.
+        const origin=accent?host.getBoundingClientRect():{x:0,y:0};
+        const local=el=>{const [x,y]=center(el);return [x-origin.x,y-origin.y]};
+        ends={stock:local(stock),score:local(score),local,cells:new Map(ids.map(i=>[i,local(cells.get(i))]))};
+        sky=node(accent?host:document.body,'div',accent?'bloom-flight':'bloom-sky');
+        if(accent) root.before(sky);
         sky.setAttribute('aria-hidden','true');
         animate(card.card,[{opacity:0,transform:'translate(-50%,-42%) scale(.92)'},
           {opacity:1,transform:'translate(-50%,-50%)'}],110);
@@ -337,7 +485,10 @@ const Bloom = (() => {
         const frame=()=>{
           try {
             const elapsed=performance.now()-start;
-            while(cursor<clock.items.length && clock.items[cursor].at<=elapsed) reveal(clock.items[cursor++]);
+            while(cursor<clock.items.length && clock.items[cursor].at<=elapsed) {
+              reveal(clock.items[cursor],clock.items[cursor+1]);
+              cursor++;
+            }
             if(elapsed>=final) {
               if(!banking) {banking=true;pop(score,1.115,315)}
               const u=Math.min(1,(elapsed-final)/(285*speed));
@@ -369,7 +520,10 @@ const Bloom = (() => {
       for(const el of tray.querySelectorAll('.triggered')) el.classList.remove('triggered');
       finish();
       if(hold && !signal?.aborted) {
+        for(const id of plan.skills) badgeFor(id);
+        if(best) text(card.seal,record?'生涯新高':'本局新高');
         root.replaceChildren(card.card);
+        root.classList.remove('burning');
         root.classList.add('paid');
         text(card.name,title);tally(plan);text(card.foot,gains());
       } else root.remove();

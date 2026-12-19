@@ -227,7 +227,7 @@ const Sfx = (() => {
     clear:[74,57], peak:[86,50,69], cross:[81,57,66],
     rescue:[74,59,66], borrow:[81,62,69], streak:[83,59,66]
   };
-  const priority = {return:0,stone:1,add:2,bonus:3,multiply:4,final:5};
+  const priority = {return:0,stone:1,add:2,skill:3,bonus:3,multiply:4,final:5};
   const silent = () => {};
 
   // The board supplies actual reveal times in ms, including speed changes.
@@ -238,7 +238,7 @@ const Sfx = (() => {
     for (const cue of cues.filter(c => c && Object.hasOwn(priority,c.kind) &&
         Number.isFinite(c.at) && c.at >= 0).sort((a,b)=>a.at-b.at)) {
       const last = events.at(-1);
-      if (!last || cue.at-last.at >= 22) events.push(cue);
+      if (!last || cue.at-last.at >= 22 || (cue.paced && cue.at>last.at)) events.push(cue);
       else if (priority[cue.kind] > priority[last.kind]) events[events.length-1] = cue;
     }
     if (!events.length) return silent;
@@ -262,7 +262,7 @@ const Sfx = (() => {
       const start = ctx.currentTime + .003;
       const count = events.filter(c=>c.kind==='stone').length;
       let pitch = count<=5 ? 5 : count<=10 ? 3 : 0;
-      let adds = 0, powers = 0, returns = 0;
+      let adds = 0, powers = 0, returns = 0, support = 0;
       group = {out:ctx.createGain(),voices:new Set()};
       group.out.connect(output());
       duck(events.at(-1).at*.001+.16,group);
@@ -272,11 +272,15 @@ const Sfx = (() => {
         const ring = Math.min(.29,3*gap);
         // Use a short pulse and a soft triangle under each
         // stone. Shorten the tails on dense lines and rapid recoveries.
-        const note = (midi,level,decay,harmonic=.34) => {
+        const note = (midi,level,decay,harmonic=.34,delay=0) => {
           const hz = hzFor(midi);
-          voice(t,hz,level,decay,harmonic ? 'pulse' : 'triangle',group);
-          if (harmonic) voice(t,hz/2,level*harmonic,decay*.75,'triangle',group);
+          voice(t+delay,hz,level,decay,harmonic ? 'pulse' : 'triangle',group);
+          if (harmonic) voice(t+delay,hz/2,level*harmonic,decay*.75,'triangle',group);
         };
+        if(c.ignite) {
+          note(38,.165,.26,0);
+          note(62,.11,.2,.3,.016);
+        }
         switch(c.kind) {
           case 'stone':
             note(scale[pitch],.081+.003*pitch,ring);
@@ -286,22 +290,37 @@ const Sfx = (() => {
             note(scale[Math.min(13,Math.max(10,pitch)+adds++)],.115,ring,.48);
             break;
           case 'multiply':
-            note(scale[Math.min(14,Math.max(12,pitch+adds)+powers++)],.134,ring,.5);
-            note(c.value>=3 ? 50 : 57,.145,ring,0);
+            note(c.rank ? [78,81,83,86][c.rank-1] : scale[Math.min(14,Math.max(12,pitch+adds)+powers++)],.134,ring,.5);
+            note(c.rank ? [50,54,57,62][c.rank-1] : c.value>=3 ? 50 : 57,.145,ring,0);
+            break;
+          case 'skill':
+            note(scale[10+support++%5],.127,ring,.55);
+            note(62,.078,ring,0);
             break;
           case 'bonus':
-            note(({trace:88,spirit:85,omen:90,duet:83})[c.tag]||83,.135,ring);
-            if(c.tag==='trace' || c.tag==='duet') note(c.tag==='trace'?64:71,.1,ring,0);
+            note(c.pair ? [81,86,88,90][c.pair-1] : ({trace:88,spirit:85,omen:90})[c.tag]||83,.135,ring);
+            if(c.tag==='trace' || c.tag==='duet') note(c.tag==='trace'?64:c.pair>1?78:74,.1,ring,0);
             break;
           case 'final': {
             const [top,bass,fifth] = Object.hasOwn(endings,c.tone) ? endings[c.tone] : endings.clear;
             note(top,.15,.54);
             note(bass,.17,.45,0);
             if (fifth) note(fifth,.082,.39,0);
+            // A short answer between the downbeat and the first landing.
+            // Use the same playback rate as the visible burst.
+            if(c.accent) {
+              note(57,.11,.19,.32);
+              note(81,.082,.21,.24,.064*c.speed);
+              if(c.accent>=2) note(86,.09,.28,.26,.124*c.speed);
+              if(c.best || c.accent===3) {
+                note(38,.18,.46,0);
+                note(90,.074,.33,.21,.158*c.speed);
+              }
+            }
             break;
           }
           case 'return':
-            note(scale[10+returns++%5],.068,Math.min(.115,ring),.21);
+            note(scale[7+returns++%9],.093,Math.min(.15,ring),.38);
             break;
         }
       }

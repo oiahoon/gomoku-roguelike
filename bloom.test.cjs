@@ -15,8 +15,12 @@ function inspect({before,move:{black:b,state}},options) {
   assert.equal(items[0].at,0);
   assert(items.every((e,i)=>e.at<duration && (!i || e.at>=items[i-1].at)));
   assert.deepEqual(items.slice(0,plan.steps.length).map(({at,...step})=>step),plan.steps);
-  assert.deepEqual(items[plan.steps.length],{kind:'final',at:final});
-  assert(items[plan.steps.length-1].at<final);
+  const support=b.effects.filter(id=>!plan.steps.some(e=>e.skill===id || e.skills?.includes(id)));
+  const end=plan.steps.length+support.length;
+  assert.deepEqual(items.slice(plan.steps.length,end).map(({at,...e})=>e),
+    support.map(skill=>({kind:'skill',skill})));
+  assert.deepEqual(items[end],{kind:'final',at:final});
+  assert(items[end-1].at<final);
   assert.deepEqual(cues.map(c=>[c.kind,c.at,c.value]),
     items.filter(e=>e.kind!=='launch').map(e=>[e.kind==='land'?'return':e.kind,e.at,e.value]));
   const launches = items.filter(e=>e.kind==='launch'), lands = items.filter(e=>e.kind==='land');
@@ -41,6 +45,42 @@ test('all five scenes sync sound, score and actual returns at each playback spee
     assert(quick.duration<normal.duration && normal.duration<slow.duration);
     assert(quick.final<normal.final && normal.final<slow.final);
   }
+});
+
+test('stones, skills and recoveries each accelerate without changing their order or amount',()=>{
+  for(const options of [{},{slow:true},{quick:true}]) {
+    for(const id of ['epic','skills','rescue','duet']) {
+      const {items,final,cues}=inspect(Showcase.scene(id),options);
+      const phrases=[items.filter(e=>e.kind==='stone'),items.filter(e=>e.kind!=='stone' && e.at<final),
+        items.filter(e=>e.kind==='land')];
+      for(const phrase of phrases) {
+        const gaps=phrase.slice(1).map((e,i)=>e.at-phrase[i].at);
+        assert(gaps.every((gap,i)=>gap>0 && (!i || gap<gaps[i-1])),id+' '+gaps);
+      }
+      assert.deepEqual(cues.filter(c=>c.kind==='return').map(c=>c.index),phrases[2].map(e=>e.index));
+      if(id==='epic') {
+        assert.deepEqual(cues.filter(c=>c.rank).map(c=>c.rank),[1,2,3,4]);
+        assert.deepEqual(cues.filter(c=>c.pair).map(c=>c.pair),[1,2]);
+      }
+    }
+  }
+});
+
+test('a run record ignites once on crossing the prior peak, independent of career best',()=>{
+  const scene=Showcase.scene('skills');
+  for(const peak of [0,100,299,600,1799,1800,2000]) {
+    const clock=inspect(scene,{peak});
+    const best=peak>0 && peak<1800;
+    assert.equal(clock.best,best);
+    const at=best?clock.items.find(e=>e.total>peak).at:undefined;
+    assert.equal(clock.ignite,at);
+    assert.deepEqual(clock.cues.filter(c=>c.ignite).map(c=>c.at),best?[at]:[]);
+    assert.equal(clock.cues.find(c=>c.kind==='final').best,best);
+  }
+  const {before,move}=scene;
+  const still=Bloom.timeline(Payout.plan(move.black,before),M.explain(move.black,before,move.state),
+    {peak:240,reduce:true});
+  assert(still.best && !still.items.length && still.cues.length===1 && still.ignite==null);
 });
 
 test('reduced motion supersedes speed settings and only plays a single closing chord',()=>{

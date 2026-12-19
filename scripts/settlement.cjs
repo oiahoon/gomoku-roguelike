@@ -19,7 +19,10 @@ function run(seed,starter,survival) {
     else {
       assert.equal(plan.steps.at(-1).total,next.score-before.score);
       assert.equal(plan.total,b.points);
-      const clock=Bloom.timeline(plan,Moments.explain(b,before,next));
+      const clock=Bloom.timeline(plan,Moments.explain(b,before,next),{peak:before.peak});
+      assert.equal(clock.best,before.peak>0 && b.points>before.peak);
+      assert.equal(clock.cues.filter(c=>c.ignite).length,Number(clock.best));
+      if(clock.best) assert.equal(clock.ignite,clock.items.find(e=>e.total>before.peak).at);
       assert(clock.duration<(b.points>=10000?2900:1900));
       assert.equal(clock.items.filter(x=>x.kind==='land').length,b.returned);
       assert.equal(clock.items.filter(x=>x.kind==='stone').length,b.lines.flat().length);

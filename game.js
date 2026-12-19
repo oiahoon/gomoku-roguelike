@@ -1099,6 +1099,7 @@
       controller=new AbortController();
       skip=document.createElement('button');
       skip.className='skip-epic';
+      if(Bloom.side(black,i=>xy(i,before))>50) skip.style.cssText='top:3%;bottom:auto';
       skip.textContent='跳过结算';
       skip.onclick=()=>controller.abort();
       $('effects').parentElement.append(skip);
@@ -2193,9 +2194,9 @@
     if (busy) return;
     save('seenVersion',Updates.version);
     versionLink.classList.remove('fresh');
-    modal('版本更新',Updates.html()+row(action('watch','看青木实战'),action('try','试试金乌破阵',true))+
+    modal('版本更新',Updates.html()+row(action('watch','看本局新高'),action('try','看万分合鸣',true))+
       row(action('back',viaRules?'返回玩法':'返回棋局'),action('closet','棋士收藏')),
-      {try:()=>startDrill('school'),watch:()=>openShow('personal',true,HighlightLink.decode(SchoolUI.natural),()=>updates(viaRules)),
+      {try:()=>openShow('epic',true,null,()=>updates(viaRules)),watch:()=>openShow('personal',true,HighlightLink.decode(PathUI.example),()=>updates(viaRules)),
         back:viaRules?rules:close,closet:()=>closet(()=>updates(viaRules))});
   }
   versionLink.onclick=e=>{
@@ -2728,7 +2729,7 @@
     board.inert=true;
     $('sceneGroup').hidden=$('sceneList').hidden=!!replay;
     $('sceneTitle').textContent=replay?'高光回放 · 第 '+(replay.before.turn+1)+' 手':'结算演示';
-    $('leaveShow').textContent=back?'返回回看':'返回棋局';
+    $('leaveShow').textContent=back?'返回':'返回棋局';
     if(!replay) setScenes(Showcase.special.includes(item));
     showReady(item);
     $('watch').focus({preventScroll:true});
@@ -2835,6 +2836,14 @@
     mode:gallery?.item.id || (s.demo?'trial':s.adventure?'adventure':'classic'),
     dialog:dlg.open ? $('dialogTitle').textContent : null,
     turn:$('turn').textContent, score:$('score').textContent, busy,
+    stock:$('stock').textContent,
+    settlement:$('effects').querySelector('.bloom') ? {
+      title:$('effects').querySelector('.bloom-kicker').innerText,
+      points:$('effects').querySelector('.bloom-gain').textContent,
+      multiplier:$('effects').querySelector('.bloom-mult').textContent,
+      skills:Array.from($('effects').querySelectorAll('.bloom-art'),el=>el.textContent),
+      paid:!!$('effects').querySelector('.bloom.paid')
+    } : null,
     phase:$('phase').textContent, slot:slot+1,
     board:'A1 at top left, columns right, rows down',
     stones:Array.from(board.querySelectorAll('.intersection.occupied'),b=>b.getAttribute('aria-label')),

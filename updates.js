@@ -1,8 +1,9 @@
 // Newest first. Version links, the dialog and cache-key checks share this entry.
 const Updates = (() => {
   'use strict';
-  const version = '1.29.3';
+  const version = '1.30.0';
   const past = [
+    ['1.29.3','山海六境','六境配乐随境界切换，支持提前加载和本机缓存。玩法中可分别调节音乐和 8-bit 音效。'],
     ['1.28.0','化繁为简','棋诀自然成派，定向研习去重，精简看盘提示与终局复盘。'],
     ['1.27.0','流派构筑','五派棋诀、定向研习与金乌破阵试炼。'],
     ['1.26.0','读懂棋局','双点预告、放行借位、看盘选诀和终局重练，教学保留原局。'],
@@ -38,11 +39,10 @@ const Updates = (() => {
     const history=past.map(([v,title,detail])=>
       '<div><b>v'+v+'　'+title+'</b><p>'+detail+'</p></div>').join('');
     return '<section class="release"><div class="release-head"><b>v'+version+'</b>当前版本</div>'+
-      '<h3>山海六境</h3><p>从松间走到无尽，每过一境，都能听到一首新曲。</p></section>'+
-      '<div class="changes"><p><strong>提前备曲</strong>　支持 AAC 的浏览器首次下载配乐节省约 55% 流量。对局时提前加载下一境，已有缓存可以继续使用。</p>'+
-      '<p><strong>过境换曲</strong>　新曲准备好后接着上一曲的节拍进入，慢网下原曲继续播放。悔棋退回上一境，音乐也跟着回来。</p>'+
-      '<p><strong>8-bit 音效</strong>　黑棋低、白棋高。连五时音阶跟着计分上行，配乐暂时减弱。</p>'+
-      '<p><strong>声音设置</strong>　轻点屏幕开始播放。在「玩法」里分别调节音乐和音效，点顶栏扬声器可全部静音。</p></div>'+
+      '<h3>连五迭奏</h3><p>听棋子一颗颗跳起，看棋诀接力，最后把余子收回手中。</p></section>'+
+      '<div class="changes"><p><strong>逐颗加速</strong>　连线、发动棋诀、回收余子各有一段由慢到快的节奏。每收回一颗，余子数就跳一下。</p>'+
+      '<p><strong>棋诀齐发</strong>　多枚棋诀依次点亮，合鸣时成对呼应。倍率逐次叠加，最后再计入额外得分。</p>'+
+      '<p><strong>本局新高</strong>　单手得分超过本局此前最高分时，金色火星升起，结算时火翼展开。追平不会重复庆祝。</p></div>'+
       '<details class="past"><summary>往期更新</summary>'+history+'</details>';
   }
   return Object.freeze({version,html});

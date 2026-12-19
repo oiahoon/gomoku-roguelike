@@ -50,6 +50,27 @@ const steps = [0,105,195,270,328].map(at=>({kind:'stone',at})).concat([
 ]);
 const attacks = voices=>[...new Set(voices.map(s=>s.startTime))];
 
+test('every paced cue sounds, including quick recovery, with distinct multiplier and record notes',()=>{
+  const Showcase=require('./showcase.js'), Bloom=require('./bloom.js'), Payout=require('./payout.js');
+  for(const id of ['skills','epic']) for(const quick of [false,true]) {
+    const {before,move:{black}}=Showcase.scene(id);
+    const {cues,ignite,final}=Bloom.timeline(Payout.plan(black,before),{tone:'peak'},{quick,peak:400});
+    const {audio,voices}=mock();
+    const stop=audio.sequence(cues);
+    const start=voices[0].startTime;
+    const notes=at=>voices.filter(v=>Math.abs((v.startTime-start)*1000-at)<1e-6).map(v=>v.frequency.value);
+    for(const c of cues) assert(notes(c.at).length,id+' '+c.kind+' '+c.at);
+    for(const kind of ['multiply','return']) {
+      const pitches=cues.filter(c=>c.kind===kind).map(c=>Math.max(...notes(c.at)));
+      assert(pitches.every((p,i)=>!i||p>pitches[i-1]));
+    }
+    assert(Math.min(...notes(ignite))<80 && Math.min(...notes(final))<80);
+    assert(voices.every(v=>v.frequency.value>0 && Number.isFinite(v.startTime)));
+    stop();
+    assert(voices.every(v=>v.stops.length===2));
+  }
+});
+
 test('score attacks follow one animation clock at both speeds, with rising pitches and multiplier bass',()=>{
   for(const speed of [1,.53]) {
     const {audio,voices}=mock();
