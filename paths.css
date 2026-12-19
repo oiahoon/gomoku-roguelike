@@ -35,8 +35,10 @@
 .oath span{color:#ffe7be;font-size:14px}
 .oath small,.landscape small{font-size:13px;line-height:1.55;color:#d7e6d9;display:block;margin-top:3px}
 .oath .price{padding-left:8px;font-variant-numeric:tabular-nums;white-space:nowrap;color:#ffcf93}
-.oath small:last-child{color:#c3d4c9}
-.oath:has(input:checked) small:last-child{color:#fff0c8}
+.oath .skip-risk{color:#c3d4c9}
+.oath .accept-risk{color:#fff0c8}
+.oath input:not(:checked)+span .accept-risk,.oath input:checked+span .skip-risk{display:none}
+.option strong .skill-hint{display:inline-block;color:#afe4cf}
 .landscape{background:linear-gradient(140deg,#19584966,#0b2a2b);border-color:#7fb59e80}
 .landscape>small{display:inline-block;margin:0 0 0 10px}
 .landscape>div{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:8px}
@@ -47,9 +49,13 @@
 .legend-offer,.path-result{background:radial-gradient(ellipse at left top,#90633173,transparent 85%),#102a28;border-color:#ecbc69}
 .path-result{display:flex;align-items:center;gap:16px}
 .path-result small{font-size:12px;color:#e9c796;letter-spacing:.12em;margin-right:10px}
-#dialog .path-result p{font-size:13px;color:#e0ebdf;line-height:1.6;margin:3px 0 0}
+#dialog .path-result p{font-size:13px;color:#e0ebdf;line-height:1.6;margin:3px 0 0;word-break:keep-all;text-wrap:pretty}
 @media(max-width:480px){
   .inlay,.landscape,.oath,.path-result{padding:10px 12px;gap:11px}
+  .option.art{padding:9px 12px;gap:12px;margin-top:9px}
+  .option.art .sigil{width:34px;height:34px}
+  .option.art span{line-height:1.5}
+  .option.art+.dialog-actions{margin-top:12px}
   .landscape>small{display:block;margin:1px 0}
   .inlay span,.oath span{font-size:13px}
   .path-seal{width:31px;height:31px}

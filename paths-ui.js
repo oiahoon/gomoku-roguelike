@@ -20,12 +20,36 @@ const PathUI=(()=>{
       <div><button data-act="mine"><b>布金脉</b>基础分 +100</button>
       <button data-act="well"><b>引泉眼</b>回收 +1 颗</button></div></div>`;
   }
+  // A draft belongs to one pending reward. Undo/replay creates a new object
+  // even at the same turn and seed. Only Game.upgrade can spend the stake.
+  const drafts=new WeakSet();
+  function bindRisk(s,input) {
+    if(!input) return;
+    input.checked=drafts.has(s);
+    input.onchange=()=>input.checked ? drafts.add(s) : drafts.delete(s);
+  }
+  function skillHint(s,id) {
+    if(id==='spring') {
+      const left=3-s.clears%3;
+      return left===1?'下次连五就生效':'再连五 '+left+' 次生效';
+    }
+    if(id==='root' || id==='seal') {
+      const count=s.board.filter(t=>id==='root' ? t==='temp' || t==='anchor' : t==='lock').length;
+      return count?'盘上有 '+count+' 颗可用':id==='root'?'盘上暂无对应棋子':'盘上暂无封锁棋';
+    }
+    if(id==='moon' && s.borrow.length) return '白棋刚刚清线';
+    if(id==='wind' && s.threat!=null) return '白棋正要连五';
+    if(id==='cross' && s.rulesVersion>=2 && s.streak && !s.dry) return '3 手内连五算连击';
+    if(id==='land' && (s.w<9 || s.h<9)) return '第 '+(s.clears<6?6:10)+' 次连五扩盘';
+    return '';
+  }
   function offer(s) {
     const r=P.risk(s), l=P.legend(s);
-    if(r) return `<label class="oath"><input type="checkbox" id="takeRisk">
+    if(r) return `<label class="oath"><input type="checkbox" id="takeRisk" autocomplete="off">
       <span><b>奇遇 · ${r.name}</b>　押 1 颗普通棋<span class="price">${s.bag.length} → ${s.bag.length-1}</span>
       <small>6 手内${r.goal}，取回押子并加 ${r.value} 分。未达成则失去押子。</small>
-      <small>勾选后随下方棋诀一起生效，默认跳过。</small></span></label>`;
+      <small class="skip-risk">勾选接下奇遇，不勾选则跳过。</small>
+      <small class="accept-risk">选定棋诀时才押子，现在可取消勾选。</small></span></label>`;
     if(l) return `<button class="option inlay legend-offer" data-act="legend"><i class="path-seal">传</i>
       <span><strong>${l.name} <em>传奇棋诀 · 三次</em></strong>${l.description}占本次选诀机会，全局限一门传奇。</span></button>`;
     return '';
@@ -110,6 +134,6 @@ const PathUI=(()=>{
       '<p>同一手触发点睛、奇遇和传奇中的任意两项，就能打出「山海同鸣」。</p></details>';
   }
   const example='n.3.is.201z231w1e2o6r266w0o00a01x256r26g40u0c6r2ccp2o3d0o';
-  return Object.freeze({example,options,offer,status,notice,tag,riskCue,charm,details,title,summary,manual});
+  return Object.freeze({example,options,offer,bindRisk,skillHint,status,notice,tag,riskCue,charm,details,title,summary,manual});
 })();
 if(typeof module!=='undefined' && module.exports) module.exports=PathUI;

@@ -41,22 +41,47 @@
   #sceneGroup{min-height:30px;font-size:12px;padding:3px 6px}
 }
 
-@media(max-width:860px) and (max-height:810px){
-  body.journey:not(.showtime):has(#signs:not([hidden])){--size:min(91vw,clamp(260px,calc(100svh - 453px),430px))}
-  body.journey:not(.showtime):has(#duel:not([hidden])):has(#signs:not([hidden])){--size:min(91vw,clamp(256px,calc(100svh - 480px),430px))}
+/* The header keeps the full ranking menu. On shorter phones give the
+   second ranking row's space to the board and the bottom action buttons. */
+@media(max-width:860px) and (max-height:900px){
+  body.journey #duel.race:not([hidden]){display:none}
+  body.journey:not(.showtime):has(#duel.race),body.journey:not(.showtime):has(#duel[hidden]){
+    --size:min(92vw,clamp(268px,calc(100svh - 448px),450px))
+  }
+  .journey #tray{margin-top:0}
+  .journey #hand .pick{padding-block:7px}
+  .journey #power{margin-block:3px 5px}
 }
-@media(max-width:860px) and (max-height:710px){
-  body.journey:not(.showtime){--size:min(90vw,clamp(247px,calc(100svh - 448px),270px))}
-  body.journey:not(.showtime):has(#signs:not([hidden])){--size:min(90vw,clamp(247px,calc(100svh - 448px),270px))}
-  .journey .actions button{min-height:38px;font-size:14px}
+@media(max-width:860px) and (max-height:810px){
+  body.journey:not(.showtime):has(#duel:not(.race):not([hidden])){--size:min(91vw,clamp(257px,calc(100svh - 469px),410px))}
+  .journey header{padding-block:5px 3px}
+  .journey .actions button{min-height:40px;font-size:14px}
   .journey .turn-row,.journey #logbook{min-height:24px}
   .journey .notice{min-height:48px}
-  .journey .pick{padding-block:5px}
+  .journey #hand .pick{padding-block:5px}
   .journey #power{margin-block:2px 4px}
   .journey #route{min-height:25px}
   .journey .numbers{margin-bottom:0}
   .journey #build:has(#signs:not([hidden])){margin-bottom:5px}
+  body.journey:not(.showtime):has(#duel.race),body.journey:not(.showtime):has(#duel[hidden]){
+    --size:min(92vw,clamp(266px,calc(100svh - 418px),400px))
+  }
 }
-@media(max-width:860px) and (min-height:711px) and (max-height:810px){
-  body.journey:not(.showtime):has(#duel[hidden]){--size:min(91vw,clamp(257px,calc(100svh - 454px),400px))}
+@media(max-width:860px) and (max-height:710px){
+  .journey header{padding-block:1px}
+  .journey .actions button{min-height:38px}
+  .journey main{padding-block:0 3px}
+  .journey #info{margin-top:1px;font-size:13px}
+  .journey #hand .pick .stone{width:30px}
+  .journey #power{line-height:1.4;min-height:1.4em}
+  .journey #legend{min-height:16px;margin-top:10px}
+  .journey .turn-row #logbook{padding-block:1px}
+  body.drill:not(.showtime):has(#duel[hidden]){--size:min(92vw,clamp(268px,calc(100svh - 385px),335px))}
+  .drill #power{display:none}
+  .drill #hand{margin-bottom:7px}
+}
+@media(max-width:860px) and (max-height:655px){
+  body.journey:not(.showtime):has(#duel.race),body.journey:not(.showtime):has(#duel[hidden]){
+    --size:min(92vw,clamp(246px,calc(100svh - 386px),266px))
+  }
 }

@@ -2,12 +2,20 @@
 const Insight = (() => {
   'use strict';
   const G = typeof Game !== 'undefined' ? Game : require('./engine.js');
+  const O = typeof Omens !== 'undefined' ? Omens : require('./omens.js');
   const axes = [[1,0],[0,1],[1,1],[1,-1]];
   const byBonus = (a,b) => b.factor - a.factor || b.points - a.points;
+  const winsRisk = p => p?.boons?.some(b=>b.id==='risk');
+
+  function publicBag(s) {
+    const bag=s.bag.slice(0,3);
+    bag.length=s.bag.length;
+    return bag.fill(null,3);
+  }
 
   // Include playable holes even when a five is impossible. A five in a new
   // hole does not necessarily qualify for a bonus. Never inspect the draw.
-  function borrow(s) {
+  function borrow(s,riskOnly=false) {
     if (!s.borrow.length || s.reward || s.over) return [];
     const hand = s.bag.slice(0,3);
     const choices = [];
@@ -16,7 +24,7 @@ const Insight = (() => {
       for (let slot=0; slot<hand.length; slot++) {
         if (!hand[slot] || hand.slice(0,slot).some((_,i)=>G.same(s,i,slot))) continue;
         const p = G.preview(s,i,slot);
-        if (!p) continue;
+        if (!p || (riskOnly && !winsRisk(p))) continue;
         const choice = {i,slot,points:p.points,factor:p.borrowFactor};
         if (!best || byBonus(choice,best)<0) best = choice;
       }
@@ -30,14 +38,12 @@ const Insight = (() => {
   // stones, in which case white can take the last ordinary in the hand.
   // Null placeholders let Game resolve that worst case, keep the correct
   // count for low-stock powers and never suggest a newly drawn stone.
-  function setup(s,i,slot=0) {
+  function setup(s,i,slot=0,riskOnly=false) {
     if (s.threat == null || s.bag.length<2) return null;
     const p = G.preview(s,i,slot);
     if (!p || p.points || p.stops || p.diverts) return null;
-    const bag = s.bag.slice(0,3);
-    const visible = bag.map((_,k)=>k).filter(k=>k!==slot);
-    bag.length = s.bag.length;
-    bag.fill(null,3);
+    const bag = publicBag(s);
+    const visible = bag.slice(0,3).map((_,k)=>k).filter(k=>k!==slot);
     const {state:next} = G.play({...s,bag},i,slot);
     // Tax takes the last ordinary (otherwise the last stone), so matching
     // left to right keeps the original slots even for duplicate stones.
@@ -47,7 +53,7 @@ const Insight = (() => {
     // only when the same visible stone carried it before the simulation.
     const mark = next.spirit?.slot;
     if (bag.length>3 && mark!=null && kept[mark]!==s.spirit.slot) next.spirit=null;
-    const choice = borrow(next)[0];
+    const choice = borrow(next,riskOnly)[0];
     if (!choice || choice.factor<2 || kept[choice.slot]==null) return null;
     return {...choice,slot:kept[choice.slot]};
   }
@@ -156,13 +162,112 @@ const Insight = (() => {
     return starts;
   }
 
+  // Check the actual hand after white responds. A fork can lose either
+  // finish, and paying white's tax can change the slot of a gold stone.
+  function finish(s,hint) {
+    if(!hint?.ends?.length || (hint.risk && s.path?.risk?.id!==hint.risk)) return null;
+    let best=null;
+    for(const cell of hint.ends) for(let slot=0;slot<3;slot++) {
+      const p=G.preview(s,cell,slot);
+      if(!p?.points || (hint.risk && !winsRisk(p)) || (hint.kind==='borrow' && !p.borrow)) continue;
+      if(!best || p.points>best.points) best={cell,slot,points:p.points};
+    }
+    return best && {cell:best.cell,slot:best.slot};
+  }
+
+  // Only use an announced clear to predict tax or new tide marks. For
+  // quiet moves test the goal *before* white takes a point. The caller
+  // still requires a protected gap or two distinct qualifying finishes.
+  function riskEnds(s,i,slot,fuse,gaps) {
+    const ready={...s,bag:publicBag(s)};
+    const start=fuse ? G.fuse(ready,'lock') : ready;
+    const p=G.preview(start,i,slot);
+    if(!p || p.points || p.diverts) return [];
+    let next;
+    if(s.threat!=null && !p.stops) {
+      next=G.play(start,i,slot).state;
+    } else {
+      next={...start,board:start.board.slice(),borrow:[],lastBlack:i,threat:null};
+      next.board[i]=p.type;
+      next.bag.splice(slot,1);
+      if(next.omen) O.advance(next,p,null);
+    }
+    return [...gaps].filter(cell=>finish(next,{risk:s.path.risk.id,ends:[cell]}));
+  }
+
+  function protectedRoute(s,hand,pairs,risk) {
+    const lock=hand.indexOf('lock');
+    const craft=lock<0 && s.bag.length>=3 && !!G.fuse({...s,bag:hand},'lock');
+    let best=null, score=-Infinity;
+    for(const [i,gaps] of pairs) {
+      const nearby=j=>Math.abs(i%s.w-j%s.w)+Math.abs(Math.floor(i/s.w)-Math.floor(j/s.w))===1;
+      for(let slot=0;slot<hand.length+Number(craft);slot++) {
+        const fuse=slot===hand.length;
+        const type=fuse?'lock':hand[slot];
+        if(!fuse && hand.indexOf(type)!==slot) continue;
+        const stops=type==='lock' && s.threat!=null && (i===s.threat || nearby(s.threat));
+        const forced=s.threat!=null && i!==s.threat && !stops;
+        const ends=risk ? riskEnds(s,i,fuse?0:slot,fuse,gaps) : [...gaps];
+        for(const j of ends) {
+          const kind=!G.legal(s,j,'white') ? 'safe' : type==='lock' && nearby(j) ? 'lock' :
+            stops ? 'stop' : forced && j!==s.threat ? 'forecast' : ends.length>1 ? 'fork' : null;
+          if(!kind) continue;
+          const value=(fuse?-100:0)+(s.terrain[j]==='spring'?8:0)+(s.terrain[i]==='spring'?8:0)+
+            (type==='lock'?-2:0)+(stops?3:0)+ends.length+(type==='anchor'?1:0);
+          if(value<=score) continue;
+          score=value;
+          best={i,slot:fuse?0:slot,type,fuse,kind,ends:kind==='fork'?ends:[j]};
+        }
+      }
+    }
+    return best;
+  }
+
+  function borrowRoute(s,hand,risk,firstOnly=false) {
+    if(s.threat==null || hand.length<2) return null;
+    const starts=borrowStarts(s);
+    let best=null;
+    for(let slot=0;slot<hand.length;slot++) {
+      if(hand.slice(0,slot).some((_,i)=>G.same(s,i,slot))) continue;
+      for(let i=0;i<s.board.length;i++) {
+        if(starts ? !starts.has(i) : !G.legal(s,i)) continue;
+        const p=setup(s,i,slot,!!risk);
+        if(p && (!best || p.points>best.points)) {
+          best={i,slot,type:hand[slot],fuse:false,kind:'borrow',ends:[p.i],points:p.points};
+          if(firstOnly) return best;
+        }
+      }
+    }
+    return best;
+  }
+
+  // No coordinates or hidden draws in the passive coach. A point banned
+  // to black is still a possible white finish, but a locked point isn't.
+  function forecast(s) {
+    const cue={double:false,borrow:false};
+    if(s.over || s.reward || s.threat==null || !G.legal(s,s.threat,'white') ||
+        !G.threatLines(s).length) return cue;
+    const test={...s};
+    cue.double=s.board.some((_,i)=>{
+      if(i===s.threat || !G.legal(s,i,'white')) return false;
+      test.threat=i;
+      return G.threatLines(test).length>0;
+    });
+    cue.borrow=!!borrowRoute(s,s.bag.slice(0,3),null,true);
+    return cue;
+  }
+
   // Two-ply threats provable from the board. No access to the white AI,
   // PRNG state or future draws. A legal, unblocked gap survives any one
   // reply if white must play elsewhere or if there are two distinct ends.
   function escape(s) {
-    if (!s.adventure || s.demo || s.over || s.reward || s.bag.length<2 ||
-        (s.bag.length>8 && s.dry<5)) return null;
+    if (!s.adventure || s.demo || s.over || s.reward || s.bag.length<2) return null;
+    const r=s.path?.risk;
+    const risk=r?.status==='active' && [2,3].includes(r.left) ? r.id : null;
+    const rescue=s.bag.length<=8 || s.dry>=5;
+    if(!risk && !rescue) return null;
     const hand=s.bag.slice(0,3), pairs=new Map();
+    let immediate=false;
     for (const [dx,dy] of axes) {
       for(let a=0; a<s.board.length; a++) {
         const y=Math.floor(a/s.w)+4*dy;
@@ -177,7 +282,11 @@ const Insight = (() => {
           if(!s.board[j]) gaps.push(j);
         }
         if(!possible) continue;
-        if(gaps.length===1) return null; // An immediate five needs no detour.
+        if(gaps.length===1) {
+          // An unrelated five needn't hide the last chance to win a wager.
+          if(!risk || finish(s,{risk,ends:gaps})) return null;
+          immediate=true;
+        }
         if(gaps.length!==2) continue;
         for (const i of gaps) {
           if(!pairs.has(i)) pairs.set(i,new Set());
@@ -185,51 +294,22 @@ const Insight = (() => {
         }
       }
     }
-    const late=s.threat!=null && s.dry>=5 && s.bag.length<=4;
-    if(!pairs.size && !late) return null;
-    const lock=hand.indexOf('lock');
-    const craft=lock<0 && s.bag.length>=3 && !!G.fuse({...s,bag:hand},'lock');
-    let best=null, score=-Infinity;
-    for(const [i,gaps] of pairs) {
-      const nearby=j=>Math.abs(i%s.w-j%s.w)+Math.abs(Math.floor(i/s.w)-Math.floor(j/s.w))===1;
-      for(let slot=0;slot<hand.length+Number(craft);slot++) {
-        const fuse=slot===hand.length;
-        const type=fuse?'lock':hand[slot];
-        if(!fuse && hand.indexOf(type)!==slot) continue;
-        const stops=type==='lock' && s.threat!=null && (i===s.threat || nearby(s.threat));
-        const forced=s.threat!=null && i!==s.threat && !stops;
-        for(const j of gaps) {
-          const kind=!G.legal(s,j,'white') ? 'safe' : type==='lock' && nearby(j) ? 'lock' :
-            stops ? 'stop' : forced && j!==s.threat ? 'forecast' : gaps.size>1 ? 'fork' : null;
-          if(!kind) continue;
-          const value=(fuse?-100:0)+(s.terrain[j]==='spring'?8:0)+(s.terrain[i]==='spring'?8:0)+
-            (type==='lock'?-2:0)+(stops?3:0)+gaps.size+(type==='anchor'?1:0);
-          if(value<=score) continue;
-          score=value;
-          best={i,slot:fuse?0:slot,type,fuse,kind,ends:kind==='fork'?[...gaps]:[j]};
-        }
-      }
+    if(risk) {
+      // Don't spend a stone on a lock if a guaranteed borrow also wins.
+      const route=protectedRoute(s,hand,pairs,risk);
+      const hint=route && !route.fuse ? route : borrowRoute(s,hand,risk) || route;
+      if(hint) return {...hint,risk};
     }
+    if(!rescue || immediate) return null;
+    const late=s.threat!=null && (s.bag.length===2 || (s.dry>=5 && s.bag.length<=4));
+    if(!pairs.size && !late) return null;
+    const best=protectedRoute(s,hand,pairs);
     // Keep the two-step prompt and the hover preview in agreement. Before
     // spending a stone on fusion, try the visible hand against the forecast.
-    // When the board has no ordinary two-gap route, a pending white
-    // clear can still open a line. Reserve this broader hint for late play.
-    if (s.threat!=null && (best || late)) {
-      let alt=null;
-      const consider=(i,slot)=>{
-        const p=setup(s,i,slot);
-        if(p && (!alt || p.points>alt.points))
-          alt={i,slot,type:hand[slot],fuse:false,kind:'borrow',ends:[p.i],points:p.points};
-      };
-      if(best && !best.fuse) consider(best.i,best.slot);
-      else {
-        const starts=best ? null : borrowStarts(s);
-        for(let slot=0;slot<hand.length;slot++) {
-          if(hand.slice(0,slot).some((_,i)=>G.same(s,i,slot))) continue;
-          for(let i=0;i<s.board.length;i++) if(starts ? starts.has(i) : G.legal(s,i)) consider(i,slot);
-        }
-      }
-      if(alt) return alt;
+    if(s.threat!=null && (best || late)) {
+      if(!best || best.fuse) return borrowRoute(s,hand) || best;
+      const p=setup(s,best.i,best.slot);
+      if(p) return {...best,kind:'borrow',ends:[p.i],points:p.points};
     }
     return best;
   }
@@ -240,6 +320,6 @@ const Insight = (() => {
         !(s.adventure && s.skills.includes('revive') && !s.revived))) return [];
     return [p,p-1,p+1,p-s.w,p+s.w].filter(i=>G.preview(s,i,k)?.stops);
   }
-  return Object.freeze({borrow,setup,last,shape,escape,interrupts});
+  return Object.freeze({borrow,setup,last,shape,escape,finish,forecast,interrupts});
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Insight;

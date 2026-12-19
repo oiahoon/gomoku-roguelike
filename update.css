@@ -85,3 +85,9 @@
 .manual[open]{padding-bottom:14px}
 .manual[open] summary{padding-bottom:4px}
 .opponent{background:#bdecdd0a;border-left:2px solid #8bdbc3;padding:10px 13px}
+@media(max-width:350px){
+  header{width:96%}
+  header h1,header #restart{white-space:nowrap}
+  header nav #restart{padding-inline:4px;font-size:13px}
+  header nav :is(#sound,#rank,#rules,#invite){width:30px}
+}

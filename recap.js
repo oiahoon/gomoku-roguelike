@@ -38,6 +38,14 @@ const Recap = (() => {
   }
 
   const coord=(i,w)=>String.fromCharCode(65+i%w)+(1+Math.floor(i/w));
+  // Offer the exact pre-move snapshot, including any fusion already performed.
+  // Never try to recover the position by parsing the Chinese advice.
+  function lesson(before,kind,solution,points=0) {
+    const goal={save:'只剩一颗，想办法再争取一手。',borrow:'用刚腾出的空位，借位拿到至少 '+fmt(points)+' 分。',
+      lock:'两手内连五，想办法护住缺口。',escape:'两手内连五，别让白棋堵死去路。'}[kind];
+    return {before,kind,goal,solution,points,steps:kind==='lock'||kind==='escape'?2:1};
+  }
+
   function tip(moves,end) {
     const last=moves.at(-1).before;
     // A score alone does not guarantee another turn. Insight checks refunds,
@@ -45,7 +53,7 @@ const Recap = (() => {
     const rescue=I.last(last);
     if(rescue && rescue.kind!=='end') {
       const move=pieces[last.bag[0]]+'下 '+coord(rescue.i,last.w);
-      return '悔棋后用'+move+'，'+(rescue.points?'可得 '+fmt(rescue.points)+' 分，':'')+'还能继续下。';
+      return lesson(last,'save','悔棋后用'+move+'，'+(rescue.points?'可得 '+fmt(rescue.points)+' 分，':'')+'还能继续下。');
     }
 
     // The last eight placements match the journal. Match the hand *after*
@@ -55,7 +63,8 @@ const Recap = (() => {
       if(gain || !s.borrow.length) continue;
       for(const p of I.borrow(s)) {
         if(p.factor<2 || G.play(s,p.i,p.slot).state.over) continue;
-        return '第 '+after.turn+' 手若用'+pieces[s.bag[p.slot]]+'下 '+coord(p.i,s.w)+'，可借位得 '+fmt(p.points)+' 分。';
+        const which=s.bag.slice(0,3).some((type,k)=>type===s.bag[p.slot] && !G.same(s,k,p.slot)) ? '第 '+(p.slot+1)+' 颗' : '';
+        return lesson(s,'borrow','第 '+after.turn+' 手若用'+which+pieces[s.bag[p.slot]]+'下 '+coord(p.i,s.w)+'，可借位得 '+fmt(p.points)+' 分。',p.points);
       }
     }
     if(end.over==='stuck') return '棋盘变挤时，优先用普通棋连五腾出空位。第 2、4 次连五还可以选扩盘。';
@@ -69,16 +78,20 @@ const Recap = (() => {
       if(!ready || ready.bag.length<2) continue;
       const next=G.play(ready,a.i,Math.max(slot,0))?.state;
       if(!next || !G.blocked(next,a.at) || !G.preview(next,a.at)?.points) continue;
-      return '第 '+after.turn+' 手'+(slot<0?'先炼出':'换用')+'封锁棋下 '+coord(a.i,s.w)+
-        '，白棋就堵不住 '+coord(a.at,s.w)+'，下一手可连五。';
+      return lesson(s,'lock','第 '+after.turn+' 手'+(slot<0?'先炼出':'换用')+'封锁棋下 '+coord(a.i,s.w)+
+        '，白棋就堵不住 '+coord(a.at,s.w)+'，下一手可连五。');
     }
     for(const {before:s,after,gain} of recent) {
       if(gain || !s.adventure) continue;
       const plan=I.escape(s);
       if(!plan || (plan.i===after.action?.i && plan.type===after.action?.type)) continue;
+      const ready=plan.fuse ? G.fuse(s,plan.type) : s;
+      const next=ready && G.play(ready,plan.i,plan.slot)?.state;
+      // White may have taken one end of a fork in this particular game.
+      const gaps=next && plan.ends.filter(j=>G.preview(next,j)?.points).slice(0,2).map(j=>coord(j,s.w)).join(' 或 ');
+      if(!gaps) continue;
       const move=(plan.fuse?'先炼出':'用')+pieces[plan.type]+'下 '+coord(plan.i,s.w);
-      const gaps=plan.ends.slice(0,2).map(j=>coord(j,s.w)).join(' 或 ');
-      return '第 '+after.turn+' 手若'+move+'，下一手可在 '+gaps+' 连五。';
+      return lesson(s,'escape','第 '+after.turn+' 手若'+move+'，下一手可在 '+gaps+' 连五。');
     }
     if(!end.clears) return '先连成两端都有空位的四子。白棋一手只能挡住一头。';
     let dry=0;
@@ -92,20 +105,26 @@ const Recap = (() => {
     return '白棋预告连五时，先在它将腾出的空位旁铺一子。下一手借位连上这颗棋，可拿至少两倍分。';
   }
 
-  function html(history) {
+  function report(history) {
     const end=history?.at(-1);
-    if(!end?.over || end.demo) return '';
+    const empty={html:'',lesson:null};
+    if(!end?.over || end.demo) return empty;
     const moves=[];
     for(let i=1;i<history.length;i++) {
       const before=history[i-1],after=history[i];
       if(after.turn!==before.turn+1) continue; // Fusion repeats the placement's receipt.
       moves.push({before,after,gain:after.score-before.score});
     }
-    if(!moves.length) return '';
+    if(!moves.length) return empty;
     const [title,detail]=style(moves);
-    return '<section class="recap" aria-label="本局复盘"><div><h3><small>复盘</small>'+title+'</h3><span>'+detail+
-      '</span></div><p>'+tip(moves,end)+'</p></section>';
+    const advice=tip(moves,end);
+    const drill=typeof advice==='string' ? null : advice;
+    const content=drill ? '<p>'+drill.goal+'</p><button class="secondary rehearsal" data-act="rehearse">'+
+      '<svg aria-hidden="true"><use href="#attempt"/></svg>重练第 '+(drill.before.turn+1)+' 手</button>'+
+      '<details><summary>查看解法</summary><p>'+drill.solution+'</p></details>' : '<p>'+advice+'</p>';
+    return {lesson:drill,html:'<section class="recap" aria-label="本局复盘"><div><h3><small>复盘</small>'+title+'</h3><span>'+detail+
+      '</span></div>'+content+'</section>'};
   }
-  return Object.freeze({html});
+  return Object.freeze({report,html:history=>report(history).html});
 })();
 if(typeof module !== 'undefined' && module.exports) module.exports=Recap;

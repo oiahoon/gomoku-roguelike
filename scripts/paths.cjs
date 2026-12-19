@@ -46,6 +46,7 @@ function play(seed,bag,survival,route) {
   let s=G.adventure(seed,bag);
   const hits={inscribe:0,risk:0,legend:0};
   let bonus=0,harmony=false;
+  let x0=0,y0=0,previous=null,streak=0,points=0,most=0,linePoints=0;
   while(!s.over) {
     assert(s.turn<300,'Unfinished run '+[seed,bag,survival,route]);
     const {s:before,move}=select(s,survival);
@@ -53,7 +54,20 @@ function play(seed,bag,survival,route) {
     assert.equal(next.turn,before.turn+1);
     assert.equal(next.score-before.score,move.points);
     assert.equal(black.points,move.points);
-    if(black.points) assert.equal(Payout.plan(black,before)?.total,black.points);
+    if(black.points) {
+      assert.equal(Payout.plan(black,before)?.total,black.points);
+      // Compare consecutive scoring moves in the opening coordinate system.
+      // A multi-line clear breaks the chain. Non-scoring turns do not.
+      const key=black.lines.length===1 ? black.lines[0].map(i=>
+        [i%before.w-x0,Math.floor(i/before.w)-y0].join(',')).join('|') : null;
+      if(!key || key!==previous) {streak=0;points=0}
+      previous=key;
+      if(key) {
+        streak++;
+        points+=black.points;
+        if(streak>most) {most=streak;linePoints=points}
+      }
+    }
     if(black.boons?.length>1) harmony=true;
     for(const {id,value} of black.boons||[]) {
       assert(Object.hasOwn(hits,id) && Number.isSafeInteger(value) && value>0);
@@ -62,6 +76,8 @@ function play(seed,bag,survival,route) {
     }
     s=next.reward?pick(next,survival,route):next;
     assert(s && !s.reward,'Unresolved reward '+[seed,bag,survival,route]);
+    if(s.w>before.w && s.event.edge==='W') x0++;
+    if(s.h>before.h && s.event.edge==='N') y0++;
   }
   const {mark,risk,site,legend}=s.path||{};
   assert(hits.inscribe<=2 && hits.risk<=1 && hits.legend<=3 && bonus<=s.score);
@@ -69,7 +85,7 @@ function play(seed,bag,survival,route) {
   assert.equal(hits.inscribe,mark?.level??0);
   assert.equal(hits.legend,legend?.hits??0);
   assert.equal(bonus,s.path?.bonus??0);
-  return {survival,score:s.score,turn:s.turn,dry:s.dry,clears:s.clears,
+  return {seed,bag,survival,most,linePoints,score:s.score,turn:s.turn,dry:s.dry,clears:s.clears,
     hits,bonus,harmony,inscribed:!!mark,risk:risk?.id,legend:legend?.id,terrain:site?.kind,used:site?.spent};
 }
 
@@ -120,3 +136,14 @@ for(const [route,choices] of [['risk',Paths.risks],['legend',Paths.legends],['te
 }
 console.log('Single choices by offer. Deltas include changes in later decisions and game length.');
 console.table(effects);
+
+const repeats={};
+for(const route of routes) {
+  const rows=runs[route];
+  const best=rows.reduce((a,b)=>a.most>=b.most?a:b);
+  repeats[route]={atLeast3:rows.filter(r=>r.most>=3).length,atLeast5:rows.filter(r=>r.most>=5).length,
+    longest:best.most,seed:best.seed,bag:best.bag,policy:best.survival?'survival':'score',
+    linePoints:best.linePoints,score:best.score};
+}
+console.log('Same single line on consecutive clears. Counts are runs. Example is the first longest streak.');
+console.table(repeats);

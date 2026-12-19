@@ -59,3 +59,4 @@
   .trial-actions button:first-child{grid-column:1/-1}
   .trial-actions button{padding:5px}
 }
+.review-math :is(strong,span) span{display:inline-block;white-space:nowrap}
