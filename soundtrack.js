@@ -88,11 +88,12 @@ const Soundtrack = (() => {
       next=spare || channel();
       spare=null;
       incoming=target;
-      prepare(next,target);
       alignments=0;
       startAt=null;
-      deadline=ctx.currentTime+15;
+      // Download time on mobile must not consume the alignment and fade budget.
+      deadline=ctx.currentTime+120;
       frame=host.requestAnimationFrame(step);
+      prepare(next,target);
     }
     function step() {
       const now=ctx.currentTime, a=current.media, b=next.media;
@@ -118,6 +119,7 @@ const Soundtrack = (() => {
         // All six scores have the same 120 ms pickup and harmonic grid.
         const untilBeat=(.12-a.currentTime%beat+beat)%beat;
         startAt=now+untilBeat;
+        deadline=startAt+15;
         last=startAt;
       }
       if(now<startAt) return;

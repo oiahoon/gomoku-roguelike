@@ -123,3 +123,19 @@ test('cancelled fetch cannot revive a stale track after undo or mute',async()=>{
   assert.ok(decks.every(m=>m.paused));
   assert.equal(decks[1].src,undefined);
 });
+
+test('a slow whole-file fallback can still switch after the old timeout',async()=>{
+  let finish;
+  const {decks,step,play}=fixture({AbortController,
+    fetch:()=>new Promise(resolve=>finish=resolve),
+    URL:{createObjectURL:()=> 'blob:local'}
+  });
+  play(1);
+  step(37);
+  assert.equal(decks[0].gain.value,1);
+  finish({ok:true,blob:async()=>({})});
+  await new Promise(resolve=>setImmediate(resolve));
+  step(.01);step(.01);step(5);
+  assert.ok(decks[0].paused && !decks[1].paused);
+  assert.equal(decks[1].src,'blob:local');
+});
