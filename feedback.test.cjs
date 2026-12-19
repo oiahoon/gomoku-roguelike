@@ -12,8 +12,14 @@ function load(file, symbol, globals) {
   return vm.runInNewContext(source + '\n;' + symbol, globals, {filename:file});
 }
 
-function audioFixture() {
-  const sources = [], gains = [];
+function audioFixture(music = false) {
+  const sources = [], gains = [], tracks = [];
+  class Audio {
+    paused = true;
+    starts = 0;
+    play() { this.paused=false; this.starts++; }
+    pause() { this.paused=true; }
+  }
   class AudioContext {
     state = 'running';
     sampleRate = 48000;
@@ -21,10 +27,17 @@ function audioFixture() {
     createBuffer(channels, length) {
       return {getChannelData:()=>new Float32Array(length)};
     }
+    createMediaElementSource(track) {
+      tracks.push(track);
+      return {connect() {}};
+    }
     createGain() {
       const node = {
         connect() {}, disconnect() { this.disconnected = true; },
         gain:{
+          targets:[],
+          setTargetAtTime(value,at) { this.targets.push({value,at}); },
+          cancelScheduledValues(at) { this.targets=this.targets.filter(x=>x.at<at); },
           setValueAtTime() {},
           linearRampToValueAtTime(level) { this.peak = level; },
           exponentialRampToValueAtTime(level) { this.tail = level; }
@@ -45,14 +58,16 @@ function audioFixture() {
     createBufferSource() { return this.createOscillator(); }
     createBiquadFilter() { return {frequency:{},Q:{},connect() {}}; }
   }
-  const audio = load('audio.js', 'Sfx', {window:{AudioContext}});
+  const window = {AudioContext,location:{protocol:'https:'}};
+  if (music) window.Audio = Audio;
+  const audio = load('audio.js', 'Sfx', {window,Soundtrack:require('./soundtrack.js')});
   audio.unlock();
-  return {audio,sources,gains};
+  return {audio,sources,gains,tracks};
 }
 
 const highlights = ['peak','cross','borrow','rescue','streak'];
 const cues = [...highlights,'three','four','fork','interrupt','chain','reroute','clear','crossing','resonate',
-  'rare','reward','over','fuse','whiteClear','pick','black','white','error'];
+  'rare','reward','over','fuse','whiteClear','pick','black','white','error','start','undo'];
 
 function play(name, quick = false) {
   const {audio,sources,gains} = audioFixture();
@@ -71,6 +86,75 @@ function play(name, quick = false) {
 
 test('all cues schedule audible voices with finite lifetimes and fading gain', () => {
   for (const name of cues) play(name);
+});
+
+test('stone tones are a fifth apart, with opposite start and undo contours',()=>{
+  const body=name=>play(name).find(v=>v.type==='triangle').frequency.value;
+  assert.ok(Math.abs(body('white')/body('black')-1.5)<.01);
+  for (const name of ['start','undo']) {
+    const notes=play(name).filter(v=>v.type==='triangle').map(v=>v.frequency.value);
+    assert.equal(notes.length,3);
+    for(let i=1;i<notes.length;i++) assert.ok(name==='start'?notes[i]>notes[i-1]:notes[i]<notes[i-1]);
+  }
+});
+
+test('one soundtrack survives mute and tab changes without restarting or reviving old cues',()=>{
+  const {audio,tracks,sources}=audioFixture(true);
+  const [track]=tracks;
+  assert.ok(track.loop && fs.existsSync(path.join(__dirname,track.src)));
+  audio.unlock();
+  assert.equal(track.starts,1);
+  audio.play('reward');
+  audio.visibility(false);
+  assert.ok(track.paused && sources.every(v=>v.cut));
+  const count=sources.length;
+  audio.play('over');
+  audio.unlock();
+  assert.equal(sources.length,count);
+  assert.ok(track.paused);
+  audio.visibility(true);
+  assert.equal(track.starts,2);
+  audio.set(false);
+  audio.visibility(false);
+  audio.visibility(true);
+  assert.ok(track.paused);
+  audio.set(true);
+  assert.equal(track.starts,3);
+  assert.equal(tracks.length,1);
+});
+
+test('each channel can be silenced independently, including already scheduled scores',()=>{
+  const {audio,tracks,sources}=audioFixture(true);
+  audio.levels(0,70);
+  audio.play('black');
+  assert.ok(sources.length && tracks[0].paused);
+  audio.levels(70,0);
+  assert.ok(sources.every(v=>v.cut) && !tracks[0].paused);
+  const count=sources.length;
+  audio.play('white');
+  const score=[{kind:'final',at:150}];
+  audio.sequence(score)();
+  assert.equal(sources.length,count);
+  audio.levels(70,60);
+  audio.sequence(score);
+  assert.ok(sources.length>count);
+  audio.levels(70,0);
+  assert.ok(sources.every(v=>v.cut) && !tracks[0].paused);
+});
+
+test('scoring ducks the music once per phrase and only the latest replay can release it',()=>{
+  const {audio,gains}=audioFixture(true);
+  const dip=gains[1].gain;
+  audio.play('black');
+  assert.equal(dip.targets.length,0);
+  const score=[{kind:'stone',at:0},{kind:'stone',at:90},{kind:'final',at:450}];
+  const earlier=audio.sequence(score), later=audio.sequence(score);
+  earlier();
+  assert.equal(dip.targets.length,2);
+  assert.ok(dip.targets[0].value<1);
+  assert.ok(dip.targets[1].at>10.45 && dip.targets[1].value===1);
+  later();
+  assert.deepEqual(dip.targets,[{value:1,at:10}]);
 });
 
 test('highlight motifs differ and land on the score reveal at both speeds', () => {

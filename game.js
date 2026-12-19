@@ -243,6 +243,7 @@
     $('stock').textContent = state.bag.length;
     $('effects').innerHTML = `<div class="crossing">${icon('mountain')}<b>${name}</b><small>${detail}</small></div>`;
     if(e.revive) skillCue({event:{revive:e.revive},state});
+    if (e.stage) Sfx.setStage(musicStage(state));
     Sfx.play('crossing');
     await new Promise(resolve => setTimeout(resolve, reduce.matches ? 850 : quick ? 650 : 1150));
     $('effects').replaceChildren();
@@ -595,11 +596,62 @@
   readHigh(Campaign.recordId(s));
   slot = initialSlot();
   const board = $('board'), rays = $('rays'), dlg = $('dialog');
+  const defaults = {music:50,effects:80};
+  const volume = {...defaults};
+  for (const key of Object.keys(volume)) {
+    const value = load(key+'Volume',defaults[key]);
+    if (Number.isInteger(value) && value>=0 && value<=100) volume[key]=value;
+  }
   function sound() {
-    Sfx.set(!isMuted);
-    $('sound').innerHTML = icon(isMuted ? 'silent' : 'speaker');
-    $('sound').title = isMuted ? '开启音效' : '关闭音效';
+    const silent = isMuted || !(volume.music || volume.effects);
+    $('sound').innerHTML = icon(silent ? 'silent' : 'speaker');
+    $('sound').title = silent ? '开启声音' : '全部静音';
     $('sound').setAttribute('aria-label',$('sound').title);
+  }
+  function toggleSound() {
+    if (!volume.music && !volume.effects) {
+      Object.assign(volume,defaults);
+      for (const key of Object.keys(volume)) save(key+'Volume',volume[key]);
+      Sfx.levels(volume.music,volume.effects);
+      isMuted=false;
+    } else isMuted=!isMuted;
+    save('mute',isMuted);
+    Sfx.set(!isMuted);
+    sound();
+    if (!isMuted) {Sfx.unlock();Sfx.play('pick')}
+  }
+  const musicStage = state => state.adventure ? state.stage : 0;
+  function mixer() {
+    const row = (key,name) => `<label for="${key}Volume">${name}
+      <input id="${key}Volume" aria-label="${name}音量" type="range" min="0" max="100" step="1" value="${volume[key]}">
+      <output for="${key}Volume">${volume[key]}%</output></label>`;
+    return `<section class="mixer" aria-label="声音设置">
+      <div><span>${Soundtrack.forStage(musicStage(s)).title} · 8-bit 音效</span><button id="muteAll"></button></div>
+      ${row('music','音乐')}${row('effects','音效')}</section>`;
+  }
+  function bindMixer() {
+    function refresh() {
+      $('muteAll').textContent=$('sound').title;
+      for (const key of Object.keys(volume)) {
+        const slider=$(key+'Volume');
+        slider.value=volume[key];
+        slider.nextElementSibling.value=volume[key]+'%';
+        slider.setAttribute('aria-valuetext',volume[key]+'%');
+      }
+    }
+    refresh();
+    $('muteAll').onclick=()=>{toggleSound();refresh()};
+    for (const key of Object.keys(volume)) {
+      const slider=$(key+'Volume');
+      slider.oninput=()=>{
+        volume[key]=slider.valueAsNumber;
+        save(key+'Volume',volume[key]);
+        Sfx.levels(volume.music,volume.effects);
+        Sfx.unlock();
+        sound();refresh();
+      };
+      if (key==='effects') slider.onchange=()=>Sfx.play('black');
+    }
   }
   function phase(title, info, symbol = 'black', danger = false) {
     $('phase').classList.toggle('danger', danger);
@@ -927,6 +979,8 @@
     for (const id of ['restart','rules','training','rank']) $(id).disabled = busy;
   }
   function render() {
+    // Also handles undo, saved games, quick finishes and returning from drills.
+    Sfx.setStage(musicStage(s));
     pendingAt = hover = null;
     $('effects').replaceChildren();
     drawGrid(s); paint(); stats(); status();
@@ -1277,7 +1331,7 @@
     readHigh(Campaign.recordId(s));
     if (s.demo) trialHistory = [s]; else states = [s];
     slot = initialSlot();
-    persist(); render(); Sfx.play('pick');
+    persist(); render(); Sfx.play('start');
   }
   function startMatch(seed, level, goal) {
     preference = level;
@@ -2152,6 +2206,7 @@
       <label><input id="confirmMove" type="checkbox" ${confirmMove?'checked':''}><span>落子确认<small>先预览，再点原位落子</small></span></label>
     </div>
     <label class="coach-option"><input id="coach" type="checkbox" ${coach?'checked':''}> 战术提示 <small>新手引导、借位预演和破局提示</small></label>
+    ${mixer()}
     <p>你执黑棋，选一颗手中棋子，点击交叉点落子。横、竖、斜任意方向<strong>连成至少五子</strong>，每条线 100 分。连六也算一条，一手多线可叠加。</p>
     <p>成线后腾出位置，移走的黑棋按 60% 向下取整返还普通棋。普通五连返 3 颗。余子包括手中的棋，用尽且没能补充或无处可下时结束。</p>
     <p>红圈是白棋预告，青色标记可用封锁棋阻断。点最高分看生涯，点棋盘下方回看最近 8 手。</p>
@@ -2200,6 +2255,7 @@
     </details>
     <p class="note">默认轻点落子，长按可滑动预览，松开不落子。开启落子确认后，点别处可换预览位置。键盘用 1–3 选棋、方向键移动、回车直接落子。设置和进度保存在当前浏览器。</p>`+
     row(action('close','继续下棋',true)),{closet:()=>closet(rules),updates:()=>updates(true),show:()=>openShow('plain',true),last:()=>startDrill('last'),link:()=>startDrill('link'),tide:()=>startDrill('tide'),skills:()=>startDrill('skills'),peak:()=>startDrill('peak'),chain:()=>startDrill('chain'),practice:()=>lockTrial(),demo:()=>newRun(Game.demo()),close});
+    bindMixer();
     $('coach').onchange = e => {
       coach=e.target.checked;
       if (!coach && shapeNotice===lastNotice) lastNotice=null;
@@ -2456,7 +2512,7 @@
     if (list.length<2) return;
     list.pop();
     s = list.at(-1);slot = initialSlot();lastNotice=null;focusAt=24;
-    persist(); render();Sfx.play('pick');
+    persist(); render();Sfx.play('undo');
   }
   function pick(k, keyboard = false) {
     if (busy || s.reward || s.over || trialDone() || !s.bag[k] || dlg.open) return;
@@ -2488,7 +2544,10 @@
   $('rules').onclick = rules;
   $('invite').onclick=shareDialog;
   $('rank').onclick = () => leaderboard();
+  window.addEventListener('pagehide',()=>Sfx.visibility(false));
+  window.addEventListener('pageshow',()=>Sfx.visibility(!document.hidden));
   document.addEventListener('visibilitychange',()=>{
+    Sfx.visibility(!document.hidden);
     if(!document.hidden && !busy && !lastSnapshot.startsWith(Campaign.day()+'/')) raceStrip();
   });
   $('restart').onclick = () => restart();
@@ -2507,11 +2566,13 @@
   };
   $('close').onclick = close;
   dlg.onclick = e => {if(e.target === dlg && !$('close').hidden) close()};
-  $('sound').onclick = () => {
-    isMuted = !isMuted; save('mute',isMuted);sound();
-    if (!isMuted) {Sfx.unlock();Sfx.play('pick')}
-  };
-  document.addEventListener('pointerdown',()=>Sfx.unlock(),{passive:true});
+  $('sound').onclick = toggleSound;
+  // Touch browsers may grant audio only on the click following pointerdown.
+  function activateSound(e) {
+    if (!e.target.closest('#sound,#muteAll')) Sfx.unlock();
+  }
+  document.addEventListener('pointerdown',activateSound,{passive:true});
+  document.addEventListener('click',activateSound,true);
   const pointAt = e => e.target.closest('[data-i]');
   board.addEventListener('pointermove', e => {
     const btn = pointAt(e);
@@ -2670,7 +2731,6 @@
   }
   async function playShow() {
     if(!gallery || gallery.controller) return;
-    Sfx.unlock();
     const controller=gallery.controller=new AbortController();
     const {signal}=controller, {item,speed}=gallery;
     const {placed,before,move}=showBoard(item), b=move.black;
@@ -2762,7 +2822,19 @@
   }
   if(s.over) wardrobe.record(s);
   wardrobe.apply();
+  Sfx.visibility(!document.hidden);
+  Sfx.levels(volume.music,volume.effects);
+  Sfx.set(!isMuted);
   sound();render();
+  window.render_game_to_text = () => JSON.stringify({
+    mode:gallery?.item.id || (s.demo?'trial':s.adventure?'adventure':'classic'),
+    dialog:dlg.open ? $('dialogTitle').textContent : null,
+    turn:$('turn').textContent, score:$('score').textContent, busy,
+    phase:$('phase').textContent, slot:slot+1,
+    board:'A1 at top left, columns right, rows down',
+    stones:Array.from(board.querySelectorAll('.intersection.occupied'),b=>b.getAttribute('aria-label')),
+    sound:{muted:isMuted,...volume}, musicTitle:Soundtrack.forStage(musicStage(s)).title
+  });
   // A shared position only opens a prompt. Refresh should resume the run.
   const params = new URLSearchParams(location.search);
   const request = Campaign.fromQuery(params);

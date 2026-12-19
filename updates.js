@@ -1,8 +1,9 @@
 // Newest first. Version links, the dialog and cache-key checks share this entry.
 const Updates = (() => {
   'use strict';
-  const version = '1.28.0';
+  const version = '1.29.0';
   const past = [
+    ['1.28.0','化繁为简','棋诀自然成派，定向研习去重，精简看盘提示与终局复盘。'],
     ['1.27.0','流派构筑','五派棋诀、定向研习与金乌破阵试炼。'],
     ['1.26.0','读懂棋局','双点预告、放行借位、看盘选诀和终局重练，教学保留原局。'],
     ['1.25.0','山海同鸣','点睛、奇遇、传奇在同一手触发至少两项，解锁专属结算。新增山海同鸣试炼。'],
@@ -37,10 +38,10 @@ const Updates = (() => {
     const history=past.map(([v,title,detail])=>
       '<div><b>v'+v+'　'+title+'</b><p>'+detail+'</p></div>').join('');
     return '<section class="release"><div class="release-head"><b>v'+version+'</b>当前版本</div>'+
-      '<h3>化繁为简</h3><p>选喜欢的棋诀，同派两门自动成型，三门大成。</p></section>'+
-      '<div class="changes"><p><strong>直接选诀</strong>　抽到就能学，省下定向次数。有多派可用时再选主修。</p>'+
-      '<p><strong>专心看棋</strong>　落子前先看得分和回收，点棋诀栏查看回锋、异象与灵棋。</p>'+
-      '<p><strong>快速复盘</strong>　最佳一手和重练放在前面，统计和收藏收入本局详情。</p></div>'+
+      '<h3>山海六境</h3><p>从松间走到无尽，每过一境，都能听到一首新曲。</p></section>'+
+      '<div class="changes"><p><strong>过境换曲</strong>　新曲接着上一曲的节拍进入。悔棋退回上一境，音乐也跟着回来。</p>'+
+      '<p><strong>8-bit 音效</strong>　黑棋低、白棋高。连五时音阶跟着计分上行，配乐暂时减弱。</p>'+
+      '<p><strong>声音设置</strong>　轻点屏幕开始播放。在「玩法」里分别调节音乐和音效，点顶栏扬声器可全部静音。</p></div>'+
       '<details class="past"><summary>往期更新</summary>'+history+'</details>';
   }
   return Object.freeze({version,html});

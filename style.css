@@ -543,3 +543,10 @@ dialog .unlock{color:#ffdc95;margin:4px 0;font-weight:600}
 .actions #training.closing{background:linear-gradient(116deg,#bde5d2,#78c6b4);box-shadow:inset 0 0 0 3px #a7d6c3,inset 0 0 0 4px #21483959;border-color:#c1f2de;color:#0b3434}
 .finish-note{font-size:14px;color:#a0e7d1}
 @media(max-width:380px){.actions #training.closing{gap:4px;padding-inline:3px}.actions #training.closing svg{width:16px}}
+
+.mixer{margin:0 0 18px;padding:5px 12px 9px;background:#061c1fa6;border:1px solid #abccbd4f;border-radius:8px}
+.mixer div{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--dim)}
+#muteAll{padding:0 5px;min-height:36px;font-size:13px;color:var(--gold)}
+.mixer label{display:grid;grid-template-columns:auto 1fr 3em;align-items:center;gap:12px;font-size:15px;color:#ffe7bd;min-height:36px}
+.mixer input{accent-color:var(--gold);min-width:0;width:100%;margin:0;height:32px;cursor:pointer}
+.mixer output{text-align:right;color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}

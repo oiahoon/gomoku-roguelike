@@ -1,10 +1,61 @@
-// All cues run on the audio clock. No samples, downloads or timer callbacks.
+// Interactive sounds share one Web Audio clock with the score animation.
+// Stream the longer soundtrack so it doesn't need a full decoded PCM buffer.
 const Sfx = (() => {
-  let ctx, bus, noise, enabled = true;
+  let ctx, bus, noise, pulse, enabled = true, visible = true;
+  let music, musicBus, dip, duckOwner;
+  let stage = 0;
+  let musicLevel = 50, effectsLevel = 80;
   const active = new Set();
+  // A quadratic fader gives fine control at quiet listening levels.
+  const musicGain = () => .28 * (musicLevel/100)**2;
+  const effectsGain = () => .0054 * effectsLevel;
+
+  function syncMusic() {
+    if (!ctx || !enabled || !visible || !musicLevel) {
+      music?.pause();
+      return;
+    }
+    try {
+      if (!music) {
+        if (!window.Audio) return;
+        // Local files can play directly, but media nodes may be blocked.
+        if (window.location.protocol !== 'file:') {
+          musicBus = ctx.createGain();
+          dip = ctx.createGain();
+          musicBus.gain.value = 0;
+          musicBus.connect(dip);
+          dip.connect(ctx.destination);
+        }
+        music = Soundtrack.createPlayer(ctx,musicBus,window);
+      }
+      if (musicBus) {
+        const gain = musicBus.gain, now = ctx.currentTime;
+        if (music.paused) gain.setValueAtTime(0,now);
+        gain.setTargetAtTime(musicGain(),now,music.paused ? .18 : .025);
+      }
+      music.play(Soundtrack.forStage(stage),musicGain());
+    } catch { /* A media failure must not disable game sounds. */ }
+  }
+
+  function setStage(value) {
+    if (Soundtrack.forStage(stage)===Soundtrack.forStage(value)) return;
+    stage=value;
+    syncMusic();
+  }
+
+  // Dip under a whole phrase, never pump on each stone. A cancelled replay
+  // can release only its own dip, even when the next one has already begun.
+  function duck(seconds, owner) {
+    if (!dip || (seconds && music?.paused)) return;
+    duckOwner = owner;
+    const now = ctx.currentTime;
+    dip.gain.cancelScheduledValues(now);
+    if (seconds) dip.gain.setTargetAtTime(.46,now,.035);
+    dip.gain.setTargetAtTime(1,now+seconds,.23);
+  }
 
   function unlock() {
-    if (!enabled) return;
+    if (!enabled || !visible || !(musicLevel || effectsLevel)) return;
     try {
       if (!ctx) {
         const Audio = window.AudioContext || window.webkitAudioContext;
@@ -12,15 +63,24 @@ const Sfx = (() => {
         ctx = new Audio({ latencyHint: 'interactive' });
         noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.05), ctx.sampleRate);
         const samples = noise.getChannelData(0);
-        for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+        // Short shift-register noise burst and a band-limited 25% pulse.
+        let bits = 1;
+        for (let i = 0; i < samples.length; i++) {
+          bits = (bits >> 1) | (((bits ^ (bits >> 1)) & 1) << 14);
+          samples[i] = bits & 1 ? 1 : -1;
+        }
+        if (ctx.createPeriodicWave) {
+          const real = new Float32Array(13);
+          for (let i=1; i<real.length; i++) real[i] = Math.sin(i*Math.PI/4)/i;
+          pulse = ctx.createPeriodicWave(real,new Float32Array(real.length));
+        }
       }
       if (ctx.state !== 'running') ctx.resume()?.catch(() => {});
+      if (!music || music.paused) syncMusic();
     } catch { /* Audio is optional in restricted browsers. */ }
   }
 
-  function set(on) {
-    enabled = !!on;
-    if (enabled) return;
+  function stopEffects() {
     // A fresh output on unmute prevents earlier arpeggios bleeding through.
     bus?.disconnect();
     bus = null;
@@ -28,18 +88,41 @@ const Sfx = (() => {
       try { source.stop(); } catch { /* Already ended. */ }
     }
     active.clear();
+    duck(0);
+  }
+
+  function set(on) {
+    enabled = !!on;
+    if (!enabled) stopEffects();
+    syncMusic();
+  }
+
+  function visibility(show) {
+    visible = show;
+    if (!visible) stopEffects();
+    syncMusic();
+  }
+
+  function levels(bgm,fx) {
+    const adjustMusic = musicLevel !== bgm;
+    musicLevel = bgm;
+    effectsLevel = fx;
+    if (!effectsLevel) stopEffects();
+    else if (bus) bus.gain.setTargetAtTime(effectsGain(),ctx.currentTime,.015);
+    if (adjustMusic) syncMusic();
   }
 
   function output() {
     if (!bus) {
       bus = ctx.createGain();
-      bus.gain.value = 0.54;
+      bus.gain.value = effectsGain();
       bus.connect(ctx.destination);
     }
     return bus;
   }
 
-  function voice(start, hz, level, decay, hiss = false, group) {
+  function voice(start, hz, level, decay, wave = 'triangle', group) {
+    const hiss = wave === 'noise';
     const source = hiss ? ctx.createBufferSource() : ctx.createOscillator();
     const gain = ctx.createGain();
     if (hiss) {
@@ -51,6 +134,8 @@ const Sfx = (() => {
       source.connect(filter);
       filter.connect(gain);
     } else {
+      if (wave === 'pulse' && pulse) source.setPeriodicWave(pulse);
+      else source.type = wave === 'pulse' ? 'square' : wave;
       source.frequency.value = hz;
       source.connect(gain);
     }
@@ -71,17 +156,22 @@ const Sfx = (() => {
     source.stop(start + decay + 0.002);
   }
 
-  // Sharp stone contact, two short inharmonic resonances and the wooden board.
-  function stone(t, pitch, level) {
-    const p = pitch * (0.977 + Math.random() * 0.046);
-    voice(t, 2750 * p, level * 0.55, 0.019, true);
-    voice(t, 1420 * p, level * 0.27, 0.033);
-    voice(t, 814 * p, level * 0.38, 0.05);
-    voice(t + 0.001, 338 * p, level * 0.33, 0.092);
+  const hzFor = note => 440 * 2 ** ((note - 69) / 12);
+
+  // Black lands on D, white answers a fifth higher. The tiny octave step
+  // reads as contact even on a speaker that can't reproduce the low body.
+  function stone(t, white) {
+    const hz = hzFor(white ? 69 : 62);
+    voice(t,white ? 3500 : 2450,.23,.024,'noise');
+    voice(t,hz*2,.22,.032,'pulse');
+    voice(t+.009,hz,white ? .29 : .35,white ? .117 : .145,'triangle');
+    voice(t+.009,hz*.5,.14,.093,'square');
   }
 
-  // Pentatonic plucks in D. Upper partials fade first, like a damped string.
+  // Chip arpeggios share the soundtrack's D pentatonic scale.
   const melodies = {
+    start:      [.086, [57,62,69]],
+    undo:       [.063, [74,69,62]],
     clear:      [0.087, [62, 66, 69, 74]],
     fuse:       [0.055, [74, 69, 74, 81]],
     crossing:   [0.085, [57, 62, 66, 69, 74, 78, 81, 86]],
@@ -93,11 +183,10 @@ const Sfx = (() => {
   };
 
   function pluck(t, note, level, decay) {
-    const hz = 440 * 2 ** ((note - 69) / 12);
-    voice(t, hz, level, decay);
-    voice(t, hz * 2.004, level * 0.41, decay * 0.55);
-    voice(t, hz * 3.012, level * 0.22, decay * 0.22);
-    voice(t, hz * 4, level * 0.28, 0.03, true);
+    const hz = hzFor(note);
+    voice(t,hz,level,decay*.84,'pulse');
+    voice(t,hz/2,level*.88,decay,'triangle');
+    voice(t,hz*2,level*.25,Math.min(.12,decay*.4),'square');
   }
 
   // The last pluck coincides with the final score at 46% of the animation.
@@ -137,7 +226,7 @@ const Sfx = (() => {
   // The board supplies actual reveal times in ms, including speed changes.
   // Keep the stronger accent when two fast reveals would sound like one.
   function sequence(cues) {
-    if (!enabled || ctx?.state !== 'running' || !Array.isArray(cues)) return silent;
+    if (!enabled || !visible || !effectsLevel || ctx?.state !== 'running' || !Array.isArray(cues)) return silent;
     const events = [];
     for (const cue of cues.filter(c => c && Object.hasOwn(priority,c.kind) &&
         Number.isFinite(c.at) && c.at >= 0).sort((a,b)=>a.at-b.at)) {
@@ -150,6 +239,7 @@ const Sfx = (() => {
     function cancel() {
       if (!group || group.cancelled || !group.voices.size) return;
       group.cancelled = true;
+      if (duckOwner === group) duck(0);
       // Silence only this run. The white reply or the next demo may already
       // be playing through the shared output when a replay is interrupted.
       const now = ctx.currentTime;
@@ -168,16 +258,17 @@ const Sfx = (() => {
       let adds = 0, powers = 0, returns = 0;
       group = {out:ctx.createGain(),voices:new Set()};
       group.out.connect(output());
+      duck(events.at(-1).at*.001+.16,group);
       for (const [i,c] of events.entries()) {
         const t = start + c.at * .001;
         const gap = ((events[i+1]?.at ?? c.at+90)-c.at)*.001;
         const ring = Math.min(.29,3*gap);
-        // Two partials rather than the full four-voice pluck on every
+        // Use a short pulse and a soft triangle under each
         // stone. Shorten the tails on dense lines and rapid recoveries.
         const note = (midi,level,decay,harmonic=.34) => {
-          const hz = 440 * 2 ** ((midi-69)/12);
-          voice(t,hz,level,decay,false,group);
-          if (harmonic) voice(t,hz*2.004,level*harmonic,decay*.42,false,group);
+          const hz = hzFor(midi);
+          voice(t,hz,level,decay,harmonic ? 'pulse' : 'triangle',group);
+          if (harmonic) voice(t,hz/2,level*harmonic,decay*.75,'triangle',group);
         };
         switch(c.kind) {
           case 'stone':
@@ -215,28 +306,35 @@ const Sfx = (() => {
   }
 
   function play(name, quick = false) {
-    if (!enabled || !ctx || ctx.state === 'closed') return;
+    if (!enabled || !visible || !effectsLevel || !ctx || ctx.state === 'closed') return;
     try {
       output();
       const t = ctx.currentTime + 0.003;
-      if (name === 'pick') return stone(t, 1.56, 0.18);
-      if (name === 'black') return stone(t, 0.93, 0.75);
-      if (name === 'white') return stone(t, 1.22, 0.56);
+      if (name === 'pick') {
+        voice(t,880,.135,.085,'pulse');
+        voice(t+.023,1174.66,.09,.095,'triangle');
+        return;
+      }
+      if (name === 'black' || name === 'white') return stone(t,name==='white');
       const speed = quick ? .5 : 1;
       if (name==='three' || name==='four' || name==='fork') {
         const notes = {three:[66,69],four:[69,74,78],fork:[62,74,81]}[name];
         notes.forEach((n,i)=>pluck(t+(.025+i*.045)*speed,n,.055,.205*speed));
         return;
       }
-      if (Object.hasOwn(highlights,name)) return highlight(t,name,speed);
+      if (Object.hasOwn(highlights,name)) {
+        duck(.74*speed);
+        return highlight(t,name,speed);
+      }
       if (name === 'interrupt' || name === 'chain') {
+        duck((name==='chain' ? .52 : .32)*speed);
         // A damped low string cuts off the forecast. A rising fifth gives
         // the turn back to black, distinct from the longer scoring cues.
-        voice(t, 1390, 0.22, 0.038, true);
+        voice(t, 1390, 0.22, 0.038, 'noise');
         voice(t, 146.83, 0.24, 0.18 * speed);
-        voice(t + 0.055 * speed, 587.33, 0.15, 0.34 * speed);
+        voice(t + 0.055 * speed, 587.33, 0.15, 0.34 * speed,'pulse');
         voice(t + 0.055 * speed, 1174.66, 0.049, 0.17 * speed);
-        voice(t + 0.146 * speed, 880, 0.13, 0.59 * speed);
+        voice(t + 0.146 * speed, 880, 0.13, 0.59 * speed,'pulse');
         voice(t + 0.146 * speed, 1760, 0.042, 0.22 * speed);
         if (name === 'chain') {
           pluck(t + .225 * speed,83,.10,.35 * speed);
@@ -251,19 +349,21 @@ const Sfx = (() => {
         return;
       }
       if (name === 'error') {
-        voice(t, 220, 0.21, 0.13);
-        voice(t + 0.066, 164.81, 0.18, 0.14);
+        voice(t, 220, 0.125, 0.13,'square');
+        voice(t + 0.066, 164.81, 0.13, 0.14,'square');
         return;
       }
-      if (!melodies[name]) return;
+      if (!Object.hasOwn(melodies,name)) return;
       const [interval, notes] = melodies[name];
-      const level = name === 'whiteClear' ? 0.095 : 0.155;
+      const short = name==='undo' || name==='start';
+      if (!short) duck((name==='over' ? 1.12 : .74)*speed);
+      const level = short ? .13 : name==='whiteClear' ? .105 : .155;
       notes.forEach((note, i) => {
         const start = t + i * interval * speed;
-        const decay = i === notes.length - 1 ? 0.98 : 0.59;
+        const decay = short ? .23 : i === notes.length - 1 ? .98 : .59;
         pluck(start,note,level,decay * speed);
       });
     } catch { /* Keep gameplay available if audio is interrupted. */ }
   }
-  return { unlock, play, set, sequence };
+  return { unlock, play, set, sequence, levels, visibility, setStage };
 })();
