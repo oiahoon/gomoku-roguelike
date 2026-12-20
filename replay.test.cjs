@@ -36,6 +36,22 @@ test('a 24-turn replay recomputes the score and refuses fabricated results', () 
   const s = Replay.verify({...sample, peak:9999, clears:100, stage:9, score:200});
   assert.deepEqual([s.score,s.peak,s.turn,s.clears,s.level,s.over],[200,200,24,1,'casual','empty']);
   assert.throws(() => Replay.verify({...sample,score:9999}));
+  assert.throws(() => Replay.verify({...sample,rulesVersion:24}),/Incompatible rules/);
+});
+
+test('editing a saved run cannot lengthen or reset the ordinary hand count',()=>{
+  const opening=G.adventure(1), active=G.play(opening,25).state;
+  const states=[opening,active,G.fuse(active,'gold')];
+  const moves=Replay.encode(states);
+  assert.equal(active.ordinaryHands,1);
+  assert.equal(states.at(-1).ordinaryHands,0);
+  active.ordinaryHands++;
+  assert.throws(()=>Replay.encode(states),/Incompatible history/);
+  delete active.ordinaryHands;
+  assert.throws(()=>Replay.encode(states),/Incompatible history/);
+  active.ordinaryHands=1;
+  delete states.at(-1).ordinaryHands;
+  assert.equal(Replay.encode(states),moves);
 });
 
 test('replay rejects malformed openings, oversized payloads, illegal inputs, and unfinished games', () => {

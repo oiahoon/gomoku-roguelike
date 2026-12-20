@@ -4,6 +4,8 @@ const Showcase = (() => {
   'use strict';
   const G = typeof Game !== 'undefined' ? Game : require('./engine.js');
   const M = typeof Moments !== 'undefined' ? Moments : require('./moments.js');
+  // The recorded slots and upgrades use the original v24 bag order.
+  const opening = seed => G.adventure(seed,'plain',24);
 
   const examples = [
     {id:'plain', title:'五子连珠', caption:'五颗普通棋连成一线，回收 3 颗。', trial:'tide', path:[0], end:26},
@@ -33,7 +35,7 @@ const Showcase = (() => {
 
   function feature({id,seed,path}) {
     if (id==='epic') return G.play(M.trial('epic'),37).state;
-    let s=G.adventure(seed);
+    let s=opening(seed);
     for (const [i,slot,choice] of path) {
       s=G.play(s,i,slot).state;
       if (choice) s=G.upgrade(s,choice);
@@ -50,7 +52,7 @@ const Showcase = (() => {
     const example = examples.find(item => item.id === id);
     if (!example) return null;
     const {trial,seed,path,end} = example;
-    let before = trial ? M.trial(trial) : {...G.adventure(seed),demo:true};
+    let before = trial ? M.trial(trial) : {...opening(seed),demo:true};
     for (const i of path) before = G.play(before,i).state;
     return {before,move:G.play(before,end)};
   }

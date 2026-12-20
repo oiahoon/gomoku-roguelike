@@ -9,6 +9,9 @@ const {Worker,isMainThread,parentPort,workerData}=require('node:worker_threads')
 const G=require('../engine.js');
 const {pairs}=require('../arts.js');
 const {select,upgrade}=require('./adventure.cjs');
+// v1.11–1.16 predate automatic schools, including the original v23
+// economy. Use the same ordinary-pick branch as those recorded replays.
+const legacy = {...G, upgrade:(s,kind,target) => G.upgrade(s,kind,target,false)};
 const bags=['plain','gold','lock','anchor'];
 const versions=[19,20,21,22,23];
 const count=Number(process.argv[2]??125),first=Number(process.argv[3]??1);
@@ -25,12 +28,11 @@ function seekPair(s) {
   const completes=options.find(id=>possible.some(pair=>pair.skills.includes(id) &&
     pair.skills.every(other=>id===other || s.skills.includes(other))));
   const pick=completes || options.find(id=>possible.some(pair=>pair.skills.includes(id)));
-  return pick ? G.upgrade(s,pick) : upgrade(s,false);
+  return pick ? legacy.upgrade(s,pick) : upgrade(s,false,legacy);
 }
 
 function play(seed,starter,survival,version,pursuit=false) {
-  const initial=G.adventure(seed,starter);
-  let s={...initial,rulesVersion:version,spirit:version<22?null:initial.spirit};
+  let s=G.adventure(seed,starter,version);
   const hits={},bonus={trace:0,duet:0,spirit:0,omen:0},learned={};
   let firstHit=0, firstBonus=0;
   function hit(id) { hits[id]=(hits[id]||0)+1; }
@@ -63,7 +65,7 @@ function play(seed,starter,survival,version,pursuit=false) {
       hit(b.omenHit.kind);
       if (b.omenHit.kind==='meteor' && b.omenHit.count===3) hit('threeStars');
     }
-    s=!next.reward ? next : pursuit ? seekPair(next) : upgrade(next,survival);
+    s=!next.reward ? next : pursuit ? seekPair(next) : upgrade(next,survival,legacy);
     assert(s && !s.reward);
     if (next.reward && version>=21) for (const pair of pairs) {
       if (pair.skills.every(id=>s.skills.includes(id))) learned[pair.id]??=s.clears;

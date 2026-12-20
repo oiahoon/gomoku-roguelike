@@ -47,7 +47,7 @@ const Rank = (() => {
     if (s.turn>Replay.maxTurns) fail('length');
     let moves;
     try {moves=Replay.encode(states)} catch {fail('history')}
-    return request('submit',s.daily || 'journey',{seed:s.seed,starter:s.starter,moves,name,score:s.score});
+    return request('submit',s.daily || 'journey',{rulesVersion:s.rulesVersion,seed:s.seed,starter:s.starter,moves,name,score:s.score});
   }
   function message(error) {
     const notes={

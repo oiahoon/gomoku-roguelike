@@ -95,7 +95,8 @@ const rankingHandler = (() => {
         if (typeof d.name!=='string' || !/^[\p{L}\p{N}_-]{1,12}$/u.test(d.name)) return fail(400,'name');
         if (d.board!=='journey' && (d.board!==today || d.seed!==Number(today.replaceAll('-','')) || d.starter!=='plain'))
           return fail(400,'day');
-        if (!Number.isSafeInteger(d.score) || d.score < 1) return fail(422,'replay');
+        if (d.rulesVersion!==Game.rulesVersion || !Number.isSafeInteger(d.score) || d.score < 1)
+          return fail(422,'replay');
         let s;
         try {s=Replay.verify(d)} catch {return fail(422,'replay')}
         entry = {name:d.name,score:s.score,turn:s.turn,clears:s.clears,streak:s.bestStreak,seed:s.seed,starter:s.starter};

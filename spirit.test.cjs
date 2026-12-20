@@ -165,7 +165,7 @@ test('board marks retain the exact point on manual and automatic expansions',()=
 });
 
 test('the leaderboard replays an unmarked ordinary chosen over its marked twin',()=>{
-  const s=G.adventure(42),first=put(s,24,1).state;
+  const s=G.adventure(41),first=put(s,24,1).state;
   assert.equal(s.bag[0],s.bag[1]);
   assert(!G.same(s,0,1));
   const history=[s,first];

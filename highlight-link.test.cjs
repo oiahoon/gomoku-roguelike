@@ -6,12 +6,25 @@ const {choose} = require('./scripts/balance.cjs');
 
 // Keep the marked stone until G4. The three apparent normals there have
 // two canonical actions, with different awakening results but equal scores.
-function first(slot=0) {
-  const history=[G.adventure(1)];
-  for (const [i,k] of [[25,1],[18,1],[24,1],[23,1],[26,2],[27,slot]])
+function first(slot=0,version=25) {
+  const history=[G.adventure(1,'plain',version)];
+  const gold=version===25?0:1;
+  for (const [i,k] of [[25,gold],[18,1],[24,1],[23,1],[26,2],[27,slot]])
     history.push(G.play(history.at(-1),i,k).state);
   return history;
 }
+test('the link selects the deal before placing the first stone, including saved v23 and v24 runs',()=>{
+  for(const [version,prefix] of [[23,'n'],[24,'o'],[25,'p']]) {
+    const history=first(0,version);
+    const token=Link.encode(history,6);
+    assert.equal(token,prefix+'.0.1.'+(version===25?'231j211y2829':'241j211y2829'));
+    const scene=Link.decode(token);
+    assert.deepEqual(scene.before,history.at(-2));
+    assert.deepEqual(scene.move.state,history.at(-1));
+    history[3].rulesVersion=version===25?24:25;
+    assert.equal(Link.encode(history,6),null);
+  }
+});
 test('share preserves the played spirit slot, including its unmarked alternative',()=>{
   const marked=first(), plain=first(1);
   assert.equal(marked.at(-1).score,plain.at(-1).score);

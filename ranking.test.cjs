@@ -4,6 +4,8 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const {webcrypto,createHash} = require('node:crypto');
 const build = require('./scripts/edge.cjs');
+const G=require('./engine.js'), R=require('./replay.js'), F=require('./festival.js');
+const {select,upgrade}=require('./scripts/adventure.cjs');
 
 // Exercise the actual edge bundle, including the production replay engine.
 // The environment, clock, RPC transport and credentials are test doubles.
@@ -12,11 +14,26 @@ const origin = 'https://oiahoon.github.io';
 const token = '01'.repeat(32);
 const hash = value => createHash('sha256').update(value).digest('hex');
 const player = hash('yijing.player.'+token);
-const journey = {op:'submit',board:'journey',token,name:'测试_棋手9',seed:24,
+const journey = {op:'submit',board:'journey',token,name:'测试_棋手9',seed:24,rulesVersion:25,
   starter:'plain',moves:'1f1i202l0u096u000306090f0i0l0o0r0u101316191c1l1o1r',score:200};
 const daily = {...journey,board:'2026-12-17',seed:20261217,
   moves:'202o231x261u6u000306090f0i0l0o0u0x101316191o1r1u1x'};
 const midnight = Date.parse('2026-12-16T16:00:00Z');
+
+// Run the local player and compare the complete result to the edge bundle.
+function currentRun(seed,board='journey') {
+  const start=G.adventure(seed);
+  const states=[board==='journey'?start:F.open(start,board)];
+  while(!states.at(-1).over) {
+    assert(states.length<R.maxActions);
+    const {s,move}=select(states.at(-1),true);
+    if(s!==states.at(-1)) states.push(s);
+    const next=G.play(s,move.i,move.slot).state;
+    states.push(next.reward?upgrade(next,true):next);
+  }
+  const {score,turn,clears,bestStreak:streak}=states.at(-1);
+  return {input:{...journey,seed,board,score,moves:R.encode(states)},score,turn,clears,streak};
+}
 
 function fixture({now=midnight,limit=0,unavailable=false,legacy=false,rankResult}={}) {
   const calls = [], logs = [];
@@ -136,6 +153,35 @@ test('verified submissions derive score, turns and clears from game inputs, with
     assert.equal(JSON.stringify(calls).includes(privateValue),false);
 });
 
+test('the client posts the new deal and refuses old saves even when the same actions still score identically',async()=>{
+  const {request}=fixture(),sent=[];
+  const client=vm.runInNewContext(require('node:fs').readFileSync(require.resolve('./rank.js'),'utf8')+'\nRank',{
+    Replay:R,AbortController,setTimeout,clearTimeout,localStorage:{getItem:()=>token},
+    async fetch(url,init) {
+      const payload=JSON.parse(init.body);
+      sent.push(payload);
+      const {body,status}=await request(payload);
+      return Response.json(body,{status});
+    }
+  });
+  function history(version) {
+    const states=[G.adventure(journey.seed,journey.starter,version)];
+    for(const t of journey.moves.match(/../g)) {
+      const code=parseInt(t,36),next=R.step(states.at(-1),code);
+      if(R.isReward(code)) states.pop();
+      states.push(next);
+    }
+    assert.equal(states.at(-1).score,journey.score);
+    assert(states.at(-1).over);
+    return states;
+  }
+  assert.throws(()=>client.submit(history(24),journey.name),/^Error: history$/);
+  assert.equal(sent.length,0);
+  const result=await client.submit(history(25),journey.name);
+  assert.equal(result.mine.score,journey.score);
+  assert.deepEqual(sent,[journey]);
+});
+
 test('daily boards switch at UTC+8 midnight and accept only the matching plain opening', async () => {
   assert.equal((await fixture({now:midnight-1}).request(daily)).status,400);
   const {request,calls} = fixture();
@@ -253,6 +299,7 @@ test('unsupported nicknames, unfinished runs and forged scores cannot reach the 
   for (const name of ['','字'.repeat(13),'<p>','Joey#4827'])
     assert.equal((await request({...journey,name})).status,400);
   for (const bad of [{score:0},{score:'200'},{score:201},{seed:-1},{starter:'custom'},
+    {rulesVersion:undefined},{rulesVersion:24},{rulesVersion:26},{rulesVersion:'25'},
     {moves:journey.moves.slice(0,-2)},{moves:'zz'},{moves:'00'.repeat(401)}]) {
     const result = await request({...journey,...bad});
     assert.equal(result.status,422);
@@ -319,7 +366,7 @@ test('pre-1.10 late-game boards that diverge cannot submit superseded scores',as
   assert.equal(result.body.error,'replay');
 });
 
-test('ranking rejects v1.10 totals and accepts only current scores for the same endgame moves',async()=>{
+test('v1.10 and v24 endgames stay local when the deal diverges, while current runs on the same seeds can rank',async()=>{
   for(const [seed,oldScore,score,turn,clears,streak,moves] of [
     [7,4075,4672,97,19,4,'1i1c222k12306u3c0q202i303i6x2f2o2k1w1b036w21406x213i316w2i303i1i30002v27473i2c2f6s2l2i6w1i1l6s1u1r2c6s3o4c2u133g1l492c33032i0u6w2c202o516s2r3i306s0c102x1r2c316s3o4c4933364i4c4f460903063a2d272v1i46103i6w2u464c4a6s4i4f2i3o3l3x'],
     [304,940,1040,32,3,1,'1i2o230y396u3q3u3t3l3i6x3i3l3u1j242q0e2k22306u1j2m2j2s21111g0a1m04171r']
@@ -328,13 +375,18 @@ test('ranking rejects v1.10 totals and accepts only current scores for the same 
     const legacy=await request({...journey,seed,score:oldScore,moves,rulesVersion:19});
     assert.equal(legacy.status,422);
     assert.equal(legacy.body.error,'replay');
-    const res=await request({...journey,seed,score,moves});
+    const saved=R.verify({...journey,seed,score,moves,rulesVersion:24},24);
+    assert.deepEqual([saved.score,saved.turn,saved.clears,saved.bestStreak],[score,turn,clears,streak]);
+    assert.throws(()=>R.verify({...journey,seed,score:oldScore,moves,rulesVersion:24},24),/Score mismatch/);
+    assert.equal((await request({...journey,seed,score,moves})).status,422);
+    const current=currentRun(seed);
+    const res=await request(current.input);
     assert.equal(res.status,200);
-    assert.equal(res.body.mine.score,score);
-    assert.equal(res.body.mine.turn,turn);
-    assert.equal(res.body.mine.clears,clears);
-    assert.equal(res.body.mine.streak,streak);
-    assert.equal((await request({...journey,seed,score:score+1,moves})).status,422);
+    assert.equal(res.body.mine.score,current.score);
+    assert.equal(res.body.mine.turn,current.turn);
+    assert.equal(res.body.mine.clears,current.clears);
+    assert.equal(res.body.mine.streak,current.streak);
+    assert.equal((await request({...current.input,score:current.score+1})).status,422);
     assert.equal(calls.filter(c=>c.url.endsWith('/yijing_rank_v2')).length,1);
   }
 });
@@ -367,12 +419,11 @@ test('weekly RPC only exposes participation dates to the matching browser',async
 test('first festival day replays the shared opening and cannot transfer its gains to the main board',async()=>{
   const now=Date.parse('2026-12-18T16:00:00Z');
   const {request,calls}=fixture({now});
-  const game={...daily,board:'2026-12-19',seed:20261219,score:4030,
-    moves:'202o1c3c416u212o2l1f363r6x1c3c416u1k2i0i2o2n2u2r6x1c2o3c0p6u1d1g2m0v1v0d1s141p36303r2u3f'};
+  const {input:game,score,turn}=currentRun(20261219,'2026-12-19');
   const res=await request(game);
   assert.equal(res.status,200);
-  assert.equal(res.body.mine.turn,39);
-  assert.equal(res.body.mine.score,4030);
+  assert.equal(res.body.mine.turn,turn);
+  assert.equal(res.body.mine.score,score);
   const forged=await request({...game,board:'journey',daily:game.board});
   assert.equal(forged.status,422);
   assert.equal(calls.filter(c=>c.url.endsWith('/yijing_rank_v2')).length,1);

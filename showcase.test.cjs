@@ -19,6 +19,7 @@ test('all five examples replay the visible hand with real scoring, returns and w
     const {before,move} = Showcase.scene(id);
     const {state,black:b} = move;
     const [i,lines,points,returned,tone] = expected[id];
+    assert.equal(before.rulesVersion,id==='cross' || id==='skills' ? 24 : 19);
     assert(before.demo && before.adventure && !before.reward && !before.over);
     assert.equal(before.board[i],null);
     assert.equal(before.bag[0],b.type);
@@ -75,6 +76,7 @@ test('new gallery routes pay real awards and start fresh on every replay',()=>{
     const [i,points,returned]=expected[id];
     const {before,move}=Showcase.scene(id);
     const {black:b,state}=move;
+    assert.equal(before.rulesVersion,24);
     assert(before.demo && before.adventure && !before.over && !before.reward);
     assert.equal(before.board[i],null);
     assert.equal(before.score,0);

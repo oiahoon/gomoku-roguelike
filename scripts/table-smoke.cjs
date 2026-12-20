@@ -7,7 +7,7 @@ const G = require('../engine.js');
 const site = new URL(process.argv[2] || 'http://127.0.0.1:8000/');
 
 function journey() {
-  const history=[G.adventure(24)];
+  const history=[G.adventure(24,'plain',24)];
   for(const [line,reward] of [
     ['D3 E3 D4 D5 D2 D1','echo'],['D2 C1 F4 F2 F3 F6 F5','gold'],
     ['G5 E2 F4','heal'],['D2 C2 B2','gold'],['D3 F3','greed'],['D7 D5 D6']

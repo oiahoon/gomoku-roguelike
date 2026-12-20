@@ -16,7 +16,7 @@ function fixture(pieces=[], bans=[]) {
 }
 
 test('seed 11: taking F6 leaves a plain five at F4, preparing G4 earns the bonus', () => {
-  let s = G.adventure(11);
+  let s = G.adventure(11, 'plain', 24);
   for (const i of [24,23,25,22]) s = G.play(s,i).state;
   s = G.play(s,15,2).state;
   assert.equal(s.threat,40);

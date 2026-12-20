@@ -1,8 +1,9 @@
 // Newest first. Version links, the dialog and cache-key checks share this entry.
 const Updates = (() => {
   'use strict';
-  const version = '1.34.0';
+  const version = '1.35.0';
   const past = [
+    ['1.34.0','星落、泉涌、金翼','合鸣连起星线，末子续局涌出青泉，单手破万时金翼再度展开。'],
     ['1.33.0','金漆木盘，黑白如玉','金云纹榧木盘、黑白棋子和新的落子声。预览时淡化盘面标记，重练保留装扮。'],
     ['1.32.0','把棋盘留给你','手机棋盘加大，长按滑动预览。新增封锁对照教学，选诀时可以看盘，终局可以重练关键一手。'],
     ['1.31.0','贪狼与传势','贪狼每境一次三倍。绝学或共鸣后 4 手内连五触发传势。无尽前两次补给提前。'],
@@ -45,10 +46,10 @@ const Updates = (() => {
     const history=past.map(([v,title,detail])=>
       '<div><b>v'+v+'　'+title+'</b><p>'+detail+'</p></div>').join('');
     return '<section class="release"><div class="release-head"><b>v'+version+'</b>当前版本</div>'+
-      '<h3>星落、泉涌、金翼</h3><p>多诀连发时，先看清前两诀，再听着节拍一路加速。</p></section>'+
-      '<div class="changes"><p><strong>棋诀合鸣</strong>　两枚诀印点亮，星线相连。试试让飞星和临渊一起发动。</p>'+
-      '<p><strong>绝境续局</strong>　用最后一子连五，听玉珠一颗颗回到手里。最后一颗落袋，青山涌泉。</p>'+
-      '<p><strong>高分爆发</strong>　单手破千，金翼展开。破万时还有第二声重鼓。快速和减少动态模式保留简短结算。</p></div>'+
+      '<h3>特殊棋分批来</h3><p>山海行起手有 1 颗特殊棋。青环依旧标在一颗普通棋上。</p></section>'+
+      '<div class="changes"><p><strong>开局</strong>　平衡棋袋随机来一颗翻倍、封锁或永恒棋。其他棋袋起手就有对应的特殊棋。</p>'+
+      '<p><strong>回收</strong>　前期连五收回的普通棋穿插放回棋袋，让特殊棋分散到中盘。</p>'+
+      '<p><strong>中后盘</strong>　连续几手全是普通棋，后面也没有特殊棋时，会补上一颗封锁棋。余子总数不变。</p></div>'+
       '<details class="past"><summary>往期更新</summary>'+history+'</details>';
   }
   return Object.freeze({version,html});

@@ -6,7 +6,7 @@ const HighlightLink = (() => {
   const R = typeof Replay !== 'undefined' ? Replay : require('./replay.js');
   const F = typeof Festival !== 'undefined' ? Festival : require('./festival.js');
   const starters = ['plain','gold','lock','anchor'];
-  const version = G.rulesVersion.toString(36);
+  const versions = new Map([23,24,G.rulesVersion].map(v=>[v.toString(36),v]));
   function encode(history,turn) {
     if (!Array.isArray(history) || !Number.isInteger(turn) || turn<1 || turn>R.maxTurns) return null;
     try {
@@ -16,9 +16,10 @@ const HighlightLink = (() => {
       const end=states.findIndex(s=>s.turn===turn);
       if (end<1 || states[end].score<=states[end-1].score) return null;
       const prefix=states.slice(0,end+1);
-      if (prefix.some(s=>!s.adventure || s.demo || s.intro || s.rulesVersion!==G.rulesVersion)) return null;
-      const {seed,starter,daily}=prefix[0];
-      let moves=R.encode(prefix);
+      const {seed,starter,daily,rulesVersion}=prefix[0];
+      const version=rulesVersion.toString(36);
+      if (versions.get(version)!==rulesVersion || prefix.some(s=>!s.adventure || s.demo || s.intro)) return null;
+      let moves=R.encode(prefix,rulesVersion);
       // In the live UI an upgrade replaces the placement checkpoint.
       // Replay emits the placement and that upgrade as two actions.
       if (R.isReward(parseInt(moves.slice(-2),36))) moves=moves.slice(0,-2);
@@ -29,15 +30,15 @@ const HighlightLink = (() => {
   }
 
   function decode(token) {
-    if (typeof token!=='string' || token.length>version.length+11+2*R.maxActions) return null;
+    if (typeof token!=='string' || token.length>12+2*R.maxActions) return null;
     const parts=token.split('.');
-    if (parts.length!==4 || ![version,'n'].includes(parts[0]) || !/^[0-3f]$/.test(parts[1])) return null;
+    const version=versions.get(parts[0]);
+    if (parts.length!==4 || !version || !/^[0-3f]$/.test(parts[1])) return null;
     const [,starter,opening,moves]=parts, seed=parseInt(opening,36);
     if (!Number.isInteger(seed) || seed<0 || seed>0xffffffff || seed.toString(36)!==opening ||
         !moves || moves.length%2 || moves.length>2*R.maxActions || /[^0-9a-z]/.test(moves)) return null;
     try {
-      let before=G.adventure(seed,starters[starter]);
-      if(parts[0]==='n') before.rulesVersion=23;
+      let before=G.adventure(seed,starters[starter],version);
       if (starter==='f') {
         const date=String(seed).replace(/^(20\d\d)(\d\d)(\d\d)$/,'$1-$2-$3');
         if (!F.rule(date)) return null;

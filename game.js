@@ -621,10 +621,8 @@
     state.peak = runningPeak;
     // Old saves keep their original opponent and record, even after undo.
     if (!Game.levels.includes(state.level)) state.level = 'casual';
-    if (untouched) {
-      state.aiVersion=Game.aiVersion;
-      if (state.adventure) {state.rulesVersion=Game.rulesVersion;state.spirit=Spirit.start(state)}
-    }
+    // Even a zero-move adventure has already dealt its versioned opening.
+    if (untouched && !state.adventure) state.aiVersion=Game.aiVersion;
     state.skills ??= [];
     state.triggers ??= {};
     state.fusions ??= 0;
@@ -634,7 +632,7 @@
   const oldOpponent = () => !s.demo && s.aiVersion!==Game.aiVersion && (s.adventure || s.level!=='casual');
   const legacyRun = () => oldEconomy() || oldOpponent();
   const opponentNote = () => oldEconomy() ?
-    '<p class="note">本局沿用旧版规则，悔棋也会保留。点「同局重试」可体验新规则。只有新版能完整复盘的成绩可以登榜。</p>' : oldOpponent() ?
+    '<p class="note">本局沿用旧版发棋和计分，成绩仅保存在本机。点「同局重试」可体验新规则。</p>' : oldOpponent() ?
     '<p class="note">本局沿用旧版白棋。「同局重试」会从头挑战新版白棋。'+
     (s.adventure?'棋谱可按新版复盘时才能登榜。':'')+'</p>' : '';
   let shapeNotice = null, lastNotice = null, hover = null, focusAt = 24, activePointer = null;
@@ -1964,7 +1962,8 @@
   }
   function eligible() {
     if(s.demo || s.intro || !s.adventure || !s.over || s.score<=0 || (s.daily && s.daily!==Campaign.day())) return false;
-    if(!legacyRun()) return true;
+    if(oldEconomy()) return false;
+    if(!oldOpponent()) return true;
     if(!compatible.has(s)) {
       try {Replay.encode(states);compatible.set(s,true)} catch {compatible.set(s,false)}
     }
@@ -2448,7 +2447,8 @@
     <p><strong>贪狼</strong>　新冒险中每境可用一次，少回收 1 颗，倍率 ×3。点贪狼可保留这次机会。无棋可扣时不会消耗，过境恢复。</p>
     <p><strong>传势</strong>　新冒险中触发流派绝学或棋诀共鸣后，4 手内再次连五加 250 分。每局最多两次，加分的这一手不再开启传势。</p>
     <p><strong>回收衰减</strong>　冒险到达 15、21、28 次连五后，从下一手起回收分别减少 1、2、3 颗，最低为零。连五 28 次后，每手回收还会限制在实际移除数减一以内。过境补给不受影响。</p>
-    <p><strong>棋袋</strong>　冒险单局连五 1、3、6 次，分别解锁流光、守势和长青。每日同盘按北京时间换盘，大家面对相同的奇局规则。点境界进度可重看开局提示。</p>
+    <p><strong>棋袋</strong>　山海行新局起手有 1 颗特殊棋，其余分批出现。中后盘连续几手全是普通棋，后面也没有特殊棋时，新补的一颗会变成封锁棋，余子总数不变。</p>
+    <p><strong>解锁</strong>　冒险单局连五 1、3、6 次，分别解锁流光、守势和长青。每日同盘按北京时间换盘，大家面对相同的奇局规则。点境界进度可重看开局提示。</p>
     </details><details class="manual"><summary>排行、复盘与白棋难度</summary>
     <p><strong>在线排行</strong>　山海行终局提交，同时参加北京时间提交当天的今日榜和历史总榜。每日同盘单独排名，周一到周日取最高三天之和参加七日论剑。默认手动，首次勾选并提交成功后可自动登榜，点排行可关闭。局中名次按最近榜单估算，终局经服务器复盘后确认。同榜重名自动追加编号。各榜保留最佳，同分手数少者在前。可悔棋，服务器复盘最终走法。自由对局只记本机。超出 320 手或 400 个操作的棋局只在本地结算。</p>
     <p><strong>白棋难度</strong>　标准会提前拆双活三，冲四前先判断你能否抢先连五。高手还会推演清线后的棋形，防你借位做活四或同时威胁两条线。白棋只看公开局面，不看手牌和棋袋。自由对局可换难度「同盘重开」。从手机菜单或桌面最高分查看棋手生涯。教学局固定为休闲，随时可返回原局。教学和试炼均不计入纪录。</p>

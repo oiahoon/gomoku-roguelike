@@ -88,6 +88,27 @@ test('the first two skills keep their reading time across preceding terrain and 
   }
 });
 
+test('a crowded chain preserves its opening beat without delaying the finale',()=>{
+  // Seed 114, lock opening, turn 47. Five payoffs separate echo from forge.
+  const plan=Payout.plan({
+    i:36,lines:[[0,9,18,27,36]],removed:[0,9,18],returned:2,points:827,
+    tiles:{gold:0,spring:0},effects:['echo','forge','heal'],gold:true,decay:0,healBonus:1,
+    streak:3,streakBonus:50,omenHit:{kind:'twins',i:36},omenBonus:75,
+    traceHit:{i:18},traceBonus:212,schoolHit:{id:'wood',level:2,value:90}
+  });
+  for (const [options,gather,final,duration] of [
+    [{},2625,2790,3950],[{slow:true},5906,6278,8888],[{quick:true},1672,1760,2094]
+  ]) {
+    const clock=Bloom.timeline(plan,{tone:'streak'},options);
+    const chain=clock.cues.filter(c=>c.chain!=null);
+    const gaps=chain.map((cue,i)=>(chain[i+1]?.at??clock.gather)-cue.at);
+    assert.equal(chain.length,8);
+    assert(gaps[0]>=Math.floor(350*clock.speed));
+    assert(gaps.every((gap,i)=>gap>0 && (!i || gap<gaps[i-1])));
+    assert.deepEqual([clock.gather,clock.final,clock.duration],[gather,final,duration]);
+  }
+});
+
 test('ordinary clears and single-skill effects keep their speed and skip the wind-up',()=>{
   for(const [id,duration] of [['plain',894],['cross',1307],['omen',1627],['peak',1895]]) {
     const clock=inspect(Showcase.scene(id));

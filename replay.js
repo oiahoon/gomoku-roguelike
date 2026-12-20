@@ -24,10 +24,10 @@ const Replay = (() => {
     ((code>=SKILL && code<=LEGEND) || isSchool(code) || isFormation(code));
   const maxTurns = 320, maxActions = 400;
   const token = n => n.toString(36).padStart(2,'0');
-  function initial({seed, starter},daily) {
+  function initial({seed, starter},daily,version) {
     if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff || !starters.includes(starter))
       throw Error('Invalid opening');
-    const s=G.adventure(seed,starter);
+    const s=G.adventure(seed,starter,version);
     return daily===undefined ? s : F.open(s,daily);
   }
   function formation(s,code) {
@@ -83,13 +83,16 @@ const Replay = (() => {
     if (isFormation(code)) return formation(s,code);
     return null;
   }
-  function verify(input) {
+  // Only local playback can request an older deal. A network payload must
+  // never select the rules under which its score is checked.
+  function verify(input,version=G.rulesVersion) {
     const moves = input?.moves;
+    if (input?.rulesVersion!==undefined && input.rulesVersion!==version) throw Error('Incompatible rules');
     if (typeof moves !== 'string' || !moves.length || moves.length > maxActions*2 ||
         moves.length % 2 || /[^a-z0-9]/.test(moves)) throw Error('Invalid replay');
     // On the server only the validated board determines the rules. Ignore
     // any daily or festival fields supplied alongside a journey submission.
-    let s = initial(input,input.board==='journey' ? undefined : input.board);
+    let s = initial(input,input.board==='journey' ? undefined : input.board,version);
     for (let j = 0; j < moves.length; j += 2) {
       s = step(s, parseInt(moves.slice(j,j+2),36));
       if (!s) throw Error('Illegal action');
@@ -101,7 +104,7 @@ const Replay = (() => {
 
   // A saved history contains the final undo branch. Fusion gets a separate
   // entry, while an upgrade replaces the just-played entry in the UI.
-  const fields = ['seed','starter','turn','score','clears','lines','w','h','level',
+  const fields = ['seed','starter','rulesVersion','turn','score','clears','lines','w','h','level',
     'stage','over','reward','rng','threat','lastBlack','lastWhite','fusions','fused'];
   const arrays = ['board','bag','skills','upgrades','terrain','bans','borrow'];
   // Two ordinary stones can differ by spirit identity. Validate the
@@ -109,6 +112,7 @@ const Replay = (() => {
   const layers = ['trace','echoes','spirit','omen','greedStage','heldAt','relayLeft','relays'];
   function matches(s, saved) {
     return s && saved?.adventure && JSON.stringify(s.path)===JSON.stringify(saved.path) &&
+      (s.ordinaryHands??0)===(saved.ordinaryHands??0) &&
       JSON.stringify(s.school)===JSON.stringify(saved.school) &&
       (!(saved.rulesVersion>=20) || layers.every(k=>JSON.stringify(s[k])===JSON.stringify(saved[k]))) && fields.every(k => s[k] === saved[k]) &&
       arrays.every(k => s[k].length === saved[k]?.length && s[k].every((v,i) => v === saved[k][i]));
@@ -180,10 +184,10 @@ const Replay = (() => {
     }
     return null;
   }
-  function encode(states) {
+  function encode(states,version=G.rulesVersion) {
     if (!Array.isArray(states) || states.length < 2 || states.length > maxActions+1)
       throw Error('Invalid history');
-    let current = initial(states[0],states[0].daily);
+    let current = initial(states[0],states[0].daily,version);
     if (!matches(current,states[0])) throw Error('Invalid opening');
     let moves = '';
     for (let j=1; j<states.length; j++) {

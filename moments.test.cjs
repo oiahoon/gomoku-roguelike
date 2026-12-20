@@ -5,6 +5,21 @@ const G = require('./engine.js');
 const Turns = require('./turns.js');
 const M = require('./moments.js');
 
+test('fixed drills keep their original rules and visible choices when the adventure deal changes', () => {
+  const expected = {
+    school:[24,'gold','gold','normal'], harmony:[24,'gold','normal','normal'],
+    epic:[24,'normal','gold','normal'], spirit:[24,'normal','normal','normal'],
+    trace:[20,'gold','normal','normal'], last:[19,'normal','normal'],
+    link:[17,'gold','normal','normal'], tide:[19,'normal','normal','normal'],
+    skills:[24,'gold','normal','normal'], peak:[19,'gold','normal','normal'],
+    chain:[19,'lock','lock','normal']
+  };
+  for (const [id,hand] of Object.entries(expected)) {
+    const s = M.trial(id);
+    assert.deepEqual([s.rulesVersion,...s.bag.slice(0,3)],hand,id);
+  }
+});
+
 // Persist the same two pieces of metadata the browser writes after a move.
 function checkpoint(s, i, slot=0) {
   const move = G.play(s,i,slot);

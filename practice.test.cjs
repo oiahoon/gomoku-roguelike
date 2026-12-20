@@ -12,7 +12,7 @@ function place(s,i,slot=0) {
 }
 
 function seed108() {
-  const states=[G.adventure(108)];
+  const states=[G.adventure(108,'plain',24)];
   const path='D42 C52 C32 E53 F63 G7 +edgewise F52 D52 E52 G5 +gold C6 D6 E63 B6 F6 +root:risk '+
     'C62 F6 C3 C42 C7 C5 +gold F4 D6 G62 +moon F6 D6 F3 F7 F5 D5 E4 D4 F42 C42 E52 B4 C5 '+
     'A5 C4 C3 C2 +seal H2 G6 F6 A1';

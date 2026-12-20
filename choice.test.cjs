@@ -12,7 +12,7 @@ function play(s,moves) {
   return s;
 }
 function thirdClear() {
-  let s=play(G.adventure(108),'D42 C52 C32 E53 F63 G71');
+  let s=play(G.adventure(108,'plain',24),'D42 C52 C32 E53 F63 G71');
   s=play(G.upgrade(s,'edgewise'),'F52 D52 E52 G51');
   return play(G.upgrade(s,'gold'),'C61 D61 E63 B61 F61');
 }

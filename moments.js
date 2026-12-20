@@ -3,6 +3,9 @@
 const Moments = (() => {
   'use strict';
   const G = typeof Game !== 'undefined' ? Game : require('./engine.js');
+  // These positions were built with the v24 deal, including the ones
+  // that replay older scoring rules. Freeze the bag before playing a route.
+  const opening = (seed,starter='plain') => G.adventure(seed,starter,24);
   const drills = {
     school:{name:'金乌破阵',start:24,goal:'用翻倍棋穿过金脉，触发金乌绝学'},
     harmony:{name:'山海同鸣',start:16,goal:'借位穿过点睛棋和金脉，完成寻宝并化龙'},
@@ -24,14 +27,14 @@ const Moments = (() => {
       const R=typeof Replay !== 'undefined' ? Replay : require('./replay.js');
       const route=key==='school' ? '2i1j2p243b0xgo2l2o2f2c6x3o3r3u3l3igt392f1b1u041z251h2t' :
         '201z231w1e2o6r266w0o00a01x256r26g40u0c6r2ccp2o';
-      let s=key==='school' ? G.adventure(1) : G.adventure(676,'anchor');
+      let s=key==='school' ? opening(1) : opening(676,'anchor');
       for(const code of route.match(/../g)) s=R.step(s,parseInt(code,36));
       return {...s,demo:true,drill:key,score:0,peak:0};
     }
     if (key==='epic') {
       // A composed puzzle. Play F5 and let white take D2 to clear D3,
       // so the borrow, previous stone and inventory cost follow real rules.
-      const s={...G.adventure(17),demo:true,drill:key,spirit:null,stage:3,clears:12,lines:12,
+      const s={...opening(17),demo:true,drill:key,spirit:null,stage:3,clears:12,lines:12,
         w:8,h:8,board:Array(64).fill(null),bans:Array(64).fill(null),terrain:Array(64).fill(null),
         level:'expert',turn:60,bag:['normal','gold','normal','normal','normal'],
         skills:['edgewise','slant','moon','greed','storm'],threat:11,lastWhite:43,lastBlack:5,
@@ -42,7 +45,7 @@ const Moments = (() => {
       return s;
     }
     if (key==='spirit') {
-      const s={...G.adventure(42),demo:true,drill:key,bag:['normal','normal','normal'],
+      const s={...opening(42),demo:true,drill:key,bag:['normal','normal','normal'],
         skills:['moon'],borrow:[4],lastBlack:3,threat:18};
       s.terrain.fill(null);
       s.bans.fill(null);
@@ -53,7 +56,7 @@ const Moments = (() => {
     }
     if (key==='trace') {
       // A seeded game under the original trace rules. No random modifiers.
-      let s={...G.adventure(63),rulesVersion:20,spirit:null};
+      let s={...opening(63),rulesVersion:20,spirit:null};
       for(const [i,type='normal'] of [[10,'anchor'],[4],[16,'anchor'],[22],[15],[29],[8],[1,'gold'],[17],[18]]) {
         s=G.play(s,i,s.bag.indexOf(type)).state;
         if(s.reward) s=G.upgrade(s,'spring');
@@ -69,7 +72,7 @@ const Moments = (() => {
       const bans=Array(64).fill(null), terrain=Array(64).fill(null);
       bans[2]=bans[38]='white'; bans[18]=bans[43]='black';
       terrain[8]=terrain[45]='gold'; terrain[9]='spring';
-      return {...G.adventure(1),demo:true,drill:key,rulesVersion:19,turn:73,w:8,h:8,
+      return {...opening(1),demo:true,drill:key,rulesVersion:19,turn:73,w:8,h:8,
         board,bans,terrain,stage:3,level:'expert',clears:13,lines:13,dry:9,revived:true,
         upgrades:['gold','gold'],bag:['normal','normal'],lastBlack:44,lastWhite:58,
         threat:42,rng:560318174,skills:['spring','revive','patience','land','heal'],
@@ -77,7 +80,7 @@ const Moments = (() => {
     }
     if (key==='link') {
       // Freeze the puzzle's opening at v1.7, including its skill choices.
-      let s={...G.adventure(90),rulesVersion:17};
+      let s={...opening(90),rulesVersion:17};
       const path=[[18,0],[17,0],[24,2],[31,2],[10,2],[38,1,'heal'],[30,0],[12,0],[6,0,'gold'],
         [17,0],[31,0],[3,1,'spring'],[17,0],[18,1],[16,2],[15,1],[30,1]];
       for(const [i,slot,choice] of path) {
@@ -88,13 +91,13 @@ const Moments = (() => {
     }
     if (key==='skills') {
       // Reuse the crossing puzzle with a fixed loadout. No hidden tile bonus.
-      const s={...G.adventure(15),...G.demo(),drill:key,score:0,clears:0,lines:0,skills:['echo','moon','cross']};
+      const s={...opening(15),...G.demo(),drill:key,score:0,clears:0,lines:0,skills:['echo','moon','cross']};
       s.terrain.fill(null);
       [s.bag[0],s.bag[1]]=[s.bag[1],s.bag[0]];
       return s;
     }
     const {seed,path} = drills[key];
-    let s={...G.adventure(seed),rulesVersion:19,spirit:null};
+    let s={...opening(seed),rulesVersion:19,spirit:null};
     for(const i of path) s=G.play(s,i,key==='tide' && i===15 ? 2 : 0).state;
     return {...s,demo:true,drill:key};
   }

@@ -105,13 +105,21 @@ const Bloom = (() => {
     const holds=stacked?skillHolds(steps,plan.skills):[];
     const first=steps.length-holds.length;
     const gather=holds.length?165:0;
-    let t=0,rank=0,duets=0,chainScale=1,heat=0;
+    let t=0,rank=0,duets=0,heat=0;
     for(const [k,step] of steps.entries()) {
-      if(k>first) t+=holds[k-first-1]*chainScale;
+      if(k>first) t+=holds[k-first-1];
       else if(k) t+=floor+(gaps[k]-floor)*scale;
       if(k===first) {
         const room=(epic?4350:rescue?4900:3950)-t-Math.max(hold,tail)-gather;
-        chainScale=Math.max(.25,Math.min(1,room/holds.reduce((a,b)=>a+b,0)));
+        const total=holds.reduce((a,b)=>a+b,0);
+        let chainScale=Math.max(.25,Math.min(1,room/total));
+        // A long run of bonuses can squeeze out the first skill's reading
+        // time. Take that time from the remaining beats, keeping the finale fixed.
+        if(holds.length>1 && room>350 && holds[0]*chainScale<350) {
+          chainScale=(total*chainScale-350)/(total-holds[0]);
+          holds[0]=350;
+        } else holds[0]*=chainScale;
+        for(let j=1;j<holds.length;j++) holds[j]*=chainScale;
       }
       const at=beat(t);
       items.push({...step,at});
@@ -128,7 +136,7 @@ const Bloom = (() => {
       cue.best=scene.ignite!=null;
       cues.push(cue);
     }
-    const final=t+(gather?holds.at(-1)*chainScale+gather:pause);
+    const final=t+(gather?holds.at(-1)+gather:pause);
     if(gather) scene.gather=beat(final-gather);
     items.push({kind:'final',at:beat(final)});
     cues.push({kind:'final',at:beat(final),tone:tier===5 || rare || best?'peak':tone,accent,speed,best,heat,gather:scene.gather});

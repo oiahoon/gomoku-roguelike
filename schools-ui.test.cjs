@@ -8,7 +8,7 @@ const pathUI=require('./paths-ui.js');
 const ui=UI.create(id=>id);
 
 function opening(n=6) {
-  let s=G.adventure(1);
+  let s=G.adventure(1,'plain',23);
   for(const token of UI.example.split('.').at(-1).match(/../g)) {
     if(s.turn===n) return s;
     s=R.step(s,parseInt(token,36));

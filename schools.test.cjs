@@ -50,7 +50,7 @@ function move(s,value,i=4) {
 }
 
 test('directed study occupies one legal journey or daily skill pick, even when offered normally',()=>{
-  assert.equal(G.rulesVersion,24);
+  assert.equal(G.rulesVersion,25);
   assert.deepEqual(C.list.map(t=>t.id),['gold','wood','tide','guard','star']);
   const s=prompt();
   assert(C.valid(s));
@@ -218,7 +218,7 @@ test('save validation rejects unknown schools, inconsistent study and out-of-ran
 test('seed 3 forms Star from normal picks, while old choices keep their exact score path',()=>{
   const {select}=require('./scripts/adventure.cjs');
   for(const legacy of [false,true]) {
-    let s=G.adventure(3);
+    let s=G.adventure(3,'plain',24);
     const picks=['edgewise','gold','slant','gold','echo'];
     while(s.turn<25) {
       const {s:before,move}=select(s,false);

@@ -11,8 +11,8 @@ function run(s,moves) {
   }
   return s;
 }
-const flight=()=>run(G.adventure(108),'D42 C52 C32 E53 F63 G7 +edgewise F52 D52 E52 G5 +gold C6 D6 E63 B6 F6 +root:risk C62 F6 C3 C42');
-const daily=()=>run(Festival.open(G.adventure(20261219),'2026-12-19'),'A12 B22 D42 E52');
+const flight=()=>run(G.adventure(108,'plain',24),'D42 C52 C32 E53 F63 G7 +edgewise F52 D52 E52 G5 +gold C6 D6 E63 B6 F6 +root:risk C62 F6 C3 C42');
+const daily=()=>run(Festival.open(G.adventure(20261219,'plain',24),'2026-12-19'),'A12 B22 D42 E52');
 
 function follow(s,h) {
   const start=h.fuse ? G.fuse(s,'lock') : s;

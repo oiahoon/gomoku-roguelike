@@ -50,7 +50,7 @@ test('relay lasts four placements, cannot itself be multiplied, rearmed or carri
   assert.equal(G.play({...a,rulesVersion:23},4).state.relayLeft,undefined);
 });
 test('an actual declined Greed survives replay, sharing and a full final score check',()=>{
-  const states=[G.adventure(24)];
+  const states=[G.adventure(24,'plain',24)];
   for(const [line,reward] of [['D3 E3 D4 D5 D2 D1','echo'],['D2 C1 F4 F2 F3 F6 F5','gold'],['G5 E2 F4','heal'],['D2 C2 B2','gold'],['D3 F3','greed'],['D7 D5 D6 D4']]){
     for(const point of line.split(' ')){
       let s=states.at(-1);
@@ -71,6 +71,6 @@ test('an actual declined Greed survives replay, sharing and a full final score c
     const t=G.play(s,move.i,move.slot).state;
     states.push(t.reward?upgrade(t,true):t);
   }
-  const moves=R.encode(JSON.parse(JSON.stringify(states)));
-  assert.equal(R.verify({board:'journey',seed:24,starter:'plain',moves}).score,states.at(-1).score);
+  const moves=R.encode(JSON.parse(JSON.stringify(states)),24);
+  assert.equal(R.verify({board:'journey',seed:24,starter:'plain',moves},24).score,states.at(-1).score);
 });

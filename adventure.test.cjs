@@ -84,7 +84,7 @@ test('stages count scoring turns, increase white difficulty and continue beyond 
 });
 
 test('the new supply cap changes only new journey stock, not existing draws or endless rewards', () => {
-  assert.equal(G.adventure(1).rulesVersion, 24);
+  assert.equal(G.adventure(1).rulesVersion, 25);
   for (const [clear, legacy] of [[10,5],[15,6],[21,7],[28,6]]) {
     const s = setup([], clear - 1);
     if(clear===28) Object.assign(s,{rulesVersion:23,stage:5});
@@ -485,14 +485,9 @@ test('sustain combinations resolve without runaway inventory and replay after ea
   }
 });
 
-for (const version of ['v1.10','v1.27','current']) test('seed 24 walkthrough interrupts C6 before a Greed clear and automatic expansion, '+version, () => {
-  const legacy=version==='v1.10', natural=version==='current';
-  let s = G.adventure(24);
-  if (version==='v1.27') s.rulesVersion=23;
-  if (legacy) {
-    s.rulesVersion=19;
-    delete s.spirit;
-  }
+for (const version of ['v1.10','v1.27','v1.31']) test('seed 24 walkthrough interrupts C6 before a Greed clear and automatic expansion, '+version, () => {
+  const legacy=version==='v1.10', natural=version==='v1.31';
+  let s = G.adventure(24, 'plain', legacy ? 19 : natural ? 24 : 23);
   for (const [coords, points, choice, trace=0, spirit=0, omen=0, wood=0] of [
     ['D3 E3 D4 D5 D2 D1', 200, 'echo'],
     ['D2 C1 F4 F2 F3 F6 F5', 600, 'gold'],

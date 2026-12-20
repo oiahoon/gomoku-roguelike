@@ -10,7 +10,7 @@ const n=Number(process.argv[2]||500), start=Number(process.argv[3]||1);
 assert(Number.isSafeInteger(n) && n>0 && Number.isSafeInteger(start) && start>=0);
 const results={};
 function run(seed,survival,version,tips,quick) {
-  let s={...G.adventure(seed),rulesVersion:version}, shortcut=0, hints=0;
+  let s=G.adventure(seed,'plain',version), shortcut=0, hints=0;
   while(!s.over) {
     assert(s.turn<300);
     const skip=quick && E.plan(s);

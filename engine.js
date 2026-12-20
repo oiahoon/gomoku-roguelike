@@ -16,6 +16,7 @@ const Game = (() => {
   const resources = Object.freeze(['heal', 'spring', 'revive', 'wind', 'land', 'patience', 'greed', 'cross']);
   const goals = [3, 6, 10, 15, 21];
   const routes = s => s.adventure && s.rulesVersion>=24 && !s.demo && !s.intro;
+  const spacedBag = s => routes(s) && s.rulesVersion >= 25;
   const endless = [23,26,35];
   const target = s => goals[s.stage] ?? (routes(s)
     ? endless[s.stage-5] ?? (35+(s.stage-7)*7)
@@ -66,7 +67,7 @@ const Game = (() => {
   const aiVersion = 3;
   // Saves before 1.4 lack this field. Keep the entire branch, including
   // undo and pending rewards, on its original economy.
-  const rulesVersion = 24;
+  const rulesVersion = 25;
   const current = s => s.adventure && s.rulesVersion >= 2;
   function create(seed = Date.now(), level = 'standard') {
     const s = {
@@ -100,7 +101,26 @@ const Game = (() => {
     }
   }
 
-  function adventure(seed, starter = 'plain') {
+  // Keep the shuffled order of the specials and the starter bonus. Space
+  // them through the bag without spending any of the board or offer RNG.
+  // Inclusive, zero-based slots. Leave a normal between draws, with a
+  // little more breathing room early in a plain opening.
+  const drawWindows = {
+    6: [[0,2], [6,8], [11,13], [15,16], [18,19], [21,23]],
+    7: [[0,0], [5,7], [9,10], [12,13], [15,16], [18,19], [21,23]],
+    8: [[0,0], [4,5], [7,8], [10,11], [13,14], [16,17], [19,20], [22,23]],
+  };
+  function deal(s) {
+    const specials = s.bag.filter(t => t !== 'normal');
+    const draft = {rng:s.seed ^ 0x9e3779b9};
+    s.bag.fill('normal');
+    for (const [i, type] of specials.entries()) {
+      const [first,last] = drawWindows[specials.length][i];
+      s.bag[first + Math.floor(random(draft) * (last - first + 1))] = type;
+    }
+  }
+
+  function adventure(seed, starter = 'plain', version = rulesVersion) {
     const s = create(seed, 'casual');
     if (!['gold', 'lock', 'anchor'].includes(starter)) starter = 'plain';
     if (starter !== 'plain') {
@@ -109,7 +129,8 @@ const Game = (() => {
       s.bag.unshift(starter);
       if (starter !== 'anchor') s.bag[s.bag.indexOf('normal', 9)] = starter;
     }
-    Object.assign(s, {adventure:true, starter, rulesVersion, stage:0, terrain:Array(49).fill(null),
+    if (version >= 25) deal(s);
+    Object.assign(s, {adventure:true, starter, rulesVersion:version, stage:0, terrain:Array(49).fill(null),
       streak:0, bestStreak:0,
       dry:0, windCount:0, revived:false, event:event()});
     replenish(s);
@@ -704,6 +725,21 @@ const Game = (() => {
     }
   }
 
+  // Count full, all-ordinary hands. Holding a special never earns another.
+  // Slot 2 has just entered the hand. Do not touch the two retained stones,
+  // pre-empt a near draw or stack this with a regular infusion.
+  function paceHand(s) {
+    if (s.bag.length < 3 || s.bag.slice(0,3).some(t => t !== 'normal')) {
+      s.ordinaryHands = 0;
+      return;
+    }
+    s.ordinaryHands = (s.ordinaryHands || 0) + 1;
+    if (s.turn < 20 || s.ordinaryHands < 5 || s.event.infused ||
+        s.bag.slice(3,5).some(t => t !== 'normal')) return;
+    s.bag[2] = 'lock';
+    s.ordinaryHands = 0;
+  }
+
   function play(state, i, slot = 0) {
     const black = preview(state, i, slot);
     if (!black) return null;
@@ -745,7 +781,14 @@ const Game = (() => {
       // hand when possible; a short bag puts the gold directly into play.
       const forge = black.effects.includes('forge');
       if (forge) s.bag.splice(3, 0, 'gold');
-      for (let k = forge ? 1 : 0; k < black.returned; k++) s.bag.push('normal');
+      // During the opening, mix refunds back into the reserve. Leave the
+      // visible hand, next four draws and any pending spirit in place.
+      const mix = spacedBag(s) && s.turn <= 22;
+      const first = Math.max(7, (s.spirit?.slot ?? -1) + 1);
+      for (let k = forge ? 1 : 0; k < black.returned; k++) {
+        if (mix) s.bag.splice(first + 4*k, 0, 'normal');
+        else s.bag.push('normal');
+      }
     }
     if (s.adventure) {
       stageReward(s, black);
@@ -777,6 +820,7 @@ const Game = (() => {
     if (s.omen) O.advance(s,black,white);
     const type = black.points && infusion(s,s.clears);
     if (type) infuse(s,type);
+    if (spacedBag(s) && !s.over) paceHand(s);
     let beforeExpand;
     // Resolve the existing forecast on the old board. Then grow the board,
     // even if it would otherwise be full, and only then forecast a new move.
@@ -889,6 +933,7 @@ const Game = (() => {
     bag.splice(a, 1);
     bag.unshift(type);
     const next={ ...s, bag, fused: true, fusions: (s.fusions ?? 0) + 1 };
+    if (spacedBag(s)) next.ordinaryHands = 0;
     S.fuse(next,a,b);
     return next;
   }
