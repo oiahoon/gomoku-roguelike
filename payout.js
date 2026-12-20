@@ -50,6 +50,7 @@ const Payout = (() => {
     out.push(...boons(b));
     const hit=school(b);
     if (hit) out.push(hit);
+    if(b.relayBonus===250) add('relay','传势',250,b.i);
     return out;
   }
   const names = {
@@ -129,7 +130,7 @@ const Payout = (() => {
       push('multiply',moon?'揽月借位':'借位',b.borrowFactor,moon?{i:b.i,skill:'moon'}:{i:b.i});
     }
     if (b.effects.includes('storm')) push('multiply','破釜',2,{i:b.i,skill:'storm'});
-    if (b.effects.includes('greed')) push('multiply','贪狼',2,{i:b.i,skill:'greed'});
+    if (b.effects.includes('greed')) push('multiply','贪狼',b.greedFactor===3?3:2,{i:b.i,skill:'greed'});
     if (b.streakBonus) push('bonus',b.streak+' 连击',b.streakBonus);
 
     for (const {label,value,...detail} of extras(b)) push('bonus',label,value,detail);

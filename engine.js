@@ -15,13 +15,20 @@ const Game = (() => {
   const journeyMilestones = C.milestones;
   const resources = Object.freeze(['heal', 'spring', 'revive', 'wind', 'land', 'patience', 'greed', 'cross']);
   const goals = [3, 6, 10, 15, 21];
-  const target = s => goals[s.stage] ?? (21 + (s.stage - goals.length + 1) * 7);
+  const routes = s => s.adventure && s.rulesVersion>=24 && !s.demo && !s.intro;
+  const endless = [23,26,35];
+  const target = s => goals[s.stage] ?? (routes(s)
+    ? endless[s.stage-5] ?? (35+(s.stage-7)*7)
+    : 21+(s.stage-4)*7);
+  const greedReady = s => routes(s) && s.skills.includes('greed') && s.greedStage!==s.stage;
   const lateGamePacing = s => s.adventure && s.rulesVersion >= 19 && !s.demo && !s.intro;
   function supply(s) {
-    if (s.stage >= goals.length) return Math.max(1, 11 - s.stage);
+    if (s.stage >= goals.length) return routes(s)
+      ? Math.min(4,Math.max(1,10-s.stage)) : Math.max(1,11-s.stage);
     return lateGamePacing(s) ? Math.min(4, s.stage + 3) : s.stage + 3;
   }
-  const decay = s => s.adventure ? Math.min(3, Math.max(0, s.stage - 3)) : 0;
+  // Recovery penalties follow clear counts independently of the new supply stops.
+  const decay = s => routes(s) ? (s.clears>=28?3:s.clears>=21?2:s.clears>=15?1:0) : s.adventure ? Math.min(3, Math.max(0, s.stage - 3)) : 0;
   // Only black placements advance the three-move window. Old saves start
   // their first chain on the next clear, without awarding retroactive points.
   function streakLeft(s) {
@@ -59,7 +66,7 @@ const Game = (() => {
   const aiVersion = 3;
   // Saves before 1.4 lack this field. Keep the entire branch, including
   // undo and pending rewards, on its original economy.
-  const rulesVersion = 23;
+  const rulesVersion = 24;
   const current = s => s.adventure && s.rulesVersion >= 2;
   function create(seed = Date.now(), level = 'standard') {
     const s = {
@@ -202,14 +209,18 @@ const Game = (() => {
     const patience = owned.includes('patience') && s.dry >= 6;
     const cross = owned.includes('cross') && (lines.length >= 2 || (current(s) && hits.length && streakLeft(s)>0));
     const crossBonus = cross ? (lines.length >= 2 ? 3 : 1) : 0;
-    const greed = owned.includes('greed');
-    const gross = hits.length ? Math.max(0, healed + tiles.spring +
-      (spring ? 1 : 0) + (patience ? 2 : 0) + crossBonus - Number(greed)) : 0;
+    const stock = hits.length ? Math.max(0, healed + tiles.spring +
+      (spring ? 1 : 0) + (patience ? 2 : 0) + crossBonus) : 0;
     // Deep endless play must eventually spend stones even with all economic
     // skills stacked. A clear that removes stones always costs at least one
     // after clear 28. Retained pieces consume board space and yield nothing.
     const penalty = decay(s);
-    const limit = penalty === 3 ? Math.max(0, removed.length - 1) : gross;
+    const limit = penalty === 3 ? Math.max(0, removed.length - 1) : stock;
+    // Only spend a charge when the player actually exchanges one returned stone.
+    const available = greedReady(s) && stock>penalty && stock-penalty<=limit;
+    const greed = routes(s) ? available && !s.holdGreed : owned.includes('greed');
+    const gross = Math.max(0, stock-Number(greed));
+    const greedFactor = greed ? (routes(s)?3:2) : 1;
     const returned = Math.min(limit, Math.max(0, gross - penalty));
     const gold = hits.some(j => piece(j) === 'gold');
     const opened = hits.length > 0 && s.borrow.includes(i);
@@ -252,7 +263,7 @@ const Game = (() => {
     const left = streakLeft(s);
     const streak = s.adventure && hits.length ? (left ? s.streak + 1 : 1) : left > 1 ? s.streak : 0;
     const extra = hits.length ? streakBonus(s) : 0;
-    const points = (lines.length * 100 + flat) * (gold ? 2 : 1) * borrowFactor * (greed ? 2 : 1) *
+    const points = (lines.length * 100 + flat) * (gold ? 2 : 1) * borrowFactor * greedFactor *
       (effects.includes('storm') ? 2 : 1) + extra;
     // Resolve black's clear first. Only a surviving lock interrupts the
     // announced move. An ordinary stone left on that point forces a replan.
@@ -263,6 +274,7 @@ const Game = (() => {
     const b = { i, type, lines, length, removed, returned, net: returned - 1, points, gold,
       borrow, strict, borrowFactor, stops, diverts, flat, pivotBonus, link, linkBonus, effects, tiles, decay:gross - returned,
       streak, streakBonus:extra, crossBonus, healBonus:healed - ordinary };
+    if (available) b.greedFactor=greedFactor;
     if (points && s.adventure && s.rulesVersion>=20) {
       Object.assign(b,A.preview(s,b),S.preview(s,b,slot),O.preview(s,b));
       b.extra = b.traceBonus + b.duetBonus + b.spiritBonus + b.omenBonus;
@@ -276,6 +288,10 @@ const Game = (() => {
           b.schoolHit=hit;
           b.extra+=hit.value;
         }
+      }
+      if (routes(s) && s.relayLeft>0 && (s.relays||0)<2) {
+        b.relayBonus=250;
+        b.extra+=b.relayBonus;
       }
       b.points += b.extra;
     }
@@ -700,6 +716,18 @@ const Game = (() => {
     }
     if (s.adventure || black.lines.length) s.triggers = {...state.triggers};
     s.turn++;
+    if (routes(state)) {
+      if (black.greedFactor===3) s.greedStage=state.stage;
+      if (black.greedFactor===1) s.heldAt=s.turn;
+      if (black.greedFactor) delete s.holdGreed;
+      // Cashing in and arming are mutually exclusive, even on a new duet.
+      if (black.relayBonus) {
+        s.relays=(state.relays||0)+1;
+        s.relayLeft=0;
+      } else if ((black.schoolHit || black.duets?.length) && (s.relays||0)<2) {
+        s.relayLeft=4;
+      } else if (state.relayLeft) s.relayLeft--;
+    }
     s.bag.splice(slot, 1);
     s.board[i] = black.type;
     if (black.lines.length) {
@@ -725,7 +753,7 @@ const Game = (() => {
         if (black.points) {
           // Each mark can pay once. Only the newest scoring move is stored.
           s.trace = {lines:black.lines.map(l=>l.slice()),left:4,
-            points:black.points-black.traceBonus-(black.schoolHit?.value??0)};
+            points:black.points-(black.relayBonus||0)-black.traceBonus-(black.schoolHit?.value??0)};
           s.echoes = (state.echoes || []).filter(j=>!black.lines.some(l=>l.includes(j)));
           if (black.effects.includes('echo')) s.echoes.push(i);
           for (const id of black.duets) s.triggers[id]=(s.triggers[id]||0)+1;
@@ -908,7 +936,7 @@ const Game = (() => {
     return s;
   }
 
-  return Object.freeze({ same, rival, aiVersion, rulesVersion, infusion, create, demo, adventure, blocked, legal, threatLines, preview, play, upgrade,
+  return Object.freeze({ same, rival, aiVersion, rulesVersion, routes, greedReady, infusion, create, demo, adventure, blocked, legal, threatLines, preview, play, upgrade,
     levels, milestones, skills, bonuses, offers, fuse, target, supply, decay, streakLeft, streakBonus,
     canExpand, resources, journeyMilestones });
 })();

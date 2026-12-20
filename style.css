@@ -550,3 +550,28 @@ dialog .unlock{color:#ffdc95;margin:4px 0;font-weight:600}
 .mixer label{display:grid;grid-template-columns:auto 1fr 3em;align-items:center;gap:12px;font-size:15px;color:#ffe7bd;min-height:36px}
 .mixer input{accent-color:var(--gold);min-width:0;width:100%;margin:0;height:32px;cursor:pointer}
 .mixer output{text-align:right;color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
+
+/* Keep the optional wager and four-move window beside the hand. */
+#tactics:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 6px;font-size:13px}
+#greedToggle{font:inherit;min-height:34px;padding:4px 9px;border:1px solid #e8c48173;border-radius:6px;background:#102b2b;color:#ffe0ac}
+#greedToggle[aria-pressed=true]{color:#ffdfae;background:#563720;border-color:#ffbd78}
+#greedToggle:enabled::before{content:'○ ';font-weight:bold}
+#greedToggle[aria-pressed=true]::before{content:'✓ '}
+#greedToggle:disabled{opacity:.8}
+#relay{margin-left:auto;color:#91f0d3;font-weight:600}
+@media(max-width:370px){#tactics:not([hidden]){font-size:12px}#greedToggle{padding-inline:5px}}
+@media(max-width:860px) and (max-height:745px){
+  .journey:has(#tactics:not([hidden])) #power{margin-block:1px 3px}
+  .journey:has(#tactics:not([hidden])) .notice{min-height:46px;padding-block:0}
+  .journey:has(#tactics:not([hidden])) #info{font-size:13px;line-height:1.25;margin-top:1px}
+  .journey:has(#tactics:not([hidden])) .legend{margin-top:8px}
+}
+@media(max-width:860px) and (max-height:745px){
+  .journey #tray:has(#greedToggle:not([hidden])):has(#relay[hidden]){
+    display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;align-items:center
+  }
+  .journey #tray:has(#greedToggle:not([hidden])):has(#relay[hidden]) #power{
+    grid-row:1;grid-column:2;font-size:12px;line-height:1.25;text-wrap:balance
+  }
+  .journey #tray:has(#greedToggle:not([hidden])):has(#relay[hidden]) #hand{grid-column:1/-1;margin-bottom:5px}
+}

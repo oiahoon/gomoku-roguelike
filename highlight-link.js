@@ -31,12 +31,13 @@ const HighlightLink = (() => {
   function decode(token) {
     if (typeof token!=='string' || token.length>version.length+11+2*R.maxActions) return null;
     const parts=token.split('.');
-    if (parts.length!==4 || parts[0]!==version || !/^[0-3f]$/.test(parts[1])) return null;
+    if (parts.length!==4 || ![version,'n'].includes(parts[0]) || !/^[0-3f]$/.test(parts[1])) return null;
     const [,starter,opening,moves]=parts, seed=parseInt(opening,36);
     if (!Number.isInteger(seed) || seed<0 || seed>0xffffffff || seed.toString(36)!==opening ||
         !moves || moves.length%2 || moves.length>2*R.maxActions || /[^0-9a-z]/.test(moves)) return null;
     try {
       let before=G.adventure(seed,starters[starter]);
+      if(parts[0]==='n') before.rulesVersion=23;
       if (starter==='f') {
         const date=String(seed).replace(/^(20\d\d)(\d\d)(\d\d)$/,'$1-$2-$3');
         if (!F.rule(date)) return null;
@@ -50,7 +51,7 @@ const HighlightLink = (() => {
           // The last action must itself be a legal, canonical scoring
           // placement. Rebuild its full receipt for the shared animation.
           if (next.score<=before.score) return null;
-          const move=G.play(before,Math.floor(code/3),code%3);
+          const move=R.placement(before,code);
           return move?.black.points ? {before,move} : null;
         }
         before=next;

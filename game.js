@@ -107,12 +107,12 @@
       return;
     }
     const target = Game.target(s);
-    const previous = [0,3,6,10,15,21][s.stage] ?? (target-7);
+    const previous = s.stage ? Game.target({...s,stage:s.stage-1}) : 0;
     const fraction = Math.max(0,Math.min(1,(s.clears-previous)/(target-previous)));
     const decay = Game.decay(s);
     $('route').innerHTML = `<span class="summit">${icon('mountain')}${Campaign.stage(s.stage)}</span>
       <span class="progress"><span style="width:${100*fraction}%"></span></span>
-      <span class="pace">${s.clears}/${target} · 补 ${Game.supply(s)} 颗</span><i class="inspect"></i>`;
+      <span class="pace">${Game.routes(s)&&s.stage>=5?'再连五 '+(target-s.clears)+' 次':s.clears+'/'+target} · 补 ${Game.supply(s)} 颗</span><i class="inspect"></i>`;
     $('route').setAttribute('aria-label',`${Campaign.stage(s.stage)}，连五 ${s.clears} / ${target} 次，补给 ${Game.supply(s)} 颗，查看历程`);
     const left = !s.over && Game.streakLeft(s);
     const style=rivalName(s);
@@ -367,7 +367,7 @@
   function keyGains(p) {
     const school=Payout.school(p);
     const highlights=[
-      p.gold && '翻倍棋',p.borrowFactor>1 && '借位 ×'+p.borrowFactor,
+      p.relayBonus && '传势 +250',p.gold && '翻倍棋',p.borrowFactor>1 && '借位 ×'+p.borrowFactor,
       school?.label,p.lines.length>1 && p.lines.length+' 线',
       p.effects.includes('storm') && '破釜',p.effects.includes('greed') && '贪狼',
       p.tiles.gold>0 && '金脉',p.effects.includes('echo') && '留子',p.streakBonus && p.streak+' 连击'
@@ -378,9 +378,10 @@
   function breakdown(p) {
     const lineScore = (p.count ?? p.lines.length) * 100;
     const base = p.flat ? `(${lineScore} + ${p.flat})` : String(lineScore);
-    return [base, p.gold && '×2 翻倍', p.borrowFactor > 1 && '×'+p.borrowFactor+' 借位',p.effects.includes('storm') && '×2 破釜',p.effects.includes('greed') && '×2 贪狼', p.streakBonus && '+ '+Number(p.streakBonus)+' 连击',echoText(p)].filter(Boolean).join(' ');
+    return [base, p.gold && '×2 翻倍', p.borrowFactor > 1 && '×'+p.borrowFactor+' 借位',p.effects.includes('storm') && '×2 破釜',p.effects.includes('greed') && '×'+(p.greedFactor===3?3:2)+' 贪狼', p.streakBonus && '+ '+Number(p.streakBonus)+' 连击',echoText(p)].filter(Boolean).join(' ');
   }
   function describeSkill(id) {
+    if (id==='greed' && Game.routes(s)) return '每境一次，少回收 1 颗，本手倍率 ×3。默认开启，可点手牌上方的贪狼保留。过境恢复，不累积。';
     if (updatedRun() && id==='heal') return '移走的黑棋按 75% 回收，向下取整。'+
       (s.triggers?.heal ? '首次加成已用。' : '若尚未触发，移走 5 颗按返 4 颗计算。');
     if (updatedRun() && id==='cross') return '单线连击多回收 1 颗，多线连五多回收 3 颗。两者取高。';
@@ -949,7 +950,30 @@
     }
     strip.classList.toggle('dense',count>4);
   }
+  function tactics() {
+    const button=$('greedToggle'), relay=$('relay');
+    const live=Game.routes(s) && !s.over;
+    const ready=Game.greedReady(s);
+    button.hidden=!(live && own('greed'));
+    button.disabled=busy || s.reward || !ready;
+    button.setAttribute('aria-pressed',String(!!ready && !s.holdGreed));
+    button.textContent=!ready?'贪狼 · 过境恢复':s.holdGreed?'贪狼 · 已保留':'贪狼 ×3 · 少返 1';
+    button.title=!ready?'过境后恢复':s.holdGreed?'点击开启贪狼':'点击保留，这次连五不发动';
+    relay.hidden=!(live && s.relayLeft);
+    relay.textContent=relay.hidden?'':'传势 · '+s.relayLeft+' 手内连五 +250';
+    $('tactics').hidden=button.hidden && relay.hidden;
+  }
+  $('greedToggle').onclick=()=>{
+    if(busy || mode || s.reward || s.over || !Game.greedReady(s)) return;
+    const armed=pendingAt;
+    s={...s,holdGreed:!s.holdGreed};
+    states[states.length-1]=s;
+    persist(); clearHover(); stats(); status();
+    if(armed!==null) showPreview(armed,true);
+    else phase(s.holdGreed?'已保留贪狼':'已开启贪狼 ×3',s.holdGreed?'下一次可发动时跳过，随后自动开启。':'连五少返 1 颗，过境恢复。','spark');
+  };
   function stats(record=high(s)) {
+    tactics();
     legend();
     logbook();
     $('score').textContent = s.score.toLocaleString('en-US');
@@ -1070,6 +1094,10 @@
     if (arm) {pendingAt = i;cell(i).classList.add('armed')}
     if (s.drill==='peak' && showHints && i===drillTarget() && s.turn===4 && p.type==='gold')
       info='先让白棋在 E2 连五，下一手借 E3 反击。';
+    if (p.greedFactor && s.bag.length>1) {
+      const alt=Game.preview({...s,holdGreed:!s.holdGreed},i,slot);
+      info=(s.holdGreed?'发动贪狼':'保留贪狼')+'可得 '+fmt(alt.points)+' 分 · 返 '+alt.returned+' 颗'+(p.relayBonus?' · 含传势':'');
+    }
     const preview = p.points ? `+${fmt(p.points)} 分 · 返 ${p.returned} 颗` : setup ? '借位铺垫' : shape ? shapeTitle[shape.kind] : names[p.type];
     phase(coord(i) + ' · ' + preview + (arm ? ' · 再点落子' : ''), info,p.points ? 'spark' : 'black');
   }
@@ -1193,7 +1221,7 @@
     const peak=!s.demo && !s.intro && b.points ? career.best(Journey.mode(s))?.peak : 0;
     const newPeak=!!peak && b.points>Math.max(peak,s.peak||0);
     if (b.points) {
-      next.receipt = {turn:next.turn, i, slot, boons:b.boons, schoolHit:b.schoolHit, traceBonus:b.traceBonus,traceHit:b.traceHit,duets:b.duets,
+      next.receipt = {turn:next.turn, i, slot, greedFactor:b.greedFactor, relayBonus:b.relayBonus, boons:b.boons, schoolHit:b.schoolHit, traceBonus:b.traceBonus,traceHit:b.traceHit,duets:b.duets,
         spiritBonus:b.spiritBonus,spiritHit:b.spiritHit,omenBonus:b.omenBonus,omenHit:b.omenHit,extra:b.extra, w:s.w, count:b.lines.length, flat:b.flat, pivotBonus:b.pivotBonus, link:b.link, linkBonus:b.linkBonus, points:b.points,
         gold:b.gold, borrowFactor:b.borrowFactor, effects:b.effects, streakBonus:b.streakBonus,returned:b.returned,tiles:b.tiles,decay:b.decay};
     } else delete next.receipt;
@@ -1716,7 +1744,7 @@
       ${opponent?'<p class="opponent"><strong>白棋 · '+opponent[0]+' · '+levels[s.level][0]+'</strong>　'+opponent[1]+'</p>':''}
       <ol class="route-list"><li><span>境界</span><span>连五</span><span>补给</span><span>白棋</span></li>${rows}</ol>
       ${opponent?'<p>对手每过一境按攻势、截路、稳守轮换。听泉起升至标准，登峰起为高手。</p>':''}
-      <p>下一次补给在第 ${Game.target(s)} 次连五，额外获得 ${Game.supply(s)} 颗。进入无尽后，每 7 次连五补给一次。累计连五 15、21、28 次后，每次回收分别减少 1、2、3 颗。</p>
+      <p>下一次补给在第 ${Game.target(s)} 次连五，额外获得 ${Game.supply(s)} 颗。${Game.routes(s)?'进入无尽后，累计连五 23、26、35 次获得补给，之后每 7 次补给一次。':'进入无尽后，每 7 次连五补给一次。'}累计连五 15、21、28 次后，每次回收分别减少 1、2、3 颗。</p>
       <p>每次过境都会补充金脉与泉眼。连五经过金脉，基础分加 100，经过泉眼多拿 1 颗。每处用一次，白棋不消耗。</p>`+
       supplyPlan()+opponentNote()+row(action('share','分享战绩'),action('back','继续本局',true)),{share:shareDialog,back:close});
   }
@@ -2239,6 +2267,8 @@
     </details>
     <p><strong>连击</strong>　冒险和每日同盘中，连五后 3 手内再连五，额外加 25 分。保持连击，加分升为 50、75、100，此后每次加 100。最后计入，不参与翻倍。炼棋、选诀、白棋应手不消耗连击机会。</p>
     <p><strong>金脉与泉眼</strong>　黑棋连五经过金脉，每处加 100 基础分，经过泉眼，每处多回收 1 颗。触发后消失，过境会补充。白棋不消耗地形。</p>
+    <p><strong>贪狼</strong>　新冒险中每境可用一次，少回收 1 颗，倍率 ×3。点贪狼可保留这次机会。无棋可扣时不会消耗，过境恢复。</p>
+    <p><strong>传势</strong>　新冒险中触发流派绝学或棋诀共鸣后，4 手内再次连五加 250 分。每局最多两次，加分的这一手不再开启传势。</p>
     <p><strong>回收衰减</strong>　冒险到达 15、21、28 次连五后，从下一手起回收分别减少 1、2、3 颗，最低为零。连五 28 次后，每手回收还会限制在实际移除数减一以内。过境补给不受影响。</p>
     <p><strong>棋袋</strong>　冒险单局连五 1、3、6 次，分别解锁流光、守势和长青。每日同盘按北京时间换盘，大家面对相同的奇局规则。点境界进度可重看开局提示。</p>
     </details><details class="manual"><summary>排行、复盘与白棋难度</summary>

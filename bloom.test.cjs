@@ -183,8 +183,8 @@ test('a four-way clear fits the playback cap even with many returns or no remova
   assert(move.black.returned>10 && move.black.points>=2000);
   const clock = inspect({before,move});
   assert.equal(clock.tier,5);
-  assert.match(clock.title,/天元/);
-  assert(clock.stacked && clock.duration<=3950);
+  assert.match(clock.title,/万象归一/);
+  assert(clock.stacked && clock.duration<=4350);
   assert.equal(clock.items.filter(e=>e.i===24 && e.kind==='stone').length,4);
 
   before.skills = [];

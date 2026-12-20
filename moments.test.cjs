@@ -117,8 +117,8 @@ for (const legacy of [true,false]) test('streak and duet points apply once after
     assert.deepEqual(black.duets,['wager']);
     assert.equal(black.duetBonus,180);
   }
-  assert.deepEqual([info.base,info.multiplier,info.bonus,info.total],[200,24,legacy?100:280,legacy?4900:5080]);
-  assert.deepEqual(info.sources,['翻倍 ×2','借位 ×3','破釜 ×2','贪狼 ×2']);
+  assert.deepEqual([info.base,info.multiplier,info.bonus,info.total],[200,legacy?24:36,legacy?100:280,legacy?4900:7480]);
+  assert.deepEqual(info.sources,['翻倍 ×2','借位 ×3','破釜 ×2',legacy?'贪狼 ×2':'贪狼 ×3']);
   assert.equal(info.rescued,true);
   assert.equal(info.tone,'peak');
 });

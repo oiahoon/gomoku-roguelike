@@ -40,13 +40,17 @@ function move(s,value,i=4) {
   assert.equal(t.school.bonus,s.school.bonus+value);
   assert.equal(t.score,s.score+b.points);
   assert.equal(t.peak,Math.max(s.peak,b.points));
+  if (value && G.routes(s) && !b.relayBonus && (s.relays||0)<2) {
+    assert.equal(t.relayLeft,4);
+    control.state.relayLeft=4;
+  }
   assert.deepEqual({...t,school:undefined,score:0,peak:0},{...control.state,school:undefined,score:0,peak:0});
   assert(C.valid(JSON.parse(JSON.stringify(t))));
   return t;
 }
 
 test('directed study occupies one legal journey or daily skill pick, even when offered normally',()=>{
-  assert.equal(G.rulesVersion,23);
+  assert.equal(G.rulesVersion,24);
   assert.deepEqual(C.list.map(t=>t.id),['gold','wood','tide','guard','star']);
   const s=prompt();
   assert(C.valid(s));

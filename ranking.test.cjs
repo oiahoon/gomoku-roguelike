@@ -367,12 +367,12 @@ test('weekly RPC only exposes participation dates to the matching browser',async
 test('first festival day replays the shared opening and cannot transfer its gains to the main board',async()=>{
   const now=Date.parse('2026-12-18T16:00:00Z');
   const {request,calls}=fixture({now});
-  const game={...daily,board:'2026-12-19',seed:20261219,score:3530,
+  const game={...daily,board:'2026-12-19',seed:20261219,score:4030,
     moves:'202o1c3c416u212o2l1f363r6x1c3c416u1k2i0i2o2n2u2r6x1c2o3c0p6u1d1g2m0v1v0d1s141p36303r2u3f'};
   const res=await request(game);
   assert.equal(res.status,200);
   assert.equal(res.body.mine.turn,39);
-  assert.equal(res.body.mine.score,3530);
+  assert.equal(res.body.mine.score,4030);
   const forged=await request({...game,board:'journey',daily:game.board});
   assert.equal(forged.status,422);
   assert.equal(calls.filter(c=>c.url.endsWith('/yijing_rank_v2')).length,1);

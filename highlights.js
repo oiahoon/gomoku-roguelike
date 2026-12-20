@@ -64,7 +64,7 @@ const Highlights = (() => {
     // Stepped reveal fits in the existing audio beat. Keep the combined
     // multiplier for short, motion-reduced and very busy receipts.
     const factors = [black.gold && 2, black.borrowFactor>1 && black.borrowFactor,
-      black.effects?.includes('storm') && 2, black.effects?.includes('greed') && 2].filter(Boolean);
+      black.effects?.includes('storm') && 2, black.effects?.includes('greed') && (black.greedFactor||2)].filter(Boolean);
     const split = !quick && !reduce && factors.length<=3 &&
       factors.reduce((n,f)=>n*f,1)===points.multiplier;
     const parts = split ? factors : points.multiplier>1 ? [points.multiplier] : [];

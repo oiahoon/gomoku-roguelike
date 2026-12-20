@@ -114,7 +114,7 @@ const Moments = (() => {
   function explain(b, before, after) {
     if(!b?.points) return null;
     const sources = [b.gold && '翻倍 ×2', b.borrowFactor>1 && '借位 ×'+b.borrowFactor,
-      b.effects.includes('storm') && '破釜 ×2',b.effects.includes('greed') && '贪狼 ×2'].filter(Boolean);
+      b.effects.includes('storm') && '破釜 ×2',b.effects.includes('greed') && '贪狼 ×'+(b.greedFactor||2)].filter(Boolean);
     const base=b.lines.length*100+b.flat, bonus=b.streakBonus+(b.extra||0);
     // Use the engine's final total. The streak is paid after all multipliers.
     const multiplier=(b.points-bonus)/base;

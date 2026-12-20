@@ -79,10 +79,10 @@ test('fixed additions use pre-expansion coordinates and a streak follows all fou
   const p = check(s,move);
   assert.deepEqual(p.steps.filter(e=>e.kind==='add').map(e=>[e.i,e.value]),
     [[0,100],[1,100],[0,90],[0,80],[2,140],[0,100]]);
-  assert.deepEqual(p.steps.slice(-6).map(e=>e.value),[2,3,2,2,50,180]);
+  assert.deepEqual(p.steps.slice(-6).map(e=>e.value),[2,3,2,3,50,180]);
   assert.equal(p.base,710);
-  assert.equal(p.multiplier,24);
-  assert.equal(p.total,17270);
+  assert.equal(p.multiplier,36);
+  assert.equal(p.total,25790);
   assert.equal(p.greed,1);
   assert.equal(p.returned,1);
 });
@@ -105,8 +105,8 @@ test('recovery respects old heal, forge conversion, first heal, terrain, decay a
   s.terrain[1]='spring';
   const limited = check(s,G.play(s,4));
   assert.equal(limited.returned,4);
-  assert.equal(limited.decay,4);
-  assert.equal(limited.greed,1);
+  assert.equal(limited.decay,5);
+  assert.equal(limited.greed,0);
   s.board.fill('anchor',0,4);
   s.bag=['anchor'];
   const zero = check(s,G.play(s,4));

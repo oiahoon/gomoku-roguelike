@@ -61,8 +61,8 @@ test('starters share a seeded board and trade ordinary stones for one extra anch
 });
 
 test('stages count scoring turns, increase white difficulty and continue beyond the fifth goal', () => {
-  const stages = [3, 6, 10, 15, 21, 28, 35, 42];
-  const grants = [3, 4, 4, 4, 4, 6, 5, 4];
+  const stages = [3, 6, 10, 15, 21, 23, 26, 35, 42];
+  const grants = [3, 4, 4, 4, 4, 4, 4, 3, 2];
   for (let n = 1; n <= 42; n++) {
     const s = setup([], n - 1);
     const goal = stages[s.stage];
@@ -84,9 +84,10 @@ test('stages count scoring turns, increase white difficulty and continue beyond 
 });
 
 test('the new supply cap changes only new journey stock, not existing draws or endless rewards', () => {
-  assert.equal(G.adventure(1).rulesVersion, 23);
+  assert.equal(G.adventure(1).rulesVersion, 24);
   for (const [clear, legacy] of [[10,5],[15,6],[21,7],[28,6]]) {
     const s = setup([], clear - 1);
+    if(clear===28) Object.assign(s,{rulesVersion:23,stage:5});
     s.bag = ['normal', 'gold', 'anchor', 'normal', 'lock'];
     put(s, 'A1 B1 C1 D1');
     const amount = clear === 28 ? 6 : 4;
@@ -199,7 +200,7 @@ test('revival is a one-time emergency supply, not a way out of a full board', ()
   assert.equal(move(stuck, 'A1').state.over, 'stuck');
 });
 
-test('heal counts actual removals, greed doubles once and cannot make a negative return', () => {
+test('heal counts actual removals, greed triples once and cannot make a negative return', () => {
   const s = setup(['heal', 'greed', 'forge', 'storm']);
   put(s, 'A1 B1 C1 D1');
   put(s, 'B1', 'anchor');
@@ -208,7 +209,7 @@ test('heal counts actual removals, greed doubles once and cannot make a negative
   const {state:u, black} = move(s, 'E1');
   assert.deepEqual(black.duets, ['wager']);
   assert.equal(black.duetBonus,180);
-  assert.equal(black.points, 100 * 2 * 2 * 2 + 180);
+  assert.equal(black.points, 100 * 2 * 2 * 3 + 180);
   assert.equal(black.removed.length, 4);
   assert.equal(black.returned, 2);
   assert.deepEqual(u.bag, ['normal', 'gold', 'normal']);
@@ -484,9 +485,10 @@ test('sustain combinations resolve without runaway inventory and replay after ea
   }
 });
 
-for (const version of ['v1.10','v1.27','current']) test('seed 24 walkthrough interrupts C6 before a 1,200-point clear and automatic expansion, '+version, () => {
+for (const version of ['v1.10','v1.27','current']) test('seed 24 walkthrough interrupts C6 before a Greed clear and automatic expansion, '+version, () => {
   const legacy=version==='v1.10', natural=version==='current';
   let s = G.adventure(24);
+  if (version==='v1.27') s.rulesVersion=23;
   if (legacy) {
     s.rulesVersion=19;
     delete s.spirit;
@@ -497,7 +499,7 @@ for (const version of ['v1.10','v1.27','current']) test('seed 24 walkthrough int
     ['G5 E2 F4', 625, 'heal',500,210],
     ['D2 C2 B2', 650, 'gold',300,0,0,90],
     ['D3 F3', 275, 'greed',300,0,75,90],
-    ['D7 D5 D6 D4', 1200, null],
+    ['D7 D5 D6 D4', natural?1800:1200, null],
   ]) {
     const before = s.score;
     for (const coord of coords.split(' ')) {
@@ -517,11 +519,11 @@ for (const version of ['v1.10','v1.27','current']) test('seed 24 walkthrough int
         assert.equal(s.threat, at(s, 'C1'));
       }
     }
-    assert.equal(s.score - before, points + (legacy ? 0 : trace+spirit+omen) + (natural?wood:0));
+    assert.equal(s.score - before, points + (legacy ? 0 : trace+spirit+omen) + (natural?wood+(s.turn===21?250:0):0));
     if (choice) s = G.upgrade(copy(s),choice,undefined,version==='v1.27'?false:undefined);
   }
   assert.deepEqual([s.turn,s.score,s.peak,s.clears,s.bag.length,s.w,s.h,s.level],
-    [25,legacy?3550:natural?5115:4935,legacy?1200:1335,6,14,8,7,'standard']);
+    [25,legacy?3550:natural?5965:4935,legacy?1200:natural?1800:1335,6,14,8,7,'standard']);
   assert.equal(s.bestStreak, 4);
   assert.equal(s.replyAt, at(s, 'C1'));
 });

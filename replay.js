@@ -49,14 +49,18 @@ const Replay = (() => {
     const next=G.upgrade(s,skill,target);
     return next?.school?.at===s.turn ? null : next;
   }
+  // A held Greed is encoded only on the eligible scoring placement.
+  const HOLD=900;
+  function placement(s,code) {
+    const hold=code>=HOLD;
+    const n=hold?code-HOLD:code, slot=n%3;
+    if (n<0 || n>=FUSE || s.turn>=maxTurns || (slot && G.same(s,slot,slot-1))) return null;
+    const move=G.play(hold?{...s,holdGreed:true}:s,Math.floor(n/3),slot);
+    return hold && move?.black.greedFactor!==1 ? null : move;
+  }
   function step(s, code) {
     if (s.over || !Number.isInteger(code) || code < 0) return null;
-    if (code < FUSE) {
-      const slot = code % 3;
-      // Consecutive identical stones have only one canonical input.
-      if (s.turn >= maxTurns || (slot && G.same(s,slot,slot-1))) return null;
-      return G.play(s, Math.floor(code / 3), slot)?.state;
-    }
+    if (code < FUSE || code>=HOLD) return placement(s,code)?.state ?? null;
     if (code < SKILL) return G.fuse(s, fusions[code - FUSE]);
     if (!s.reward) return null;
     if (code < GOLD) return ordinary(s,G.offers(s)[code-SKILL]);
@@ -102,7 +106,7 @@ const Replay = (() => {
   const arrays = ['board','bag','skills','upgrades','terrain','bans','borrow'];
   // Two ordinary stones can differ by spirit identity. Validate the
   // complete state so choosing the wrong slot cannot silently change a replay.
-  const layers = ['trace','echoes','spirit','omen'];
+  const layers = ['trace','echoes','spirit','omen','greedStage','heldAt','relayLeft','relays'];
   function matches(s, saved) {
     return s && saved?.adventure && JSON.stringify(s.path)===JSON.stringify(saved.path) &&
       JSON.stringify(s.school)===JSON.stringify(saved.school) &&
@@ -161,9 +165,11 @@ const Replay = (() => {
     const point = saved.score === s.score ? saved.lastBlack : saved.receipt?.i;
     const points = Number.isInteger(point) ? [point] : s.board.keys();
     for (const i of points) for (let slot = 0; slot < 3; slot++) {
-      const code = i*3 + slot;
-      if (code < 0 || code >= FUSE || G.preview(s,i,slot)?.points !== saved.score-s.score) continue;
-      let next = step(s,code);
+      const code = i*3 + slot + (saved.heldAt===saved.turn ? HOLD : 0);
+      if (i<0 || i>=81 || G.preview(saved.heldAt===saved.turn ? {...s,holdGreed:true} : s,i,slot)?.points!==saved.score-s.score) continue;
+      const move=placement(s,code);
+      if (!move || move.black.points!==saved.score-s.score) continue;
+      let next=move.state;
       let text = token(code);
       if (next?.reward && !saved.reward) {
         const action = rewardCode(next,saved);
@@ -189,6 +195,6 @@ const Replay = (() => {
     if (moves.length > 2*maxActions) throw Error('Replay too long');
     return moves;
   }
-  return Object.freeze({encode,verify,step,isReward,maxTurns,maxActions});
+  return Object.freeze({encode,verify,step,placement,isReward,maxTurns,maxActions});
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Replay;

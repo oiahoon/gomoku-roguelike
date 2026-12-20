@@ -36,7 +36,7 @@ const SkillFX = (() => {
     // show the activation, and let the main total report actual recovery.
     const addition={spring:1,patience:2,cross:b.crossBonus ?? 3,heal:b.healBonus}[id];
     if (addition) return b.decay || b.returned<addition ? '回收' : '+'+addition+'颗';
-    return {moon:'×'+Number(b.borrowFactor),storm:'×2',greed:'×2',wind:'免扣',
+    return {moon:'×'+Number(b.borrowFactor),storm:'×2',greed:'×'+(b.greedFactor||2),wind:'免扣',
       forge:'转金',heal:'75%',land:'+'+Number(e.land)+'颗',revive:'+'+Number(e.revive)+'颗'}[id];
   }
 

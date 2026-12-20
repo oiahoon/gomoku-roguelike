@@ -1,8 +1,9 @@
 // Newest first. Version links, the dialog and cache-key checks share this entry.
 const Updates = (() => {
   'use strict';
-  const version = '1.30.2';
+  const version = '1.31.0';
   const past = [
+    ['1.30.2','高分结算','分数越高，火焰越旺。超过本局单手纪录时，火翼展开。'],
     ['1.30.1','多诀齐发','多枚棋诀依次显示加成，前两诀放慢，随后逐拍加速。实战可跳过多诀结算。'],
     ['1.30.0','连五迭奏','连线、发动棋诀和回收余子逐个加速弹跳，单手突破本局最高分时展开火翼。'],
     ['1.29.3','山海六境','六境配乐随境界切换，支持提前加载和本机缓存。玩法中可分别调节音乐和 8-bit 音效。'],
@@ -41,10 +42,10 @@ const Updates = (() => {
     const history=past.map(([v,title,detail])=>
       '<div><b>v'+v+'　'+title+'</b><p>'+detail+'</p></div>').join('');
     return '<section class="release"><div class="release-head"><b>v'+version+'</b>当前版本</div>'+
-      '<h3>高分结算</h3><p>这一手分数越高，数字弹得越高，火焰越旺，低音也越饱满。</p></section>'+
-      '<div class="changes"><p><strong>逐拍升温</strong>　点「看万分合鸣」，看棋诀接连翻倍，最后 12,300 分逐位跳出。</p>'+
-      '<p><strong>本局新高</strong>　超过本局单手纪录的那一拍，光环扩散，两个音符一升一降。总分落定，火翼展开。</p>'+
-      '<p><strong>亲眼见证</strong>　点「看本局新高」，留意这一手突破 1,130 分的瞬间。</p></div>'+
+      '<h3>贪狼与传势</h3><p>新开的山海行与每日同盘生效，原有对局沿用旧规则。</p></section>'+
+      '<div class="changes"><p><strong>贪狼 ×3</strong>　每境一次，少回收 1 颗。默认开启，点一下可留给下一次连五。</p>'+
+      '<p><strong>传势 +250</strong>　触发绝学或共鸣后，4 手内再连五。每局最多两次。</p>'+
+      '<p><strong>无尽补给</strong>　进入无尽后，再连五 2 次补 4 颗，接着再连五 3 次补 4 颗。</p></div>'+
       '<details class="past"><summary>往期更新</summary>'+history+'</details>';
   }
   return Object.freeze({version,html});
