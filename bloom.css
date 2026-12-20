@@ -238,3 +238,22 @@
   #body .show-link{margin-left:.6em}
   #body .release-link{font-size:13px;gap:4px}
 }
+
+/* Keep the playback controls and both flight destinations in view together. */
+@media(orientation:portrait) and (max-height:820px){
+  body.showtime{--size:min(91vw,max(230px,100svh - 318px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))}
+  .showtime header{padding-block:2px}
+  body.showtime main{padding-block:1px 4px}
+  .showtime .numbers{margin-bottom:3px}
+  /* Leave room for the +1 markers on both sides of the stock. */
+  .showtime .counters{width:auto;margin-right:28px}
+  .showtime .counters div{flex-direction:row;align-items:center;gap:7px}
+  .showtime .counters div+div{display:none}
+  .showtime .points #score,.showtime .counters b{font-size:24px;line-height:1.1}
+  .showtime #build{min-height:28px;padding-block:1px;margin-bottom:6px}
+  .showtime .frame{margin-bottom:6px}
+  .showtime .theater-title{margin:2px 0 4px}
+  .showtime #sceneList{gap:4px}
+  .showtime #sceneList button{min-height:35px}
+  .showtime #sceneNote{font-size:13px;min-height:3em;padding-block:2px}
+}

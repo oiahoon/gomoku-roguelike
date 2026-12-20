@@ -52,12 +52,13 @@ const Sfx = (() => {
 
   // Dip under a whole phrase, never pump on each stone. A cancelled replay
   // can release only its own dip, even when the next one has already begun.
-  function duck(seconds, owner) {
+  function duck(seconds, owner, gather) {
     if (!dip || (seconds && music?.paused)) return;
     duckOwner = owner;
     const now = ctx.currentTime;
     dip.gain.cancelScheduledValues(now);
     if (seconds) dip.gain.setTargetAtTime(.46,now,.035);
+    if (gather!=null) dip.gain.setTargetAtTime(.11,now+gather,.028);
     dip.gain.setTargetAtTime(1,now+seconds,.23);
   }
 
@@ -128,29 +129,32 @@ const Sfx = (() => {
     return bus;
   }
 
-  function voice(start, hz, level, decay, wave = 'triangle', group, fromHz = hz) {
+  function voice(start, hz, level, decay, wave = 'triangle', group, fromHz = hz, swell = 0) {
     const hiss = wave === 'noise';
     const source = hiss ? ctx.createBufferSource() : ctx.createOscillator();
     const gain = ctx.createGain();
+    let pitch;
     if (hiss) {
       source.buffer = noise;
+      if (swell) source.loop = true;
       const filter = ctx.createBiquadFilter();
       filter.type = 'bandpass';
-      filter.frequency.value = hz;
+      pitch = filter.frequency;
       filter.Q.value = 0.85;
       source.connect(filter);
       filter.connect(gain);
     } else {
       if (wave === 'pulse' && pulse) source.setPeriodicWave(pulse);
       else source.type = wave === 'pulse' ? 'square' : wave;
-      source.frequency.value = hz;
-      if (fromHz !== hz && source.frequency.exponentialRampToValueAtTime) {
-        source.frequency.setValueAtTime(fromHz,start);
-        source.frequency.exponentialRampToValueAtTime(hz,start+Math.min(.055,decay*.22));
-      }
+      pitch = source.frequency;
       source.connect(gain);
     }
-    const attack = hiss ? 0.0005 : Math.min(0.004, decay * 0.027);
+    pitch.value = hz;
+    if (fromHz !== hz && pitch.exponentialRampToValueAtTime) {
+      pitch.setValueAtTime(fromHz,start);
+      pitch.exponentialRampToValueAtTime(hz,start+(swell || Math.min(.055,decay*.22)));
+    }
+    const attack = swell || (hiss ? 0.0005 : Math.min(0.004, decay * 0.027));
     gain.gain.setValueAtTime(0, start);
     gain.gain.linearRampToValueAtTime(level, start + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + decay);
@@ -236,6 +240,137 @@ const Sfx = (() => {
   const priority = {return:0,stone:1,add:2,skill:3,bonus:3,multiply:4,final:5};
   const silent = () => {};
 
+  // A record crossing splits outward from D, whatever the final motif.
+  function ignite(t,gap,group) {
+    voice(t,hzFor(38),.18,.34,'triangle',group,hzFor(62));
+    voice(t+Math.min(.016,gap/4),hzFor(81),.12,.24,'pulse',group,hzFor(62));
+  }
+
+  // Reuse the short noise buffer for the brush sweeps. Only the downbeat
+  // gets a sustained chord. Dense runs use shorter, lighter transients.
+  function flourish(events,start,group,final) {
+    const epic=final.route==='epic', river=final.route==='rescue';
+    const run=river ? [71,69,66,64,62,59,57,54,52,50] :
+      epic ? [50,54,57,59,62,64,66,69,71,74] : [62,66,69,71,74,76,78,81];
+    const steps=river ? [62,66,71,74,76,78,81,83,86,88,90] : [66,69,74,78,81,86,88,90,93,95,98];
+    const drops=river ? [64,66,69,71,74,78,81,83,86,88] : [69,74,78,81,83,86,88,90];
+    const last=events.at(-1);
+    const strong=final.accent===3;
+    const speed=final.speed || 1;
+    const note=(t,n,v,len,wave='triangle',from=n,swell=0)=>
+      voice(t,hzFor(n),v,len,wave,group,hzFor(from),swell);
+    function hit(t,n,v=1,len=.48) {
+      note(t,n,.153*v,len,'pulse',n+.4);
+      note(t+.002,n-12,.12*v,len*1.2);
+      note(t+.009,n+12,.048*v,len*.45,'sine');
+    }
+    function bell(t,n,v,shimmer=true) {
+      note(t,n,.145*v,1.12,'sine');
+      note(t+.003,n,.078*v,.19,'pulse');
+      if(shimmer) note(t+.04,n+12.04,.042*v,.82,'sine',n+12.04,.062);
+    }
+    function drum(t,n,v) {
+      voice(t,1550,.155*v,.041,'noise',group);
+      note(t,n,.44*v,.60,'sine',n+25);
+      note(t+.004,n+12,.23*v,.40,'triangle',n+22);
+    }
+    function rescue(t) {
+      drum(t,50,.80);
+      hit(t,74,1.16,.84);
+      note(t+.019,66,.17,1.26);
+      note(t+.04,62,.15,1.35,'triangle',62,.074);
+      note(t+.098,69,.105,1.28,'sine',69,.13);
+      hit(t+.153,78,1.12,.89);
+      note(t+.153,50,.24,.55,'sine',74);
+      bell(t+.287,86,.93);
+    }
+    function burst(t) {
+      // Leave a brief pocket of silence between the pull and the impact.
+      if (final.gather!=null && final.at-final.gather>=40) {
+        const pull=start+final.gather*.001, len=(t-pull)*.68;
+        note(pull,45,.115,len,'triangle',69,len*.76);
+        voice(pull+.002,epic?3250:2200,epic ? .142 : .094,len,'noise',group,420,len*.78);
+      }
+      if (epic) {
+        // The low drum has a doubled octave for small speakers. Open the
+        // chord a second time as the wings reach their widest point.
+        const power=.8+.2*(final.heat || 0)+(strong ? .15 : 0);
+        drum(t,38,power);
+        hit(t,74,1.27*power,.82);
+        note(t+.009,57,.15*power,1.2);
+        note(t+.017,50,.245*power,1.13,'triangle',59);
+        note(t+.034,62,.19*power,1.35);
+        voice(t+.017,4100,.2*power,.88,'noise',group,1700,.043);
+        voice(t+.058,680,.36*power,1.13,'noise',group,3450,.127);
+        bell(t+.052,81,power,false);
+        bell(t+.091,86,power,false);
+        const open=t+.18*speed;
+        if (strong || final.best) {
+          note(open,50,.25,1.16,'triangle',62);
+          note(open+.09,62,.17,1.52,'sine',62,.18);
+          note(open+.18,74,.108,1.52,'sine',74,.19);
+          for(const [j,n] of [final.best?93:90,86,81].entries())
+            note(open+j*.062,n,.104,.64,'sine');
+        }
+      } else if (river) {
+        if (last.kind!=='return') return rescue(t);
+        note(t,47,.21,.77,'triangle',59);
+        hit(t,71,.88);
+        voice(t+.02,2250,.102,.61,'noise',group,600,.197);
+      } else {
+        drum(t,50,.56);
+        hit(t,74,1,.85);
+        note(t+.008,69,.117,1.36,'triangle',69,.064);
+        note(t+.025,74,.112,1.30,'sine',74,.102);
+        for (const [j,n] of [81,86,90,86,93].entries())
+          note(t+.013+[0,.076,.154,.299,.39][j]*speed,n,.16-.025*j,.94,'sine');
+      }
+    }
+    let k=0,returns=0,powers=0,opening=0;
+    for(const [i,e] of events.entries()) {
+      const t=start+e.at*.001;
+      const gap=((events[i+1]?.at ?? e.at+250)-e.at)*.001;
+      if(e.ignite) ignite(t,gap,group);
+      if(e.kind==='stone') {
+        const n=run[k%run.length], v=.095+Math.min(k,9)*.005;
+        k++;
+        note(t,n,v,Math.min(.23,gap*2.7),'pulse');
+        note(t+.001,n-12,v*.92,Math.min(.32,gap*3));
+        if(events[i+1]?.kind!=='stone') bell(t+.009,n+12,.4);
+      } else if(e.kind==='final') {
+        burst(t);
+      } else if(e.kind==='return') {
+        const n=drops[returns%drops.length], v=river ? .76+Math.min(returns,6)*.085:.62;
+        returns++;
+        note(t,n,.175*v,Math.min(.235,3*gap),'sine',n-(river?7:3));
+        note(t+.003,n-12,.086*v,Math.min(.17,2*gap),'pulse');
+        if (e===last) {
+          if (river) rescue(t);
+          else note(t+.011,74,.08,.93);
+        }
+      } else {
+        const n=e.chain==null?climb[opening++ % climb.length]:steps[Math.min(e.chain,steps.length-1)];
+        const v=1+.16*(e.heat || 0);
+        hit(t,n,v,Math.min(.48,2.7*gap));
+        if (epic && e.kind==='multiply') {
+          const j=Math.min(powers++,3);
+          drum(t,[50,47,45,42][j],.35+.09*j);
+          note(t+.051,[78,81,86,90][j],.081,.29,'sine');
+        } else if (epic && e.tag==='duet') {
+          note(t,50,.23,.42,'sine',74);
+        } else if (!epic && !river && e.tag==='duet') {
+          note(t+.01,81,.113,.49,'pulse',83);
+          note(t+.036,62,.16,.66);
+          bell(t+.055,86,.76);
+        } else if (e.skill==='edgewise' || e.skill==='slant') {
+          const edge=e.skill==='edgewise';
+          bell(t+.016,edge?74:81,.97);
+          bell(t+.11,edge?81:74,.6);
+        } else if (river) note(t+.069,n+12,.119,.48,'sine');
+      }
+    }
+  }
+
   // The board supplies actual reveal times in ms, including speed changes.
   // Keep the stronger accent when two fast reveals would sound like one.
   function sequence(cues) {
@@ -271,6 +406,12 @@ const Sfx = (() => {
       let adds = 0, powers = 0, returns = 0, support = 0;
       group = {out:ctx.createGain(),voices:new Set()};
       group.out.connect(output());
+      const final=events.find(e=>e.kind==='final');
+      if (['duet','rescue','epic'].includes(final?.route)) {
+        duck(events.at(-1).at*.001+.32,group,final.gather==null?undefined:final.gather*.001);
+        flourish(events,start,group,final);
+        return cancel;
+      }
       duck(events.at(-1).at*.001+.16,group);
       for (const [i,c] of events.entries()) {
         const t = start + c.at * .001;
@@ -288,12 +429,7 @@ const Sfx = (() => {
           voice(t+delay,hz,level*(1+.18*drive),decay,'pulse',group);
           voice(t+delay,hz/2,level*(harmonic+.48*drive),decay*(.75+.25*drive),'triangle',group);
         };
-        if(c.ignite) {
-          // Split from middle D in opposite directions on the crossing beat.
-          // The rising pulse carries the impact on small speakers.
-          voice(t,hzFor(38),.18,.34,'triangle',group,hzFor(62));
-          voice(t+Math.min(.016,gap/4),hzFor(81),.12,.24,'pulse',group,hzFor(62));
-        }
+        if(c.ignite) ignite(t,gap,group);
         switch(c.kind) {
           case 'stone':
             note(scale[pitch],.081+.003*pitch,ring);

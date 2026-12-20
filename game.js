@@ -1296,7 +1296,7 @@
     const plan=Payout.plan(black,before);
     if(!plan) return false;
     let skip,controller;
-    if((black.points>=10000 || plan.skills.length>=2) && !options.signal && !reduce.matches) {
+    if((black.points>=10000 || plan.skills.length>=2 || (award.rescued && plan.returned)) && !options.signal && !reduce.matches) {
       controller=new AbortController();
       skip=document.createElement('button');
       skip.className='skip-epic';
@@ -1308,6 +1308,7 @@
     try {
       await Bloom.play({before,black,award,plan,signal:controller?.signal,board,host:$('effects'),score:$('score'),
       stock:$('stock'),clears:$('clears'),tray:$('inscriptions'),xy:i=>xy(i,before),
+      hand:gallery?null:$('hand'),paid:gallery?null:(title,info)=>phase(title,info,'spark'),
       skillCue:args=>skillCue({...args,state:before,quick:options.quick??quick}),quick,reduce:reduce.matches,...options});
     } finally {skip?.remove()}
     return true;
@@ -2396,9 +2397,12 @@
     if (busy) return;
     save('seenVersion',Updates.version);
     versionLink.classList.remove('fresh');
-    modal('版本更新',Updates.html()+row(action('watch','看本局新高'),action('try','看万分合鸣',true))+
+    const watchScene=id=>()=>openShow(id,true,null,()=>updates(viaRules));
+    modal('版本更新',Updates.html()+row(action('duet','星落天涯'),action('rescue','绝境续局'))+
+      row(action('watch','看本局新高'),action('try','看万分合鸣',true))+
       row(action('back',viaRules?'返回玩法':'返回棋局'),action('closet','棋士收藏')),
-      {try:()=>openShow('epic',true,null,()=>updates(viaRules)),watch:()=>openShow('personal',true,HighlightLink.decode(PathUI.example),()=>updates(viaRules)),
+      {duet:watchScene('duet'),rescue:watchScene('rescue'),try:watchScene('epic'),
+        watch:()=>openShow('personal',true,HighlightLink.decode(PathUI.example),()=>updates(viaRules)),
         back:viaRules?rules:close,closet:()=>closet(()=>updates(viaRules))});
   }
   versionLink.onclick=e=>{

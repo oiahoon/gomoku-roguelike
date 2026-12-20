@@ -9,7 +9,7 @@ const script = fs.readFileSync(path.join(__dirname,'audio.js'),'utf8') + '\nSfx'
 // Deliberately advance the audio clock on every read, so a per-note
 // currentTime lookup cannot accidentally pass the synchronization test.
 function mock() {
-  const voices = [];
+  const voices = [], bursts = [];
   let clock = 1;
   class Node {
     connect(output) { this.output=output; }
@@ -20,7 +20,7 @@ function mock() {
     sampleRate=48000;
     get currentTime() { return clock+=.05; }
     createBuffer() { return {getChannelData:()=>new Float32Array(1)}; }
-    createOscillator() {
+    source(list) {
       const source=Object.assign(new Node(),{
         frequency:{
           setValueAtTime(hz,time) { this.from=hz; this.start=time; },
@@ -29,9 +29,12 @@ function mock() {
         start(time) { this.startTime=time; },
         stop(time) { this.stops.push(time); }
       });
-      voices.push(source);
+      list.push(source);
       return source;
     }
+    createOscillator() { return this.source(voices); }
+    createBufferSource() { return this.source(bursts); }
+    createBiquadFilter() { return Object.assign(new Node(),{frequency:{},Q:{}}); }
     createGain() {
       const gain={
         setValueAtTime() {},
@@ -43,7 +46,7 @@ function mock() {
   }
   const audio=vm.runInNewContext(script,{window:{AudioContext}});
   audio.unlock();
-  return {audio,voices};
+  return {audio,voices,bursts};
 }
 
 const steps = [0,105,195,270,328].map(at=>({kind:'stone',at})).concat([
@@ -114,6 +117,55 @@ test('every paced cue sounds, including quick recovery, with distinct multiplier
     assert(voices.every(v=>v.frequency.value>0 && Number.isFinite(v.startTime)));
     stop();
     assert(voices.every(v=>v.stops.length===2));
+  }
+});
+
+test('special phrases follow the live ledger and cancel the brush sweeps as well as the notes',()=>{
+  const Showcase=require('./showcase.js'), Bloom=require('./bloom.js');
+  const Payout=require('./payout.js'), Moments=require('./moments.js');
+  for (const id of ['duet','rescue','epic','peak']) for (const slow of [false,true]) {
+    const {before,move}=Showcase.scene(id);
+    const plan=Payout.plan(move.black,before);
+    const {cues,gather,final,climax}=Bloom.timeline(plan,Moments.explain(move.black,before,move.state),{slow});
+    const {audio,voices,bursts}=mock();
+    const stop=audio.sequence(cues);
+    const start=voices[0].startTime;
+    const at=(v,t)=>Math.abs((v.startTime-start)*1000-t)<1e-6;
+    const all=[...voices,...bursts];
+    assert(all.every(v=>v.stops[0]>v.startTime));
+    assert(voices.every(v=>v.frequency.value>0 && Number.isFinite(v.frequency.value)));
+    assert(bursts.some(v=>at(v,climax)),id+' downbeat');
+    const windup=bursts.find(v=>v.loop && v.startTime<start+final/1000);
+    if (gather!=null) {
+      assert(windup && windup.startTime>=start+gather/1000);
+      assert(windup.stops[0]<start+(final-35)/1000);
+    } else assert(!windup);
+    if (id==='rescue') {
+      assert(climax>final && !bursts.some(v=>at(v,final)));
+    }
+    if (id==='epic') {
+      assert(voices.some(v=>v.startTime>start+final/1000+.1 && v.stops[0]>start+final/1000+1.4));
+    }
+    stop();stop();
+    assert(all.every(v=>v.stops.length===2));
+  }
+});
+
+test('an extended rescue still resolves once, exactly on the final recovered stone',()=>{
+  for(const count of [1,3,12,21]){
+    const {audio,voices,bursts}=mock();
+    const returns=Array.from({length:count},(_,index)=>({kind:'return',index,at:1020+41*index,paced:true}));
+    audio.sequence([
+      ...Array.from({length:18},(_,k)=>({kind:'stone',at:k*31})),
+      {kind:'final',route:'rescue',at:680},...returns
+    ]);
+    const start=voices[0].startTime;
+    const hits=bursts.filter(v=>!v.loop);
+    assert.equal(hits.length,1);
+    assert(Math.abs((hits[0].startTime-start)*1000-returns.at(-1).at)<1e-6);
+    assert(voices.every(v=>v.frequency.value>0 && Number.isFinite(v.frequency.value)));
+    audio.visibility(false);
+    assert([...voices,...bursts].every(v=>v.stops.length===2));
   }
 });
 

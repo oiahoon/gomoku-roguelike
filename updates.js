@@ -1,8 +1,9 @@
 // Newest first. Version links, the dialog and cache-key checks share this entry.
 const Updates = (() => {
   'use strict';
-  const version = '1.33.0';
+  const version = '1.34.0';
   const past = [
+    ['1.33.0','金漆木盘，黑白如玉','金云纹榧木盘、黑白棋子和新的落子声。预览时淡化盘面标记，重练保留装扮。'],
     ['1.32.0','把棋盘留给你','手机棋盘加大，长按滑动预览。新增封锁对照教学，选诀时可以看盘，终局可以重练关键一手。'],
     ['1.31.0','贪狼与传势','贪狼每境一次三倍。绝学或共鸣后 4 手内连五触发传势。无尽前两次补给提前。'],
     ['1.30.2','高分结算','分数越高，火焰越旺。超过本局单手纪录时，火翼展开。'],
@@ -44,10 +45,10 @@ const Updates = (() => {
     const history=past.map(([v,title,detail])=>
       '<div><b>v'+v+'　'+title+'</b><p>'+detail+'</p></div>').join('');
     return '<section class="release"><div class="release-head"><b>v'+version+'</b>当前版本</div>'+
-      '<h3>金漆木盘，黑白如玉</h3><p>细看木纹和四角的金色云纹。黑白棋落到盘上，各有一声轻响。</p></section>'+
-      '<div class="changes"><p><strong>认棋</strong>　金色 ×2 是翻倍棋，青色菱形是封锁棋，紫色 ∞ 是永恒棋，虚环里的 1 表示还能留场一次。</p>'+
-      '<p><strong>看盘</strong>　红色标出白棋威胁，青色空圈标出白棋腾出的空位。长按预览时，周围的提示会淡下去。</p>'+
-      '<p><strong>重练</strong>　回看棋局和重练时，也能用上你选的棋盘和棋子。</p></div>'+
+      '<h3>星落、泉涌、金翼</h3><p>多诀连发时，先看清前两诀，再听着节拍一路加速。</p></section>'+
+      '<div class="changes"><p><strong>棋诀合鸣</strong>　两枚诀印点亮，星线相连。试试让飞星和临渊一起发动。</p>'+
+      '<p><strong>绝境续局</strong>　用最后一子连五，听玉珠一颗颗回到手里。最后一颗落袋，青山涌泉。</p>'+
+      '<p><strong>高分爆发</strong>　单手破千，金翼展开。破万时还有第二声重鼓。快速和减少动态模式保留简短结算。</p></div>'+
       '<details class="past"><summary>往期更新</summary>'+history+'</details>';
   }
   return Object.freeze({version,html});

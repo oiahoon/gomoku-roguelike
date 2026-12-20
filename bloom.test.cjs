@@ -41,7 +41,7 @@ test('all five scenes sync sound, score and actual returns at each playback spee
     const scene = Showcase.scene(id);
     const normal = inspect(scene), quick = inspect(scene,{quick:true}), slow = inspect(scene,{slow:true});
     assert.equal(normal.tier,tiers[id]);
-    assert(normal.duration<=({plain:900,skills:3200,rescue:2900}[id]??1900));
+    assert(normal.duration<=({plain:900,skills:3200,rescue:4300}[id]??1900));
     assert(quick.duration<normal.duration && normal.duration<slow.duration);
     assert(quick.final<normal.final && normal.final<slow.final);
   }
@@ -202,4 +202,52 @@ test('the score ribbon avoids a winning row and gives priority to the pivot on a
     assert.equal(Bloom.side({i,lines},xy),expected);
     assert.equal(Bloom.side({i,lines:[[0,7,14,21,28,35,42]]},xy),expected);
   }
+});
+
+test('illustrated finales and their chords follow the receipt, even under another title',()=>{
+  for(const id of ['epic','duet','rescue','peak','plain','cross']) {
+    const {before,move}=Showcase.scene(id);
+    const plan=Payout.plan(move.black,before);
+    const award={...M.explain(move.black,before,move.state),title:'金乌破阵'};
+    for(const slow of [true,false]){
+      const clock=Bloom.timeline(plan,award,{slow});
+      const route=({duet:'duet',rescue:'rescue',epic:'epic',peak:'epic'})[id];
+      assert.equal(clock.route,route);
+      assert.equal(clock.cues.find(c=>c.kind==='final').route,route);
+      const hit=id==='rescue'?clock.items.filter(e=>e.kind==='land').at(-1).at:clock.final;
+      assert.equal(clock.climax,hit);
+      if(['duet','epic','rescue'].includes(id)) assert(clock.duration-hit>=clock.speed*1000);
+    }
+    for(const opts of [{quick:true},{reduce:true}]) {
+      const short=Bloom.timeline(plan,award,opts);
+      assert.equal(short.route,undefined);
+      assert(!short.cues.some(c=>c.route));
+    }
+  }
+});
+
+test('a recovered last stone can supersede a thousand points, never a ten-thousand point clear',()=>{
+  const {before,move}=Showcase.scene('rescue');
+  const plan=Payout.plan(move.black,before);
+  const award={rescued:true,tone:'peak',title:'一手千钧'};
+  const route=overrides=>Bloom.timeline({...plan,...overrides},award).route;
+  assert.equal(route({total:1350}),'rescue');
+  assert.equal(route({total:12300}),'epic');
+  assert.equal(route({returned:0,returns:[],reclaimed:1}),undefined);
+  for(const n of [1,3,7,11]) {
+    const clock=Bloom.timeline({...plan,returned:n,returns:[{label:'基础回收',count:n}]},award);
+    const notes=clock.cues.filter(c=>c.kind==='return');
+    assert.equal(notes.length,n);
+    assert.equal(clock.climax,notes.at(-1).at);
+    assert(Math.abs(clock.duration-clock.climax-1020)<=1);
+  }
+});
+
+test('three triggered skills can light the constellation without inventing a pair reward',()=>{
+  const {before,move}=Showcase.scene('skills');
+  const plan=Payout.plan(move.black,before);
+  const clock=Bloom.timeline({...plan,total:900},{title:'连五'});
+  assert.equal(clock.route,'duet');
+  assert(!clock.items.some(e=>e.tag==='duet'));
+  assert.deepEqual(clock.items.filter(e=>e.total).map(e=>e.total),plan.steps.map(e=>e.total));
 });

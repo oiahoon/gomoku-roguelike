@@ -23,12 +23,20 @@ function run(seed,starter,survival) {
       assert.equal(clock.best,before.peak>0 && b.points>before.peak);
       assert.equal(clock.cues.filter(c=>c.ignite).length,Number(clock.best));
       if(clock.best) assert.equal(clock.ignite,clock.items.find(e=>e.total>before.peak).at);
+      const rescue=clock.route==='rescue';
+      if(rescue) {
+        assert.equal(before.bag.length,1);
+        assert(b.returned>0 && !next.over);
+        assert.equal(clock.items.at(-1).at,clock.climax);
+        assert.equal(clock.items.at(-1).kind,'land');
+        assert(Math.abs(clock.duration-clock.climax-1020)<=1);
+      }
       if(plan.skills.length>=2) {
-        assert(clock.duration<=(b.points>=10000?4350:3950));
+        assert(clock.duration<=(rescue?4900:b.points>=10000?4350:3950));
         const chain=clock.cues.filter(c=>c.chain!=null);
         assert(chain.length && chain.at(-1).at<clock.gather && clock.gather<clock.final);
         assert((chain[1]?.at??clock.gather)-chain[0].at>=350);
-      } else assert(clock.duration<(b.points>=10000?2900:1900));
+      } else assert(clock.duration<(rescue?3950:b.points>=10000?2900:1900));
       assert.equal(clock.items.filter(x=>x.kind==='land').length,b.returned);
       assert.equal(clock.items.filter(x=>x.kind==='stone').length,b.lines.flat().length);
       times.push(clock.duration);

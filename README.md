@@ -1,8 +1,18 @@
-# 弈境 · 血战五子棋 v1.33.0
+# 弈境 · 血战五子棋 v1.34.0
 
 [开始游戏](https://gomoku.miaowu.org/) · [结算演示](https://gomoku.miaowu.org/?showcase=skills) · [绝境借位](https://gomoku.miaowu.org/?tutorial=last) · [借势回春](https://gomoku.miaowu.org/?tutorial=link) · [棋手生涯](https://gomoku.miaowu.org/?career=1) · [版本更新](https://gomoku.miaowu.org/?updates=1) · [顺水推舟](https://gomoku.miaowu.org/?tutorial=tide) · [棋诀共鸣](https://gomoku.miaowu.org/?tutorial=skills) · [山海行](https://gomoku.miaowu.org/?mode=adventure) · [今日挑战](https://gomoku.miaowu.org/?daily=today) · [今日榜](https://gomoku.miaowu.org/?rank=today) · [历史总榜](https://gomoku.miaowu.org/?rank=journey) · [每日同盘](https://gomoku.miaowu.org/?rank=daily) · [教学局](https://gomoku.miaowu.org/?tutorial=1)
 
 一款浏览器里的单人五子棋 Roguelike。你执黑棋，连成五子就能得分、清线、回收棋子。白棋也会连五。你可以提前封住它，或者等它清线，借腾出的空位反击。棋子耗尽且无法补充，或轮到你时无处可下，本局结束。
+
+## v1.34.0 · 星落、泉涌、金翼
+
+在[版本更新](https://gomoku.miaowu.org/?updates=1)里点选三段演示。实战、试炼和高光回放共用同一套结算，得分、棋诀和回收数量都来自本手棋谱。
+
+- [星落天涯](https://gomoku.miaowu.org/?showcase=duet)　两枚诀印依次点亮，星线相连。三诀以上齐发也有星轨，只有实际合鸣才追加合鸣分。
+- [绝境续局](https://gomoku.miaowu.org/?showcase=rescue)　末子连五并成功续局时，回收的棋子逐颗飞回余子栏，最后一颗落袋时涌出青泉。
+- [万象归一](https://gomoku.miaowu.org/?showcase=epic)　单手千分展开金翼，破万时追加第二道冲击波和重音。同一手只演出一次，依次优先展示破万、末子续局、棋诀合鸣、千分和三诀齐发。
+
+手机实战结算时，手牌区暂时显示关键加分和倍率。点「跳过结算」可提前收起长演出。快节奏沿用简版动画，系统减少动态效果时直接显示静态结果。规则、存档和排行榜不变。
 
 ## v1.33.0 · 金漆木盘，黑白如玉
 
@@ -583,6 +593,7 @@ LEVELS=1 TACTICAL=1 node scripts/balance.cjs 500
 - `skill-fx.js`、`skill-fx.css` 棋诀与特殊棋子的局部特效及收益提示。
 - `payout.js` 根据引擎结算拆出各步得分和实际回收。
 - `bloom.js`、`bloom.css` 统一调度逐颗计分、滚分、回收与弦音。
+- `radiance.js`、`radiance.css` 和 `auras.webp` 绘制三类结算，按同一时钟播放并随回合清场。
 - `showcase.js` 从真实开局、试炼或预设残局生成十幕演示。
 - `highlight-link.js` 编码个人高光棋谱并在本机复盘。
 - `scripts/settlement.cjs` 逐手核对结算动画与引擎结果，统计演出时长。
