@@ -564,6 +564,7 @@ const Bloom = (() => {
       if(e.kind==='land') {
         text(stock,String(bank+e.index+1));
         stock.classList.toggle('low',bank+e.index+1<=5);
+        stock.classList.toggle('last',bank+e.index+1<=1);
         // Later launches can fall between these two landings.
         const kick=clock.kicks[e.index];
         bounce(stock,kick,e.index%2?7:-7);
@@ -641,6 +642,7 @@ const Bloom = (() => {
       const balance=bank+plan.returned+(plan.reclaimed||0);
       text(stock,String(balance));
       stock.classList.toggle('low',balance<=5);
+      stock.classList.toggle('last',balance<=1);
       text(clears,String(before.clears+1));
     };
     const interrupt=()=>done?.(true);

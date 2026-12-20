@@ -482,22 +482,7 @@ dialog .unlock{color:#ffdc95;margin:4px 0;font-weight:600}
   @keyframes edge-light{0%{opacity:0;transform:scale(.15)}35%{opacity:1}100%{opacity:0;transform:scale(1.7)}}
 }
 
-/* Three black placements, regardless of how long the player thinks. */
-.journey #stageDifficulty{gap:13px;min-height:22px;align-items:center;justify-content:center;letter-spacing:.04em}
-.pulse,.pulse i{display:flex;align-items:center;gap:6px}
-.pulse{font-size:13px;font-family:inherit;letter-spacing:0;color:#ffe3a1;font-weight:600;text-shadow:0 1px 4px #000}
-.pulse i{gap:3px}
-.pulse u{height:12px;width:6px;background:#73908a62;transform:skew(-18deg);border-radius:1px}
-.pulse u.lit{background:linear-gradient(#ffe59f,#e79332);box-shadow:0 0 5px #efa64788;border:0}
-@media(max-width:860px){
-  .journey #stageDifficulty{min-height:17px;gap:7px}
-  .pulse{font-size:12px;gap:4px}
-}
-
-@media(prefers-reduced-motion:no-preference){
-  .intersection.counter .recent:before{content:"";position:absolute;inset:-7%;border:2px solid #96341a;border-radius:50%;pointer-events:none;animation:counter-mark 1s ease-out forwards}
-  @keyframes counter-mark{0%{transform:scale(.7);opacity:0}22%{opacity:1}100%{transform:scale(1.22);opacity:0}}
-}
+.journey #stageDifficulty{min-height:22px;align-items:center;justify-content:center;letter-spacing:.04em}
 
 /* Settings stay local and never affect the sequence of moves. */
 .preferences{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:5px 0 17px}
@@ -523,7 +508,6 @@ dialog .unlock{color:#ffdc95;margin:4px 0;font-weight:600}
   .journey #power{margin-block:3px 6px}
   .journey #build{margin-bottom:7px}
 }
-@media(max-width:360px){.journey #stageDifficulty{letter-spacing:0}.pulse{font-size:11px;gap:3px}}
 .gain{display:flex;gap:6px;justify-content:space-between;align-items:center;margin-bottom:10px;padding:7px 0;color:#badacc;font-size:14px;border-block:1px solid #d4c38747}
 .gain strong{font:600 22px Georgia,var(--serif);color:#ffda91;white-space:nowrap}
 @media(max-width:380px){.gain{font-size:13px}.gain strong{font-size:19px}}
@@ -550,28 +534,3 @@ dialog .unlock{color:#ffdc95;margin:4px 0;font-weight:600}
 .mixer label{display:grid;grid-template-columns:auto 1fr 3em;align-items:center;gap:12px;font-size:15px;color:#ffe7bd;min-height:36px}
 .mixer input{accent-color:var(--gold);min-width:0;width:100%;margin:0;height:32px;cursor:pointer}
 .mixer output{text-align:right;color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
-
-/* Keep the optional wager and four-move window beside the hand. */
-#tactics:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 6px;font-size:13px}
-#greedToggle{font:inherit;min-height:34px;padding:4px 9px;border:1px solid #e8c48173;border-radius:6px;background:#102b2b;color:#ffe0ac}
-#greedToggle[aria-pressed=true]{color:#ffdfae;background:#563720;border-color:#ffbd78}
-#greedToggle:enabled::before{content:'○ ';font-weight:bold}
-#greedToggle[aria-pressed=true]::before{content:'✓ '}
-#greedToggle:disabled{opacity:.8}
-#relay{margin-left:auto;color:#91f0d3;font-weight:600}
-@media(max-width:370px){#tactics:not([hidden]){font-size:12px}#greedToggle{padding-inline:5px}}
-@media(max-width:860px) and (max-height:745px){
-  .journey:has(#tactics:not([hidden])) #power{margin-block:1px 3px}
-  .journey:has(#tactics:not([hidden])) .notice{min-height:46px;padding-block:0}
-  .journey:has(#tactics:not([hidden])) #info{font-size:13px;line-height:1.25;margin-top:1px}
-  .journey:has(#tactics:not([hidden])) .legend{margin-top:8px}
-}
-@media(max-width:860px) and (max-height:745px){
-  .journey #tray:has(#greedToggle:not([hidden])):has(#relay[hidden]){
-    display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;align-items:center
-  }
-  .journey #tray:has(#greedToggle:not([hidden])):has(#relay[hidden]) #power{
-    grid-row:1;grid-column:2;font-size:12px;line-height:1.25;text-wrap:balance
-  }
-  .journey #tray:has(#greedToggle:not([hidden])):has(#relay[hidden]) #hand{grid-column:1/-1;margin-bottom:5px}
-}

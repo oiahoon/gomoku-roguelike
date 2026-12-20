@@ -52,12 +52,6 @@
 .card-buttons button{font-size:14px;padding-inline:3px}
 #copied{font-size:14px;text-align:center;margin-top:13px;color:#e9d6a6}
 #manual summary{font-size:14px}
-@media(max-width:860px){
-  #duel{grid-area:duel;margin:0;line-height:1.4;padding:0 0 3px;font-size:13px;width:100%}
-  body:not(.showtime):has(#duel:not([hidden])) main{grid-template-areas:"points" "duel" "skills" "arena" "notice" "hand" "actions";grid-template-rows:repeat(7,auto)}
-  body.journey:not(.showtime):has(#duel:not([hidden])) main{grid-template-areas:"points" "duel" "route" "skills" "arena" "notice" "hand" "actions";grid-template-rows:repeat(8,auto)}
-  body.journey:not(.showtime):has(#duel:not([hidden])){--size:min(92vw,clamp(266px,calc(100svh - 461px),510px))}
-}
 @media(max-width:600px){
   header #invite{padding:3px;width:38px}
   header #invite span{display:none}
@@ -73,14 +67,6 @@
   header #restart svg{display:none}
 }
 
-/* Standings sit in the same strip as a friend's challenge, never on the board. */
-#duel.race:not([hidden]){display:flex;align-items:center;justify-content:space-evenly;gap:4px;border-block:1px solid #f4d29426;background:#09222670;padding:0}
-#duel.race button{display:block;min-width:0;min-height:34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:3px 4px;font-size:13px;letter-spacing:0}
-#duel.race button:hover{background:#fff1c30d}
-#duel.race button:disabled{opacity:1}
-#duel.race #dailyGate{color:#afead8}
-#duel.race::before{content:"";width:1px;height:12px;flex:none;background:#f4d29445;order:1}
-#dailyGate{order:2}
 .ranktabs button{min-width:0;white-space:nowrap;padding:5px 2px}
 .ranktools{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:14px;color:var(--dim);margin-top:-7px}
 .ranktools input{width:136px;min-height:36px;font:inherit;color:var(--cream);border:1px solid #9fb9ad52;border-radius:6px;background:#092429;padding:3px 6px}
@@ -101,7 +87,6 @@
 @keyframes rankGlow{0%{box-shadow:0 0 0 #fbca6700}35%{box-shadow:0 0 24px #f8c66559,inset 0 0 24px #f8c6654a}100%{box-shadow:0 0 0 #fbca6700}}
 @keyframes rankRise{from{opacity:0;transform:translateY(8px) scale(.55) rotate(-18deg)}to{opacity:1;transform:none}}
 @media(max-width:420px){
-  #duel.race button{font-size:12px;padding-inline:2px}
   .ranktools{font-size:13px}
   .ranktools input{width:124px;padding:2px}
   .ranktools .textbtn{padding-inline:2px;font-size:12px}
@@ -110,10 +95,6 @@
 }
 
 #finishEstimate:empty{display:none}
-@media(max-width:360px){
-  #duel.race:not([hidden]){gap:2px}
-  #duel.race button{min-height:30px;padding:2px 0}
-}
 
 #dialog .submitted{color:#a9efcf;font-size:15px;text-align:center;margin:12px 0 0}
 

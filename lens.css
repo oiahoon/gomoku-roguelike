@@ -1,0 +1,20 @@
+/* A 2x sample of the board, centred on the selected intersection. */
+#wood:has(#moveLens) {z-index:1}
+#moveLens {
+  position:fixed;z-index:12;pointer-events:none;
+  overflow:hidden;border:2px solid #153e3e;border-radius:16px;
+  box-shadow:0 0 0 1px #ebcd8e,0 5px 16px #1a0d0870;
+  background:#123435;color:var(--cream);text-align:center;
+}
+#moveLens>div {
+  position:relative;width:144px;height:108px;overflow:hidden;
+  background:var(--timber,linear-gradient(110deg,#f4cf94,#e6b673));
+}
+#moveLens canvas {width:100%;height:100%;opacity:.7;mix-blend-mode:multiply}
+#moveLens .intersection {width:var(--step);height:var(--step)}
+#moveLens .intersection:has(.stone:not(.ghost)) .site {right:6%;bottom:6%;width:26%;z-index:3}
+#moveLens .under-lens:after {
+  content:"";position:absolute;inset:3%;border:2px solid #095847;
+  border-radius:50%;box-shadow:0 0 0 2px #fff6bd;z-index:4;
+}
+#moveLens b {display:block;font:600 14px/24px system-ui,sans-serif}

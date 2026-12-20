@@ -377,15 +377,19 @@ test('curated opening: four legal moves leave a diagonal, gold in slot 1, and a 
   assert.deepEqual(G.offers(r.state), ['echo', 'slant', 'forge']);
   for (const id of G.offers(r.state)) {
     const ready = G.upgrade(r.state, id);
+    assert.deepEqual(ready.bag.slice(0, 3), ['normal', 'lock', 'normal']);
+    assert.equal(ready.bag.length, 21);
     const interrupt = G.play(ready, pos('A1'), 1);
     assert.equal(interrupt.white, null);
     assert.equal(interrupt.state.reply, 'interrupted');
     assert.equal(interrupt.state.threat, pos('G6'));
+    assert.equal(interrupt.state.bag.length, 20);
     const redirect = G.play(ready, pos('B1'));
     assert.equal(redirect.state.reply, 'redirected');
     assert.equal(redirect.white.i, pos('G6'));
     assert.equal(redirect.white.cost, 1);
     assert.equal(redirect.state.threat, null);
+    assert.equal(redirect.state.bag.length, 19);
   }
 });
 

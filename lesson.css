@@ -1,0 +1,27 @@
+/* Before choosing the lock, the selected ordinary stone stays playable, but
+   only the lesson's next action gets the gold highlight. */
+#hand.learn-lock .pick[aria-pressed=true] {
+  background:#97beb00d; border-color:#b5cdba70; color:var(--dim); box-shadow:none;
+}
+#hand.learn-lock .pick[aria-pressed=true]::before {background:#adc9be}
+#hand.learn-lock .pick.lock-ready {
+  color:#ffe3a9; border-color:#f8d590; background:#ab7a3736;
+  box-shadow:inset 0 -3px #f8d590, 0 0 12px #f8d59033;
+}
+
+/* Keep white's intended move red. Other playable lock points remain hollow. */
+#board.learn-point .lock-point:not(.goal,.armed,:focus-visible)::after {
+  inset:20%; border:1.5px solid #217965ad; box-shadow:none; background:none;
+}
+#board.learn-point .lock-point:has(.forecast):not(.armed,:focus-visible)::after {display:none}
+#board.learn-point .lock-point .forecast {background:#fff9; border-color:#c35031}
+#board.learn-point .intersection.goal:not(.armed)::after {
+  --ink:linear-gradient(#ffec90,#ffec90);
+  inset:5%; border:none; border-radius:0; box-shadow:none; animation:none;
+  background:
+    var(--ink) top left, var(--ink) top right, var(--ink) bottom left, var(--ink) bottom right,
+    var(--ink) top left, var(--ink) top right, var(--ink) bottom left, var(--ink) bottom right;
+  background-size:30% 3px,30% 3px,30% 3px,30% 3px,3px 30%,3px 30%,3px 30%,3px 30%;
+  background-repeat:no-repeat;
+  filter:drop-shadow(0 1px 0 #702f10) drop-shadow(0 0 1px #572c0b);
+}

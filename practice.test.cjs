@@ -107,3 +107,51 @@ test('in a two-ended escape, the solution names only the end still playable afte
   assert.doesNotMatch(lesson.solution,/F1/);
   assert.equal(P.play(step,0).won,true);
 });
+
+test('a two-step five with no refund cannot be offered as a way to continue',()=>{
+  const s=G.adventure(1);
+  s.bans.fill(null);
+  s.terrain.fill(null);
+  s.bag=['anchor','anchor'];
+  s.board.fill('anchor',1,4);
+  s.level='expert';
+  const miss=place(s,42);
+  const line=place(place(s,4),0);
+  assert.equal(line.score,100);
+  assert.equal(line.over,'empty');
+  const {lesson}=R.report([s,miss,place(miss,43)]);
+  assert.equal(lesson,null);
+});
+
+test('登峰 · the three-stone rehearsal really crosses into 问月 and preserves the finished run',()=>{
+  // Snapshot before move 75 of the reviewed 1.30.2 game. The original
+  // branch exhausted all three stones without reaching the supply.
+  const s={...G.adventure(2436254478),rulesVersion:23,level:'expert',stage:3,w:8,h:8,
+    rng:533171168,turn:74,score:3497,clears:14,lines:14,bag:['normal','gold','normal'],
+    lastBlack:11,lastWhite:12,skills:['spring','cross','land','revive','wind'],revived:true,streak:1,dry:2,
+    board:Array(64).fill(null),terrain:Array(64).fill(null),bans:Array(64).fill(null),spirit:null};
+  for(const i of [1,7,12,20,29,36,42,45,50,55]) s.board[i]='white';
+  for(const i of [11,13,14,21,34,41]) s.board[i]='normal';
+  s.board[32]=s.board[37]='anchor';
+  s.bans[16]=s.bans[44]='black';s.bans[3]=s.bans[46]='white';
+  s.terrain[6]=s.terrain[38]='gold';s.terrain[41]='spring';
+  const a=place(s,25),b=place(a,33,1),c=place(b,57);
+  assert.equal(c.over,'empty');
+  const history=[s,a,b,c],original=structuredClone(history);
+  const {lesson,html}=R.report(history,{showButton:false});
+  assert.equal(lesson.kind,'crossing');
+  assert.equal(lesson.before.turn,74);
+  assert.match(lesson.solution,/普通棋下 A1.*翻倍棋下 C2.*普通棋下 E2/);
+  assert.doesNotMatch(html,/data-act="rehearse"/);
+  const setup=P.play(P.play(P.start(lesson),0),10);
+  assert.equal(setup.left,1);
+  assert.ok(setup.state.borrow.includes(12));
+  const win=P.play(setup,12);
+  assert.ok(win.done && win.won);
+  assert.equal(win.state.stage,4);
+  assert.equal(win.state.score,4497);
+  assert.equal(win.state.bag.length,8);
+  const miss=P.play(P.play(P.play(P.start(lesson),25),33,1),57);
+  assert.ok(miss.done && !miss.won);
+  assert.deepEqual(history,original);
+});

@@ -105,14 +105,16 @@ test('extending the gold line at G6 enables a six-stone borrow without multiplyi
 
 test('a real dual pick waits for a major and lets the player go back without spending a stake',()=>{
   const source=fs.readFileSync(require.resolve('./game.js'),'utf8');
-  const handler=source.slice(source.indexOf('  function learnSkill('),source.indexOf('  function schoolChoice('));
+  const handler=source.slice(source.indexOf('  function choicePosition('),source.indexOf('  function reward('))+
+    source.slice(source.indexOf('  function learnSkill('),source.indexOf('  function schoolChoice('));
   const s=opening(15);
   s.skills=['root','slant'];
   delete s.school;
   const actions=[],calls=[];
-  const context={s,Schools:C,study:ui,skillName:id=>id,action:()=>'',row:()=>'',back:()=>calls.push('back'),
+  const context={s,Game:G,Schools:C,study:ui,skillName:id=>id,action:()=>'',row:()=>'',back:()=>calls.push('back'),
     modal(title,html,buttons){
       assert.equal(title,'选择主修');
+      assert.ok(html.includes('余 '+s.bag.length+' 颗 · 再连五 '+(G.target(s)-s.clears)+' 次补 '+G.supply(s)+' 颗'));
       assert.match(html,/青木 · 成型/);
       assert.match(html,/星罗 · 成型/);
       assert.match(html,/同时押 1 颗/);

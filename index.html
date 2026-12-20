@@ -7,22 +7,26 @@
   <meta name="description" content="弈境 · 单人血战五子棋。连五得分，借白棋消失的空位反击，在同一张棋盘上不断成长。">
   <title>弈境 · 血战五子棋</title>
   <link rel="icon" type="image/svg+xml" href="seal.svg">
-  <link rel="stylesheet" href="style.css?v=1.31.0">
-  <link rel="stylesheet" href="social.css?v=1.31.0">
-  <link rel="stylesheet" href="impact.css?v=1.31.0">
-  <link rel="stylesheet" href="turns.css?v=1.31.0">
-  <link rel="stylesheet" href="highlights.css?v=1.31.0">
-  <link rel="stylesheet" href="moments.css?v=1.31.0">
-  <link rel="stylesheet" href="skill-fx.css?v=1.31.0">
-  <link rel="stylesheet" href="recap.css?v=1.31.0">
-  <link rel="stylesheet" href="update.css?v=1.31.0">
-  <link rel="stylesheet" href="journey.css?v=1.31.0">
-  <link rel="stylesheet" href="wonders.css?v=1.31.0">
-  <link rel="stylesheet" href="bloom.css?v=1.31.0">
-  <link rel="stylesheet" href="wardrobe.css?v=1.31.0">
-  <link rel="stylesheet" href="paths.css?v=1.31.0">
-  <link rel="stylesheet" href="schools.css?v=1.31.0">
-  <link rel="stylesheet" href="practice.css?v=1.31.0">
+  <link rel="stylesheet" href="style.css?v=1.32.0">
+  <link rel="stylesheet" href="social.css?v=1.32.0">
+  <link rel="stylesheet" href="impact.css?v=1.32.0">
+  <link rel="stylesheet" href="turns.css?v=1.32.0">
+  <link rel="stylesheet" href="highlights.css?v=1.32.0">
+  <link rel="stylesheet" href="moments.css?v=1.32.0">
+  <link rel="stylesheet" href="skill-fx.css?v=1.32.0">
+  <link rel="stylesheet" href="recap.css?v=1.32.0">
+  <link rel="stylesheet" href="update.css?v=1.32.0">
+  <link rel="stylesheet" href="journey.css?v=1.32.0">
+  <link rel="stylesheet" href="wonders.css?v=1.32.0">
+  <link rel="stylesheet" href="bloom.css?v=1.32.0">
+  <link rel="stylesheet" href="wardrobe.css?v=1.32.0">
+  <link rel="stylesheet" href="paths.css?v=1.32.0">
+  <link rel="stylesheet" href="schools.css?v=1.32.0">
+  <link rel="stylesheet" href="practice.css?v=1.32.0">
+  <link rel="stylesheet" href="table.css?v=1.32.0">
+  <link rel="stylesheet" href="lens.css?v=1.32.0">
+  <link rel="stylesheet" href="lesson.css?v=1.32.0">
+  <link rel="stylesheet" href="choices.css?v=1.32.0">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -63,7 +67,7 @@
       <button id="restart"><svg><use href="#new"/></svg>新一局</button>
     </nav>
   </header>
-  <main>
+  <main id="table">
     <section id="arena" aria-label="五子棋盘">
       <div class="frame" id="frame">
         <div id="wood">
@@ -89,12 +93,14 @@
     </section>
     <section id="panel" aria-label="本局信息">
       <div class="numbers">
+        <button id="runSummary" aria-haspopup="dialog"></button>
         <div class="points"><div class="score-label" id="scoreLabel">冒险得分</div><b id="score">0</b><small><button id="best" aria-haspopup="dialog" title="棋手生涯"><svg aria-hidden="true"><use href="#prize"/></svg><span id="record">最高 0</span><i class="inspect" aria-hidden="true"></i></button></small></div>
         <div class="counters">
           <div><span>余子</span><b id="stock">24</b></div>
           <div><span>连五</span><b id="clears">0</b></div>
           <div><span>回合</span><b id="turn">1</b></div>
         </div>
+        <button id="menu" aria-haspopup="dialog" aria-label="打开游戏菜单">菜单</button>
       </div>
       <div id="duel" role="status" hidden></div>
       <button id="route" hidden></button>
@@ -106,10 +112,6 @@
       </button>
       <div id="tray">
         <div class="subhead"><i></i><h2>手中棋子</h2><i></i></div>
-        <div id="tactics" hidden>
-          <button id="greedToggle" type="button" hidden></button>
-          <span id="relay" role="status" hidden></span>
-        </div>
         <div id="hand" role="group" aria-label="可选棋子"></div>
         <div id="power"></div>
       </div>
@@ -125,10 +127,17 @@
       <div class="notice" aria-live="polite" aria-atomic="true">
         <div id="phase"></div>
         <div id="info"></div>
+        <div id="tactics" hidden>
+          <span id="relay" hidden></span>
+          <span id="streak" hidden></span>
+        </div>
       </div>
       <div class="actions">
         <button id="undo"><svg><use href="#back"/></svg>悔棋</button>
         <button id="fuse"><svg><use href="#fusion"/></svg>炼棋</button>
+        <button id="greedToggle" type="button" hidden></button>
+        <button id="compareLesson" hidden>换种下法</button>
+        <button id="pocketBuild" aria-haspopup="dialog" hidden></button>
         <button id="training"><svg><use href="#attempt"/></svg><span>借位试炼</span></button>
       </div>
     </section>
@@ -141,39 +150,39 @@
     </div>
   </dialog>
   <noscript>请允许 JavaScript 运行以开始对弈。</noscript>
-  <script src="arts.js?v=1.31.0"></script>
-  <script src="spirit.js?v=1.31.0"></script>
-  <script src="omens.js?v=1.31.0"></script>
-  <script src="paths.js?v=1.31.0"></script>
-  <script src="schools.js?v=1.31.0"></script>
-  <script src="engine.js?v=1.31.0"></script>
-  <script src="campaign.js?v=1.31.0"></script>
-  <script src="soundtrack.js?v=1.31.0"></script>
-  <script src="audio.js?v=1.31.0"></script>
-  <script src="impact.js?v=1.31.0"></script>
-  <script src="turns.js?v=1.31.0"></script>
-  <script src="festival.js?v=1.31.0"></script>
-  <script src="replay.js?v=1.31.0"></script>
-  <script src="highlight-link.js?v=1.31.0"></script>
-  <script src="rank.js?v=1.31.0"></script>
-  <script src="submission.js?v=1.31.0"></script>
-  <script src="standings.js?v=1.31.0"></script>
-  <script src="invite-card.js?v=1.31.0"></script>
-  <script src="moments.js?v=1.31.0"></script>
-  <script src="highlights.js?v=1.31.0"></script>
-  <script src="skill-fx.js?v=1.31.0"></script>
-  <script src="wardrobe.js?v=1.31.0"></script>
-  <script src="journey.js?v=1.31.0"></script>
-  <script src="endgame.js?v=1.31.0"></script>
-  <script src="payout.js?v=1.31.0"></script>
-  <script src="bloom.js?v=1.31.0"></script>
-  <script src="showcase.js?v=1.31.0"></script>
-  <script src="paths-ui.js?v=1.31.0"></script>
-  <script src="schools-ui.js?v=1.31.0"></script>
-  <script src="practice.js?v=1.31.0"></script>
-  <script src="insight.js?v=1.31.0"></script>
-  <script src="recap.js?v=1.31.0"></script>
-  <script src="updates.js?v=1.31.0"></script>
-  <script src="game.js?v=1.31.0"></script>
+  <script src="arts.js?v=1.32.0"></script>
+  <script src="spirit.js?v=1.32.0"></script>
+  <script src="omens.js?v=1.32.0"></script>
+  <script src="paths.js?v=1.32.0"></script>
+  <script src="schools.js?v=1.32.0"></script>
+  <script src="engine.js?v=1.32.0"></script>
+  <script src="campaign.js?v=1.32.0"></script>
+  <script src="soundtrack.js?v=1.32.0"></script>
+  <script src="audio.js?v=1.32.0"></script>
+  <script src="impact.js?v=1.32.0"></script>
+  <script src="turns.js?v=1.32.0"></script>
+  <script src="festival.js?v=1.32.0"></script>
+  <script src="replay.js?v=1.32.0"></script>
+  <script src="highlight-link.js?v=1.32.0"></script>
+  <script src="rank.js?v=1.32.0"></script>
+  <script src="submission.js?v=1.32.0"></script>
+  <script src="standings.js?v=1.32.0"></script>
+  <script src="invite-card.js?v=1.32.0"></script>
+  <script src="moments.js?v=1.32.0"></script>
+  <script src="highlights.js?v=1.32.0"></script>
+  <script src="skill-fx.js?v=1.32.0"></script>
+  <script src="wardrobe.js?v=1.32.0"></script>
+  <script src="journey.js?v=1.32.0"></script>
+  <script src="endgame.js?v=1.32.0"></script>
+  <script src="payout.js?v=1.32.0"></script>
+  <script src="bloom.js?v=1.32.0"></script>
+  <script src="showcase.js?v=1.32.0"></script>
+  <script src="paths-ui.js?v=1.32.0"></script>
+  <script src="schools-ui.js?v=1.32.0"></script>
+  <script src="practice.js?v=1.32.0"></script>
+  <script src="insight.js?v=1.32.0"></script>
+  <script src="recap.js?v=1.32.0"></script>
+  <script src="updates.js?v=1.32.0"></script>
+  <script src="game.js?v=1.32.0"></script>
 </body>
 </html>

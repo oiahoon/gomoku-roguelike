@@ -46,6 +46,37 @@ const Recap = (() => {
     return {before,kind,goal,solution,points,steps:kind==='lock'||kind==='escape'?2:1};
   }
 
+  // Only on the last three placements, when a single five would cross the
+  // stage. Try a handful of openers, then reuse the two-move coach. Verify
+  // every placement (including white's replies) before suggesting a drill.
+  const crossings=new WeakMap();
+  function crossing(before) {
+    if(crossings.has(before)) return crossings.get(before);
+    let found=null, budget=6;
+    for(let i=0;i<before.board.length && budget;i++) {
+      if(!G.legal(before,i)) continue;
+      budget--;
+      const next=G.play(before,i)?.state;
+      if(!next || next.over || next.reward || next.stage!==before.stage || next.bag.length!==2) continue;
+      const plan=I.escape(next);
+      if(!plan || plan.fuse) continue;
+      const last=G.play(next,plan.i,plan.slot)?.state;
+      if(!last || last.bag.length!==1) continue;
+      const hole=plan.ends.find(j=>{
+        const end=G.play(last,j)?.state;
+        return end && !end.over && end.stage>before.stage;
+      });
+      if(hole==null) continue;
+      const move=(state,j,k=0)=>pieces[state.bag[k]]+'下 '+coord(j,state.w);
+      const tip=last.borrow.includes(hole)?'留意白棋清线后腾出的空位。':'先为最后一颗棋留好缺口。';
+      found={kind:'crossing',before,steps:3,goal:'三手内过境。'+tip,
+        solution:[move(before,i),move(next,plan.i,plan.slot),move(last,hole)].join('，')+'，连五过境。'};
+      break;
+    }
+    crossings.set(before,found);
+    return found;
+  }
+
   function tip(moves,end) {
     const last=moves.at(-1).before;
     // A score alone does not guarantee another turn. Insight checks refunds,
@@ -54,6 +85,13 @@ const Recap = (() => {
     if(rescue && rescue.kind!=='end') {
       const move=pieces[last.bag[0]]+'下 '+coord(rescue.i,last.w);
       return lesson(last,'save','悔棋后用'+move+'，'+(rescue.points?'可得 '+fmt(rescue.points)+' 分，':'')+'还能继续下。');
+    }
+
+    const third=moves.at(-3)?.before;
+    if(end.adventure && !end.intro && end.over==='empty' && G.target(end)-end.clears===1 &&
+        third?.bag.length===3 && third.clears===end.clears) {
+      const retry=crossing(third);
+      if(retry) return retry;
     }
 
     // The last eight placements match the journal. Match the hand *after*
@@ -77,7 +115,9 @@ const Recap = (() => {
       const ready=slot<0 ? G.fuse(s,'lock') : s;
       if(!ready || ready.bag.length<2) continue;
       const next=G.play(ready,a.i,Math.max(slot,0))?.state;
-      if(!next || !G.blocked(next,a.at) || !G.preview(next,a.at)?.points) continue;
+      if(!next || !G.blocked(next,a.at)) continue;
+      const finish=G.play(next,a.at);
+      if(!finish?.black.points || finish.state.over) continue;
       return lesson(s,'lock','第 '+after.turn+' 手'+(slot<0?'先炼出':'换用')+'封锁棋下 '+coord(a.i,s.w)+
         '，白棋就堵不住 '+coord(a.at,s.w)+'，下一手可连五。');
     }
@@ -88,7 +128,10 @@ const Recap = (() => {
       const ready=plan.fuse ? G.fuse(s,plan.type) : s;
       const next=ready && G.play(ready,plan.i,plan.slot)?.state;
       // White may have taken one end of a fork in this particular game.
-      const gaps=next && plan.ends.filter(j=>G.preview(next,j)?.points).slice(0,2).map(j=>coord(j,s.w)).join(' 或 ');
+      const gaps=next && plan.ends.filter(j=>{
+        const finish=G.play(next,j);
+        return finish?.black.points && !finish.state.over;
+      }).slice(0,2).map(j=>coord(j,s.w)).join(' 或 ');
       if(!gaps) continue;
       const move=(plan.fuse?'先炼出':'用')+pieces[plan.type]+'下 '+coord(plan.i,s.w);
       return lesson(s,'escape','第 '+after.turn+' 手若'+move+'，下一手可在 '+gaps+' 连五。');
@@ -105,7 +148,7 @@ const Recap = (() => {
     return '白棋预告连五时，先在它将腾出的空位旁铺一子。下一手借位连上这颗棋，可拿至少两倍分。';
   }
 
-  function report(history) {
+  function report(history,{showButton=true}={}) {
     const end=history?.at(-1);
     const empty={html:'',lesson:null};
     if(!end?.over || end.demo) return empty;
@@ -119,8 +162,9 @@ const Recap = (() => {
     const [title,detail]=style(moves);
     const advice=tip(moves,end);
     const drill=typeof advice==='string' ? null : advice;
-    const content=drill ? '<p>'+drill.goal+'</p><button class="secondary rehearsal" data-act="rehearse">'+
-      '<svg aria-hidden="true"><use href="#attempt"/></svg>重练第 '+(drill.before.turn+1)+' 手</button>'+
+    const button=drill && showButton?'<button class="secondary rehearsal" data-act="rehearse">'+
+      '<svg aria-hidden="true"><use href="#attempt"/></svg>重练第 '+(drill.before.turn+1)+' 手</button>':'';
+    const content=drill ? '<p>'+drill.goal+'</p>'+button+
       '<details><summary>查看解法</summary><p>'+drill.solution+'</p></details>' : '<p>'+advice+'</p>';
     return {lesson:drill,html:'<section class="recap" aria-label="本局复盘"><div><h3><small>复盘</small>'+title+'</h3><span>'+detail+
       '</span></div>'+content+'</section>'};

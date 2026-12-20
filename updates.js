@@ -1,8 +1,9 @@
 // Newest first. Version links, the dialog and cache-key checks share this entry.
 const Updates = (() => {
   'use strict';
-  const version = '1.31.0';
+  const version = '1.32.0';
   const past = [
+    ['1.31.0','贪狼与传势','贪狼每境一次三倍。绝学或共鸣后 4 手内连五触发传势。无尽前两次补给提前。'],
     ['1.30.2','高分结算','分数越高，火焰越旺。超过本局单手纪录时，火翼展开。'],
     ['1.30.1','多诀齐发','多枚棋诀依次显示加成，前两诀放慢，随后逐拍加速。实战可跳过多诀结算。'],
     ['1.30.0','连五迭奏','连线、发动棋诀和回收余子逐个加速弹跳，单手突破本局最高分时展开火翼。'],
@@ -42,10 +43,10 @@ const Updates = (() => {
     const history=past.map(([v,title,detail])=>
       '<div><b>v'+v+'　'+title+'</b><p>'+detail+'</p></div>').join('');
     return '<section class="release"><div class="release-head"><b>v'+version+'</b>当前版本</div>'+
-      '<h3>贪狼与传势</h3><p>新开的山海行与每日同盘生效，原有对局沿用旧规则。</p></section>'+
-      '<div class="changes"><p><strong>贪狼 ×3</strong>　每境一次，少回收 1 颗。默认开启，点一下可留给下一次连五。</p>'+
-      '<p><strong>传势 +250</strong>　触发绝学或共鸣后，4 手内再连五。每局最多两次。</p>'+
-      '<p><strong>无尽补给</strong>　进入无尽后，再连五 2 次补 4 颗，接着再连五 3 次补 4 颗。</p></div>'+
+      '<h3>把棋盘留给你</h3><p>手机棋盘加大了。点左上角看本局和手记，右上角打开菜单。</p></section>'+
+      '<div class="changes"><p><strong>看清落点</strong>　长按滑动预览，松开不落子。连五前就能看到应手后还剩几颗。</p>'+
+      '<p><strong>封锁教学</strong>　跟着标记换棋、落子，试试堵住预告和封住白棋有什么不同。</p>'+
+      '<p><strong>选诀和重练</strong>　选诀时能看到离补给还差几次。终局可以回到关键一手重练。</p></div>'+
       '<details class="past"><summary>往期更新</summary>'+history+'</details>';
   }
   return Object.freeze({version,html});

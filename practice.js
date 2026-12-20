@@ -16,7 +16,8 @@ const Practice=(()=>{
     const before=run.state, move=!run.done && G.play(before,i,slot);
     if(!move) return null;
     const {lesson}=run,{state,black}=move,left=run.left-1;
-    const won=lesson.kind==='save' ? !state.over : lesson.kind==='borrow' ?
+    const won=lesson.kind==='crossing' ? !state.over && state.stage>lesson.before.stage :
+      lesson.kind==='save' ? !state.over : lesson.kind==='borrow' ?
       black.borrowFactor>1 && black.points>=lesson.points : black.points>0;
     const done=won || !left || !!state.over || state.reward;
     const reply=T.describe(T.record(move,before.w)).short;
@@ -135,7 +136,7 @@ const Practice=(()=>{
     }
     function draw(focus) {
       const {state,done,won,black:b}=run;
-      const outcome=won ? (lesson.kind==='save'?'成功续局':'挑战成功') : '未达成';
+      const outcome=won ? (lesson.kind==='save'?'成功续局':lesson.kind==='crossing'?'成功过境':'挑战成功') : '未达成';
       const last=b?coord(b.i,run.before.w)+' · '+run.reply:'';
       const result=b?.points?'连五 +'+b.points.toLocaleString('en-US')+' 分':last;
       const label=done ? '<strong>'+outcome+'</strong>　'+result :
