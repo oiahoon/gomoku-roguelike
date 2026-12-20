@@ -86,23 +86,25 @@ test('corrupt storage and blocked writes cannot inject display text or break the
 });
 
 test('browser panel applies immediately, previews mixed choices and leaves other main attributes intact',()=>{
-  const main={dataset:{mode:'play'}}, preview={}, note={}, grid={contains:()=>false};
+  const main={dataset:{mode:'play'}}, dialog={dataset:{}}, preview={}, note={}, grid={contains:()=>false};
   const tabs=['kitboard','kitstones','kittitle'].map(act=>({dataset:{act},setAttribute(k,v){this[k]=v}}));
   const box={querySelector:selector=>({'.kit-preview':preview,'.kit-note':note,'.kit-grid':grid})[selector],
     querySelectorAll:()=>tabs};
-  const document={querySelector:id=>id==='main'?main:null,getElementById:id=>id==='wardrobe'?box:null};
+  const document={querySelector:id=>id==='main'?main:null,getElementById:id=>id==='wardrobe'?box:id==='dialog'?dialog:null};
   const browser=vm.runInNewContext(fs.readFileSync(require.resolve('./wardrobe.js'),'utf8')+';Wardrobe',{document,Campaign:C});
   const db=store(), kit=browser.create(db.load,db.save);
   kit.record(end({score:8500,clears:10,bestStreak:4}));
   const {actions}=kit.panel();
   actions.wearbamboo();actions.kitstones();actions.wearlacquer();
   assert.deepEqual(main.dataset,{mode:'play',inlay:'bamboo',jade:'lacquer'});
+  assert.deepEqual(dialog.dataset,{inlay:'bamboo',jade:'lacquer'});
   actions.kittitle();actions.wearstars();
   assert.equal(tabs[2]['aria-pressed'],true);
   assert.match(preview.innerHTML,/摘星人.*青篁棋盘 · 朱漆棋子/);
   assert.match(grid.innerHTML,/踏雪人，未解锁，/);
   actions.kitReset();
   assert.deepEqual(main.dataset,{mode:'play'});
+  assert.deepEqual(dialog.dataset,{});
   assert.match(preview.innerHTML,/无称号.*原木棋盘 · 墨玉棋子/);
 });
 

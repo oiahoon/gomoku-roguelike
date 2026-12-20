@@ -241,20 +241,22 @@ const Insight = (() => {
     return best;
   }
 
-  // No coordinates or hidden draws in the passive coach. A point banned
-  // to black is still a possible white finish, but a locked point isn't.
-  function forecast(s) {
-    const cue={double:false,borrow:false};
+  // Only show alternatives to an announced five. The first item is white's
+  // actual target. Other points are possible finishes, not predicted moves.
+  function whiteFinishes(s) {
     if(s.over || s.reward || s.threat==null || !G.legal(s,s.threat,'white') ||
-        !G.threatLines(s).length) return cue;
-    const test={...s};
-    cue.double=s.board.some((_,i)=>{
-      if(i===s.threat || !G.legal(s,i,'white')) return false;
+        !G.threatLines(s).length) return [];
+    const test={...s}, points=[s.threat];
+    for(let i=0;i<s.board.length;i++) {
+      if(i===s.threat || !G.legal(s,i,'white')) continue;
       test.threat=i;
-      return G.threatLines(test).length>0;
-    });
-    cue.borrow=!!borrowRoute(s,s.bag.slice(0,3),null,true);
-    return cue;
+      if(G.threatLines(test).length) points.push(i);
+    }
+    return points;
+  }
+
+  function forecast(s,points=whiteFinishes(s)) {
+    return {double:points.length>1,borrow:points.length>0 && !!borrowRoute(s,s.bag.slice(0,3),null,true)};
   }
 
   // Two-ply threats provable from the board. No access to the white AI,
@@ -320,6 +322,6 @@ const Insight = (() => {
         !(s.adventure && s.skills.includes('revive') && !s.revived))) return [];
     return [p,p-1,p+1,p-s.w,p+s.w].filter(i=>G.preview(s,i,k)?.stops);
   }
-  return Object.freeze({borrow,setup,last,shape,escape,finish,forecast,interrupts});
+  return Object.freeze({borrow,setup,last,shape,escape,finish,whiteFinishes,forecast,interrupts});
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Insight;

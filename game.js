@@ -6,10 +6,10 @@
   const icon = id => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;
   const coord = (i, w = s.w) => String.fromCharCode(65 + i % w) + (1 + Math.floor(i / w));
   const glyph = {
-    gold: '<path d="m6 16 10 10m0-10L6 26M21 17q1-5 6-5 6 0 6 5c0 4-5 6-11 11h12"/>',
-    anchor: '<path d="M20 20q-5-8-9-8a8 8 0 0 0 0 16q4 0 9-8t9-8a8 8 0 0 1 0 16q-4 0-9-8Z"/>',
-    lock: '<path d="m20 8 12 12-12 12L8 20zM20 2v6m0 24v6M2 20h6m24 0h6"/><circle cx="20" cy="20" r="3" fill="currentColor"/>',
-    temp: '<path d="m16 16 5-5v18m-6 0h12"/>',
+    gold: '<path d="m5 15 10 10m0-10L5 25M21 14q1-4 6-4 6 0 6 5c0 4-4 5-12 14h13"/>',
+    anchor: '<path d="M20 20Q15 12 10 12a8 8 0 0 0 0 16Q15 28 20 20T30 12a8 8 0 0 1 0 16Q25 28 20 20Z"/>',
+    lock: '<path d="m20 3 17 17-17 17L3 20Z"/><circle cx="20" cy="20" r="4" fill="currentColor" stroke="none"/>',
+    temp: '<path d="m14 15 7-6v22m-7 0h14"/>',
   };
   const names = {normal:'普通棋',white:'白棋',anchor:'永恒棋',gold:'翻倍棋',lock:'封锁棋',temp:'留场棋'};
   const powers = {
@@ -20,7 +20,7 @@
     temp:'下次连五后留在原位，随后变为普通棋'
   };
   const stone = (type, cls = '') => `<span aria-hidden="true" class="stone ${type} ${cls}">${glyph[type] ?
-    `<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${glyph[type]}</svg>` : ''}</span>`;
+    `<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">${glyph[type]}</svg>` : ''}</span>`;
   // All numbers used for play come from the engine. Descriptions and artwork live here.
   const codex = {
     heal: ['生生不息','移走的黑棋按 75% 回收，向下取整。','回收',
@@ -758,13 +758,16 @@
     persist();render();endOrPrompt();
   }
   function inspect(state) {
-    if(!hints.has(state)) hints.set(state,{holes:Insight.borrow(state),last:Insight.last(state),escape:Insight.escape(state)});
+    if(!hints.has(state)) hints.set(state,{holes:Insight.borrow(state),last:Insight.last(state),
+      escape:Insight.escape(state),finishes:Insight.whiteFinishes(state)});
     return hints.get(state);
   }
   function whiteForecast(hint,locking,canLock) {
-    const facts=inspect(s).forecast ??= Insight.forecast(s);
+    const view=inspect(s);
+    const facts=view.forecast ??= Insight.forecast(s,view.finishes);
     if(!facts.double && !facts.borrow) return false;
-    const title='白棋预告 · '+coord(s.threat)+(facts.double?' · 另有一处':'');
+    const others=view.finishes.length-1;
+    const title='白棋预告 · '+coord(s.threat)+(others>1?' · 另有 '+others+' 处':facts.double?' · 另有一处':'');
     const defense=locking && canLock ? '落青圈让白棋停手。' :
       facts.double ? '只占一处挡不住。' : canLock?'用封锁棋可阻断。':'';
     const counter=hint?.kind==='borrow'?'放行可借位，点「破局提示」。':'放行后可借位反击。';
@@ -904,29 +907,32 @@
     const grain = $('grain'), w = 1440;
     grain.width = grain.height = w;
     const ctx = grain.getContext('2d');
-    const rand = (() => {let r = 82; return () => (r = r*16807%2147483647)/2147483647})();
-    // Fine, wavy kaya grain. Repaint only when the dimensions change.
-    for (let a = -20; a < w+20; a += .25+rand()*1.85) {
-      const shade = .018 + rand()**4*.16;
-      ctx.strokeStyle = `rgba(132,72,27,${shade})`;
-      ctx.lineWidth = .5 + rand() * 2;
-      ctx.beginPath();
-      for (let y = 0; y <= w; y+=8) {
-        const dx = 3*Math.sin(a*.019+y*.005)+4*Math.cos(a*.012+y*.009)+Math.sin(y*.035+a*.12)*.6;
-        ctx.lineTo(y, a + dx + rand()*.65);
-      }
-      ctx.stroke();
-    }
+    // The wood is independent of the grid. Only the incised lines and
+    // star points need redrawing when the board grows.
     const map = i => xy(i,s).map(v => v*w/100);
     const [x0,y0] = map(0), [x1,y1] = map(s.board.length-1);
-    function line(x,y,xx,yy,outer) {
-      ctx.lineWidth = outer ? 4.1 : 2.65;
-      ctx.strokeStyle = outer ? '#5c351a' : '#815432';
-      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(xx,yy);ctx.stroke();
+    // One path per pass keeps the intersections from darkening twice.
+    function engrave(offset, color, width) {
+      ctx.save();
+      ctx.translate(offset,offset);
+      ctx.beginPath();
+      for(let i=0;i<s.w;i++) {
+        const x=map(i)[0];
+        ctx.moveTo(x,y0);ctx.lineTo(x,y1);
+      }
+      for(let i=0;i<s.h;i++) {
+        const y=map(i*s.w)[1];
+        ctx.moveTo(x0,y);ctx.lineTo(x1,y);
+      }
+      ctx.lineCap='square';
+      ctx.lineWidth=width;
+      ctx.strokeStyle=color;
+      ctx.stroke();
+      ctx.restore();
     }
-    for(let i=0;i<s.w;i++) line(map(i)[0],y0,map(i)[0],y1,i === 0 || i === s.w-1);
-    for(let i=0;i<s.h;i++) line(x0,map(i*s.w)[1],x1,map(i*s.w)[1],i===0 || i===s.h-1);
-    ctx.fillStyle = '#4b2813';
+    engrave(2.7,'#fff5c18a',4.3);
+    engrave(0,'#542d17e6',4.2);
+    ctx.fillStyle='#502d19';
     for (let x of [1,s.w-2]) for (let y of [1,s.h-2]) {
       ctx.beginPath();ctx.arc(...map(y*s.w+x),9,0,2*Math.PI);ctx.fill();
     }
@@ -935,8 +941,10 @@
   const cell = i => board.querySelector(`[data-i="${i}"]`);
   function paint(state = s, animate = null, committed = false) {
     rays.classList.remove('muted-threat');
+    board.classList.remove('aiming');
     const size = unit(state), soul=liveSpirit(state);
     const holes = !committed && state.borrow.length && coaching() ? inspect(state).holes : [];
+    const finishes=!committed && !mode && state.threat!=null && coaching() ? inspect(state).finishes : [];
     const rescue=!committed && state===s && requested.has(s) && routeHint();
     let html = '';
     for (let i=0; i<state.w; i++) html += `<span class="axis" style="${loc(xy(i,state)[0],xy(0,state)[1]-.62*size)}">${String.fromCharCode(65+i)}</span>`;
@@ -947,9 +955,11 @@
       const banned = state.bans[i], glow = !type && state.borrow.includes(i) && banned!=='black';
       const hole=glow && holes.find(p=>p.i===i);
       const threat = state.threat === i, locked = Game.blocked(state,i);
+      const alternate = !threat && finishes.includes(i);
       const cls = choose ? 'choose' : type ? 'occupied' : banned === 'black' ? 'illegal' : target ? 'goal' : '';
       let title = type ? names[type] : banned === 'black' ? '禁黑' : banned === 'white' ? '禁白' : locked ? '封锁点' : '空位';
       if (threat) title += '，白棋预告';
+      if (alternate) title += '，白棋也可在此连五';
       if (glow) title += hole?.factor>1 ? '，借位 ×'+hole.factor : hole?.points ? '，可连五，无借位加成' : '，新空位';
       const tile = state.terrain?.[i];
       if (tile) title += '，'+tileName(tile);
@@ -963,8 +973,8 @@
       if (state.trace?.lines.some(line=>line.includes(i))) title+='，回锋金痕';
       const recent = i===state.lastWhite || i===state.lastBlack;
       let inside = type ? stone(type,(i===animate ? 'drop ' : '') + (recent && ['normal','white'].includes(type) ? 'recent' : '') + soulClass(tagged?soul:null)) :
-        (threat ? '<i class="forecast"></i>' :
-        banned ? `<i class="ban ${banned}"></i>` : locked ? '<i class="ward"></i>' : '');
+        (banned ? `<i class="ban ${banned}"></i>` : locked ? '<i class="ward"></i>' : '');
+      if (threat || alternate) inside += threat ? '<i class="forecast"></i>' : '<i class="alt-threat"></i>';
       if (glow) inside=(hole?.factor>1 ? '<i class="lit multiple">×'+hole.factor+'</i>' :
         '<i class="vacated'+(hole?.points?' finish':'')+'"></i>')+inside;
       if (tile) inside += tileIcon(tile);
@@ -976,12 +986,26 @@
     board.dataset.picking=mode;
     board.innerHTML = html;
     rays.setAttribute('viewBox','0 0 100 100');
-    rays.innerHTML = (!committed && state.threat !== null ? trace(Game.threatLines(state),'#bf4826','threat') : '')+
-      (state.trace?.lines.map(path=>{
-        const d='M'+xy(path[0],state).join(' ')+' L'+xy(path.at(-1),state).join(' ');
-        return '<g class="gold-trace"><path d="'+d+'"/><path d="'+d+'"/>'+
-          path.map(i=>state.board[i]?'':'<circle cx="'+xy(i,state)[0]+'" cy="'+xy(i,state)[1]+'" r=".64"/>').join('')+'</g>';
-      }).join('')||'');
+    // Keep the trace on the wood. Never draw gold through a piece's inlay.
+    const inset=i=>state.board[i] ? .43 : i===state.threat ? .4 :
+      finishes.includes(i) || state.borrow.includes(i) || state.terrain?.[i] ||
+      state.bans[i] || Game.blocked(state,i) ? .24 : 0;
+    rays.innerHTML = (state.trace?.lines.map(path=>{
+      const d=thread(path,state,inset);
+      return '<g class="gold-trace"><path d="'+d+'"/><path d="'+d+'"/>'+
+        path.map(i=>inset(i)?'':'<circle cx="'+xy(i,state)[0]+'" cy="'+xy(i,state)[1]+'" r=".62"/>').join('')+'</g>';
+    }).join('')||'')+(!committed && state.threat !== null ? trace(Game.threatLines(state),'#bf4826','threat') : '');
+  }
+  // Trim each segment in grid units for horizontal, vertical and diagonal lines.
+  function thread(line,state,inset) {
+    const [x,y]=xy(line[0],state), [u,v]=xy(line[1],state);
+    const length=Math.hypot(u-x,v-y)/unit(state);
+    if(!length) return '';
+    const point=(i,r)=>{
+      const [a,b]=xy(i,state);
+      return (a+(u-x)*r/length)+' '+(b+(v-y)*r/length);
+    };
+    return line.slice(1).map((i,k)=>'M'+point(line[k],inset(line[k]))+'L'+point(i,-inset(i))).join('');
   }
   function trace(lines, color, kind = '') {
     return lines.map(arr => `<path d="M${xy(arr[0]).join(' ')} L${xy(arr.at(-1)).join(' ')}" stroke="${color}" stroke-width="${kind==='sweep' ? .9 : .55}" class="${kind}" ${kind==='threat'?'stroke-dasharray="1.4 1.3" opacity=".78"':'pathLength="1"'}/>`).join('');
@@ -1016,7 +1040,7 @@
   function legend() {
     const visible=new Set(s.terrain);
     for(const [i,ban] of s.bans.entries()) {
-      if(ban && !s.board[i] && i!==s.threat) visible.add(ban);
+      if(ban && !s.board[i]) visible.add(ban);
     }
     if(s.threat!=null) visible.add('forecast');
     if(coaching() && s.borrow.length && inspect(s).holes.some(p=>p.factor>1)) visible.add('borrow');
@@ -1118,14 +1142,10 @@
     const ctx=canvas.getContext('2d'), w=canvas.width, h=canvas.height;
     ctx.clearRect(0,0,w,h);
     ctx.drawImage(grain,x-scale*w/2,y-scale*h/2,scale*w,scale*h,0,0,w,h);
-    // At an edge, extend just the wood texture, never the lines or stones.
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0,0,w,h);
-    ctx.rect(w/2-x/scale,h/2-y/scale,grain.width/scale,grain.height/scale);
-    ctx.clip('evenodd');
-    ctx.drawImage(grain,0,0,scale*w,grain.height*.08,0,0,w,h);
-    ctx.restore();
+    // Keep the zoomed wood aligned with the grid, including at the edges.
+    const surface=canvas.parentElement.style;
+    surface.setProperty('--span',grain.width/(scale*2)+'px');
+    surface.setProperty('--origin',(w/4-x/(scale*2))+'px '+(h/4-y/(scale*2))+'px');
     let pieces='';
     for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++) {
       const col=i%s.w+dx, row=Math.floor(i/s.w)+dy;
@@ -1156,7 +1176,9 @@
     board.querySelector('.prepares')?.classList.remove('prepares');
     board.querySelector('.armed')?.classList.remove('armed');
     rays.classList.remove('muted-threat');
-    for(const el of board.querySelectorAll('.project-lock')) el.classList.remove('project-lock');
+    board.classList.remove('aiming');
+    for(const el of board.querySelectorAll('.project-lock,.win-line,.redirect-target'))
+      el.classList.remove('project-lock','win-line','redirect-target');
     for (const el of rays.querySelectorAll('.preview')) el.remove();
     hover = null; slotGlow([]);
     status();
@@ -1194,12 +1216,16 @@
       return;
     }
     const p=move.black;
+    board.classList.add('aiming');
     cell(i).insertAdjacentHTML('beforeend',stone(p.type,'ghost'+soulClass(liveSpirit(s)?.slot===slot?s.spirit:null)));
     const guidance=coaching() && !p.points && (s.bag.length>1 || inspect(s).last?.kind==='revive');
     const setup=guidance && Insight.setup(s,i,slot);
     const shape=guidance && !setup && Insight.shape(s,i,slot);
-    if (p.points) rays.innerHTML += trace(p.lines,'#fff1ac','preview');
-    else if (shape) traceShape(shape,true);
+    if (p.points) {
+      for(const j of new Set(p.lines.flat())) cell(j).classList.add('win-line');
+      rays.insertAdjacentHTML('beforeend',p.lines.map(line=>
+        '<path class="preview win-ray" d="'+thread(line,s,()=>.38)+'"/>').join(''));
+    } else if (shape) traceShape(shape,true);
     let info = s.bans[i] === 'white' ? '禁白点，只有黑棋可以落在这里。' :
       p.length === 4 ? '已连四子，留意两端的空位。' : powers[p.type];
     if (p.points) {
@@ -1215,6 +1241,7 @@
         info=move.state.reply==='blocked' ? '占住最后的白棋落点，白棋无处可下。' :
           move.white?.lines.length ? '白棋改走 '+coord(move.white.i)+' 仍能连五。' : '占住 '+target+'，白棋会改走其他位置。';
         rays.classList.add('muted-threat');
+        if(move.white?.lines.length) cell(move.white.i)?.classList.add('redirect-target');
       } else if (p.removed.includes(i) && (i===s.threat || (p.type==='lock' &&
           Math.abs(i%s.w-s.threat%s.w)+Math.abs(Math.floor(i/s.w)-Math.floor(s.threat/s.w))===1))) {
         info='此棋将被回收，白棋仍在 '+target+' 连五。';
@@ -2393,9 +2420,9 @@
     ${study.manual()}
     ${PathUI.manual()}
     <details class="manual"><summary>白棋应手、借位与试炼</summary>
-    <p><strong>白棋预告</strong>　红色虚线表示白棋下一手想连五。用普通棋占住预告点，白棋会另选位置。若提示有两处可连五，只占一处挡不住。放行前先长按空位或悬停，看看手里的棋能不能借位反击。</p>
+    <p><strong>白棋预告</strong>　红色虚线连向白棋预告点。开启战术提示后，小红圈标出其他可连五的位置。用普通棋占住预告点，白棋会另选位置。放行前先长按空位或悬停，看看手里的棋能不能借位反击。</p>
     <p><strong>封锁阻断</strong>　选中封锁棋后，青色标记显示可以阻断的位置。落在预告点或上下左右紧邻点，白棋停一手。若封锁棋随连五被移走，阻断失效。连续落子照常消耗余子。</p>
-    <p><strong>借位预演</strong>　悬停或长按看放行后的反击，只用手中已知的棋。白棋清线后，空圈是刚腾出的点，青点可连五，金色数字是借位倍率。活三、活四与双重威胁按白棋应手前的棋形提示，不额外加分。</p>
+    <p><strong>借位预演</strong>　悬停或长按看放行后的反击，只用手中已知的棋。白棋清线后，青色空圈是刚腾出的点，金点可连五，金色数字是借位倍率。活三、活四与双重威胁按白棋应手前的棋形提示，不额外加分。</p>
     <p><strong>高光回看</strong>　打开「对局手记」，可回看连五前的棋形、落点与每项加分。战绩图也可以切换到本局最佳一手。</p>
     <div class="dialog-actions trial-actions">`+action('last','绝境借位')+action('link','借势回春')+action('tide','顺水推舟')+action('skills','棋诀共鸣')+action('peak','一手千钧')+action('chain','连续阻断')+action('practice','封锁试炼')+action('demo','借位试炼')+`</div>
     </details><details class="manual"><summary>棋子、地形与冒险成长</summary>

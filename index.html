@@ -7,30 +7,50 @@
   <meta name="description" content="弈境 · 单人血战五子棋。连五得分，借白棋消失的空位反击，在同一张棋盘上不断成长。">
   <title>弈境 · 血战五子棋</title>
   <link rel="icon" type="image/svg+xml" href="seal.svg">
-  <link rel="stylesheet" href="style.css?v=1.32.0">
-  <link rel="stylesheet" href="social.css?v=1.32.0">
-  <link rel="stylesheet" href="impact.css?v=1.32.0">
-  <link rel="stylesheet" href="turns.css?v=1.32.0">
-  <link rel="stylesheet" href="highlights.css?v=1.32.0">
-  <link rel="stylesheet" href="moments.css?v=1.32.0">
-  <link rel="stylesheet" href="skill-fx.css?v=1.32.0">
-  <link rel="stylesheet" href="recap.css?v=1.32.0">
-  <link rel="stylesheet" href="update.css?v=1.32.0">
-  <link rel="stylesheet" href="journey.css?v=1.32.0">
-  <link rel="stylesheet" href="wonders.css?v=1.32.0">
-  <link rel="stylesheet" href="bloom.css?v=1.32.0">
-  <link rel="stylesheet" href="wardrobe.css?v=1.32.0">
-  <link rel="stylesheet" href="paths.css?v=1.32.0">
-  <link rel="stylesheet" href="schools.css?v=1.32.0">
-  <link rel="stylesheet" href="practice.css?v=1.32.0">
-  <link rel="stylesheet" href="table.css?v=1.32.0">
-  <link rel="stylesheet" href="lens.css?v=1.32.0">
-  <link rel="stylesheet" href="lesson.css?v=1.32.0">
-  <link rel="stylesheet" href="choices.css?v=1.32.0">
+  <link rel="preload" as="image" href="kaya.webp">
+  <link rel="preload" as="image" href="obsidian.webp">
+  <link rel="preload" as="image" href="ivory.webp">
+  <link rel="stylesheet" href="style.css?v=1.33.0">
+  <link rel="stylesheet" href="social.css?v=1.33.0">
+  <link rel="stylesheet" href="impact.css?v=1.33.0">
+  <link rel="stylesheet" href="turns.css?v=1.33.0">
+  <link rel="stylesheet" href="highlights.css?v=1.33.0">
+  <link rel="stylesheet" href="moments.css?v=1.33.0">
+  <link rel="stylesheet" href="skill-fx.css?v=1.33.0">
+  <link rel="stylesheet" href="recap.css?v=1.33.0">
+  <link rel="stylesheet" href="update.css?v=1.33.0">
+  <link rel="stylesheet" href="journey.css?v=1.33.0">
+  <link rel="stylesheet" href="wonders.css?v=1.33.0">
+  <link rel="stylesheet" href="bloom.css?v=1.33.0">
+  <link rel="stylesheet" href="wardrobe.css?v=1.33.0">
+  <link rel="stylesheet" href="paths.css?v=1.33.0">
+  <link rel="stylesheet" href="schools.css?v=1.33.0">
+  <link rel="stylesheet" href="practice.css?v=1.33.0">
+  <link rel="stylesheet" href="table.css?v=1.33.0">
+  <link rel="stylesheet" href="lens.css?v=1.33.0">
+  <link rel="stylesheet" href="lesson.css?v=1.33.0">
+  <link rel="stylesheet" href="choices.css?v=1.33.0">
+  <link rel="stylesheet" href="markers.css?v=1.33.0">
+  <link rel="stylesheet" href="landing.css?v=1.33.0">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
+      <linearGradient id="gilt" x2="0" y2="1">
+        <stop stop-color="#fff3be"/><stop offset=".45" stop-color="#ffcf64"/><stop offset=".78" stop-color="#eca53d"/><stop offset="1" stop-color="#ffdc83"/>
+      </linearGradient>
+      <linearGradient id="jade" x2=".65" y2="1">
+        <stop stop-color="#dcffe0"/><stop offset=".65" stop-color="#79e6bf"/><stop offset="1" stop-color="#42bc9b"/>
+      </linearGradient>
+      <linearGradient id="crystal" x2=".4" y2="1">
+        <stop stop-color="#f5e4ff"/><stop offset=".65" stop-color="#cea6fd"/><stop offset="1" stop-color="#ac80e5"/>
+      </linearGradient>
+      <symbol id="cloud-corner" viewBox="0 0 40 40">
+        <path fill="var(--edge,#153c2c)" d="M2 31V12Q2 2 12 2H31Q26 4 25 9Q24 15 16 16Q15 24 9 25Q4 26 2 31Z"/>
+        <path fill="currentColor" d="M1 37V12Q1 1 12 1H37Q33 4 28 4H13Q4 4 4 13V28Q4 33 1 37Z"/>
+        <path d="M3 24C9 26 14 23 14 18C14 14 9 14 9 18Q9 20 11 20M24 3C26 9 23 14 18 14C14 14 14 9 18 9Q20 9 20 11M3 18C6 17 8 14 8 11Q11 13 13 10Q14 7 11 7M7 12C5 9 6 6 9 5" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round"/>
+        <circle cx="17" cy="17" r="1.7" fill="currentColor"/>
+      </symbol>
       <symbol id="journal" viewBox="0 0 24 24"><path d="M5 7a9 9 0 1 1-1.6 9M5 2v5h5M12 7v5l4 2"/></symbol>
       <symbol id="mountain" viewBox="0 0 24 24"><path d="M1 20 10 5l5 8 3-5 5 12H1ZM7 10l3 2 2-3m3 4 3 5"/><circle cx="17" cy="4" r="2"/></symbol>
       <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></symbol>
@@ -72,11 +92,16 @@
       <div class="frame" id="frame">
         <div id="wood">
           <canvas id="grain" aria-hidden="true"></canvas>
+          <div class="corners" aria-hidden="true">
+            <svg><use href="#cloud-corner"/></svg>
+            <svg><use href="#cloud-corner"/></svg>
+            <svg><use href="#cloud-corner"/></svg>
+            <svg><use href="#cloud-corner"/></svg>
+          </div>
           <div id="board" role="group" aria-label="黑棋落点"></div>
           <svg id="rays" aria-hidden="true"></svg>
           <div id="effects" aria-hidden="true"></div>
         </div>
-        <div class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       </div>
       <div class="legend" id="legend" aria-label="当前棋盘图例">
         <span data-key="gold"><i class="site gold"><svg><use href="#ore"/></svg></i>金脉</span>
@@ -150,39 +175,39 @@
     </div>
   </dialog>
   <noscript>请允许 JavaScript 运行以开始对弈。</noscript>
-  <script src="arts.js?v=1.32.0"></script>
-  <script src="spirit.js?v=1.32.0"></script>
-  <script src="omens.js?v=1.32.0"></script>
-  <script src="paths.js?v=1.32.0"></script>
-  <script src="schools.js?v=1.32.0"></script>
-  <script src="engine.js?v=1.32.0"></script>
-  <script src="campaign.js?v=1.32.0"></script>
-  <script src="soundtrack.js?v=1.32.0"></script>
-  <script src="audio.js?v=1.32.0"></script>
-  <script src="impact.js?v=1.32.0"></script>
-  <script src="turns.js?v=1.32.0"></script>
-  <script src="festival.js?v=1.32.0"></script>
-  <script src="replay.js?v=1.32.0"></script>
-  <script src="highlight-link.js?v=1.32.0"></script>
-  <script src="rank.js?v=1.32.0"></script>
-  <script src="submission.js?v=1.32.0"></script>
-  <script src="standings.js?v=1.32.0"></script>
-  <script src="invite-card.js?v=1.32.0"></script>
-  <script src="moments.js?v=1.32.0"></script>
-  <script src="highlights.js?v=1.32.0"></script>
-  <script src="skill-fx.js?v=1.32.0"></script>
-  <script src="wardrobe.js?v=1.32.0"></script>
-  <script src="journey.js?v=1.32.0"></script>
-  <script src="endgame.js?v=1.32.0"></script>
-  <script src="payout.js?v=1.32.0"></script>
-  <script src="bloom.js?v=1.32.0"></script>
-  <script src="showcase.js?v=1.32.0"></script>
-  <script src="paths-ui.js?v=1.32.0"></script>
-  <script src="schools-ui.js?v=1.32.0"></script>
-  <script src="practice.js?v=1.32.0"></script>
-  <script src="insight.js?v=1.32.0"></script>
-  <script src="recap.js?v=1.32.0"></script>
-  <script src="updates.js?v=1.32.0"></script>
-  <script src="game.js?v=1.32.0"></script>
+  <script src="arts.js?v=1.33.0"></script>
+  <script src="spirit.js?v=1.33.0"></script>
+  <script src="omens.js?v=1.33.0"></script>
+  <script src="paths.js?v=1.33.0"></script>
+  <script src="schools.js?v=1.33.0"></script>
+  <script src="engine.js?v=1.33.0"></script>
+  <script src="campaign.js?v=1.33.0"></script>
+  <script src="soundtrack.js?v=1.33.0"></script>
+  <script src="audio.js?v=1.33.0"></script>
+  <script src="impact.js?v=1.33.0"></script>
+  <script src="turns.js?v=1.33.0"></script>
+  <script src="festival.js?v=1.33.0"></script>
+  <script src="replay.js?v=1.33.0"></script>
+  <script src="highlight-link.js?v=1.33.0"></script>
+  <script src="rank.js?v=1.33.0"></script>
+  <script src="submission.js?v=1.33.0"></script>
+  <script src="standings.js?v=1.33.0"></script>
+  <script src="invite-card.js?v=1.33.0"></script>
+  <script src="moments.js?v=1.33.0"></script>
+  <script src="highlights.js?v=1.33.0"></script>
+  <script src="skill-fx.js?v=1.33.0"></script>
+  <script src="wardrobe.js?v=1.33.0"></script>
+  <script src="journey.js?v=1.33.0"></script>
+  <script src="endgame.js?v=1.33.0"></script>
+  <script src="payout.js?v=1.33.0"></script>
+  <script src="bloom.js?v=1.33.0"></script>
+  <script src="showcase.js?v=1.33.0"></script>
+  <script src="paths-ui.js?v=1.33.0"></script>
+  <script src="schools-ui.js?v=1.33.0"></script>
+  <script src="practice.js?v=1.33.0"></script>
+  <script src="insight.js?v=1.33.0"></script>
+  <script src="recap.js?v=1.33.0"></script>
+  <script src="updates.js?v=1.33.0"></script>
+  <script src="game.js?v=1.33.0"></script>
 </body>
 </html>

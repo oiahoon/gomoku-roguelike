@@ -34,12 +34,12 @@ main[data-inlay] #board .axis{color:#5e4934}
 [data-jade="lapis"]{--ink-top:#234497;--ink-low:#070e36;--pearl:#e4cf92;--glint:#ffd881}
 [data-jade="maple"]{--ink-top:#995030;--ink-low:#36181a;--pearl:#f6c688;--glint:#ffbc66}
 [data-jade="stars"]{--ink-top:#6e4395;--ink-low:#1c0d33;--pearl:#d7c3f5;--glint:#f5d8ff}
-:is(main[data-jade] :is(#board,#hand),.kit-swatch:not([data-jade=""])) .stone.normal{
+:is(main[data-jade] :is(#board,#hand),dialog[data-jade] :is(.review-board,.practice-hand),.kit-swatch:not([data-jade=""])) .stone.normal{
   background:radial-gradient(ellipse 39% 23% at 30% 18%,#fff5,transparent),
     radial-gradient(circle at 46% 38%,transparent 49%,#0004 64%,var(--glint) 80%),
     radial-gradient(ellipse at 45% 32%,var(--ink-top),var(--ink-low) 65%)
 }
-:is(main[data-jade] #board,.kit-swatch:not([data-jade=""])) .stone.white{
+:is(main[data-jade] #board,dialog[data-jade] .review-board,.kit-swatch:not([data-jade=""])) .stone.white{
   background:radial-gradient(ellipse 46% 27% at 30% 21%,#fff,transparent),
     radial-gradient(ellipse at 40% 34%,white,#fffcf3 41%,var(--pearl) 69%,#fffcee 84%)
 }
@@ -54,8 +54,10 @@ main[data-inlay] #board .axis{color:#5e4934}
 .kit-preview{align-items:center;gap:16px;padding:13px 16px;background:linear-gradient(103deg,#071e21,#0b23257d),url('mountains.webp') center 48%/cover}
 .kit-preview b{font:600 21px/1.4 var(--serif);letter-spacing:.12em;color:var(--kit-gold)}
 #wardrobe small{display:block;font:13px/1.4 system-ui;color:var(--dim);margin-top:3px}
+/* The default tile must not inherit the equipped board from the dialog. */
+.kit-swatch[data-inlay=""]{--timber:initial;--edge:initial;--rim:initial}
 .kit-swatch{position:relative;flex:none;width:48px;height:40px;overflow:hidden;border-radius:5px;
-  background:var(--timber,linear-gradient(145deg,#fbe0a4,#d29850));border:2px solid var(--edge,#224644);
+  background:var(--timber,url("kaya.webp") center/cover #efc788);border:2px solid var(--edge,#224644);
   box-shadow:0 0 0 1px var(--rim,#ffe4a5)}
 .kit-swatch:before{content:"";position:absolute;inset:0;
   background:linear-gradient(90deg,#69452288 1px,transparent 1px) center/33% 100%,

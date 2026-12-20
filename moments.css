@@ -16,8 +16,8 @@
 .review-total{color:#cbdfd4;font-size:15px;justify-content:space-between}
 .review-board{
   margin:16px auto;position:relative;isolation:isolate;aspect-ratio:1;width:min(100%,43svh,370px);
-  background:repeating-linear-gradient(2deg,transparent 0 2px,#88400009 3px 4px),radial-gradient(ellipse at 40% 32%,#ffe6b8,#d6a15b);
-  border-radius:4px;box-shadow:inset 0 0 18px #6e2d024f,0 0 0 3px #0b1916,0 0 0 4px #b49860,0 7px 18px #09211c
+  background:var(--timber,linear-gradient(125deg,#fff2cb44,transparent),url("kaya.webp") center/100% 100% #efc788);
+  border-radius:4px;box-shadow:inset 0 0 18px #6e2d024f,0 0 0 3px var(--edge,#16382e),0 0 0 4px var(--rim,#d7ac6b),0 7px 18px #09211c
 }
 .review-grid{
   position:absolute;background-image:linear-gradient(#754926 1px,transparent 1px),linear-gradient(90deg,#754926 1px,transparent 1px);

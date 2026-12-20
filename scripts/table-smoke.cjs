@@ -44,6 +44,16 @@ async function check(browser,width,height,boardWidth) {
   };
   await page.addInitScript(()=>localStorage.setItem('yijing.v1.mute','true'));
   await page.goto(site.href);
+  const loaded=await page.evaluate(async()=>{
+    const assets=[...document.querySelectorAll('link[rel=preload][as=image]')];
+    return Promise.all(assets.map(async link=>{
+      const image=new Image();
+      image.src=link.href;
+      await image.decode();
+      return link.getAttribute('href');
+    }));
+  });
+  for(const texture of ['obsidian.webp','ivory.webp','kaya.webp']) assert(loaded.includes(texture));
   const initial=await measure();
   assert(initial.width<=width && initial.height<=height);
   if(touch)assert.equal(initial.board,boardWidth);
@@ -51,6 +61,10 @@ async function check(browser,width,height,boardWidth) {
   assert.match((await state()).info,/传势.*250\s*连击.*75/);
   if(touch)assert.deepEqual(await measure(),initial);
   await load(25);
+  for(const piece of ['gold','lock','anchor']){
+    const symbol=page.locator('#board .stone.'+piece+' svg').first();
+    assert(await symbol.isVisible());
+  }
   if(touch) {
     assert.deepEqual(await measure(),initial);
     await tap('#runSummary');
@@ -64,10 +78,13 @@ async function check(browser,width,height,boardWidth) {
     await tap('[data-i="24"]');
     assert.match((await state()).phase,/发动.*1,800.*余 14/);
     assert.match((await state()).info,/保留.*600.*余 15/);
+    assert.equal(await page.locator('#board.aiming .win-line').count(),5);
+    assert.equal(await page.locator('#rays .win-ray').count(),1);
     await tap('#greedToggle');
     assert.match((await state()).phase,/保留.*600.*余 15/);
     await tap('[data-i="24"]');
     await page.waitForFunction(()=>!JSON.parse(window.render_game_to_text()).busy);
+    assert.equal(await page.locator('.win-line,.aiming,.win-ray').count(),0);
     assert.equal((await state()).stock,'15');
     assert.equal((await state()).score,'4,765');
     assert.deepEqual(await measure(),initial);

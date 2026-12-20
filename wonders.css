@@ -1,20 +1,41 @@
-/* Persistent gold belongs to the preceding clear. White forecasts and green
-   preview rings keep their own stroke, shape and position. */
-#rays .gold-trace path{stroke:#89512a;stroke-width:.83;opacity:.66}
-#rays .gold-trace path+path{stroke:#fff1a5;stroke-width:.49;stroke-dasharray:1.5 1;opacity:1}
-#rays .gold-trace circle{fill:#ffebb8;stroke:#8a501d;stroke-width:.28}
 .omen{display:grid;place-items:center;position:absolute;z-index:3;left:3%;top:1%;
   width:36%;height:36%;border-radius:50%;font:700 clamp(13px,calc(var(--size)*.033),23px)/1 Georgia,serif;
   background:#55301e;color:#ffe89a;box-shadow:0 0 0 1px #fff4c0,0 2px 4px #5b2e1dad;pointer-events:none}
 .omen.tide{background:#214b62;color:#ccffff}
 .omen.twins{background:#612c53;color:#ffe1fa}
-.stone.soul{--soul:#88ffe2;outline:2px solid var(--soul);outline-offset:0;
-  filter:drop-shadow(0 0 2px #164234) drop-shadow(0 0 4px #53f8d57d)}
-.stone.soul.flame{--soul:#ffac79}
-.stone.soul.moon{--soul:#b6dfff}
-.stone.soul.thunder{--soul:#f2cbff}
-.stone.normal.soul:after{content:"";position:absolute;width:21%;height:21%;border-radius:1px;
-  background:var(--soul);transform:rotate(45deg);box-shadow:0 0 7px var(--soul),0 0 0 3px #0006,0 0 0 4px var(--soul)}
+/* A spirit may ride a special stone. Only an ordinary stone gives
+   its centre to the pearl, so the original inlay always stays visible. */
+.stone.soul{
+  --soul:#7aecd1;outline:1.5px solid var(--soul);outline-offset:-1px;
+  filter:drop-shadow(0 0 1px #063533) drop-shadow(0 0 3px #7fffd970);
+}
+.stone.soul.flame{--soul:#ffab6c}
+.stone.soul.moon{--soul:#acdeff}
+.stone.soul.thunder{--soul:#ecc0ff}
+.stone.normal.soul:before{
+  content:"";position:absolute;inset:4%;border-radius:50%;opacity:.48;
+  background:radial-gradient(closest-side,var(--soul),transparent 80%);
+}
+.stone.normal.soul:after{
+  content:"";position:absolute;width:32%;height:32%;border-radius:50%;
+  background:radial-gradient(circle at 34% 25%,#fffef3 3%,var(--soul) 35%,#168a70 78%,#d7ffff);
+  box-shadow:0 0 0 1px #102f2c,0 0 0 1.8px #ffde97,0 0 8px var(--soul);
+}
+.stone.normal.soul:not(.seed):after{
+  background:linear-gradient(130deg,#fff 5%,var(--soul) 76%);box-shadow:none;width:52%;height:52%;
+}
+.stone.normal.soul.moon:after{
+  mask:radial-gradient(circle at 68% 34%,transparent 44%,#000 46%);
+  -webkit-mask:radial-gradient(circle at 68% 34%,transparent 44%,#000 46%);
+}
+.stone.normal.soul.thunder:after{border-radius:0;clip-path:polygon(53% 0,93% 0,60% 38%,91% 38%,24% 100%,41% 56%,10% 56%)}
+.stone.normal.soul.flame:after{border-radius:0 70% 62% 70%;transform:translateY(6%) rotate(45deg);
+  mask:radial-gradient(ellipse at 77% 77%,transparent 21%,#000 23%);
+  -webkit-mask:radial-gradient(ellipse at 77% 77%,transparent 21%,#000 23%)}
+@media(prefers-reduced-motion:no-preference){
+  .stone.normal.soul.drop:before{animation:awaken-light 410ms ease-out}
+  @keyframes awaken-light{from{transform:scale(.35)}40%{opacity:1;transform:scale(1.28)}}
+}
 #build:has(#signs:not([hidden])){display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:3px 8px}
 #signs{grid-area:2/1/3/-1;color:#abe9d7;font:500 13px/1.5 system-ui;text-align:center;letter-spacing:.02em}
 #build #inscriptions{min-width:0}

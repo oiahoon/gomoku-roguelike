@@ -8,9 +8,9 @@
 }
 #moveLens>div {
   position:relative;width:144px;height:108px;overflow:hidden;
-  background:var(--timber,linear-gradient(110deg,#f4cf94,#e6b673));
+  background:var(--timber,linear-gradient(#fff2cb33,#fff2cb33),url("kaya.webp") var(--origin)/var(--span) var(--span) #efc788);
 }
-#moveLens canvas {width:100%;height:100%;opacity:.7;mix-blend-mode:multiply}
+#moveLens canvas {width:100%;height:100%}
 #moveLens .intersection {width:var(--step);height:var(--step)}
 #moveLens .intersection:has(.stone:not(.ghost)) .site {right:6%;bottom:6%;width:26%;z-index:3}
 #moveLens .under-lens:after {

@@ -98,6 +98,18 @@ test('stone tones are a fifth apart, with opposite start and undo contours',()=>
   }
 });
 
+test('placement keeps a short chip attack, low wood on black and high chime on white',()=>{
+  for(const name of ['black','white']){
+    const voices=play(name);
+    const [body,resonance]=voices.filter(v=>v.type==='triangle');
+    const contact=voices.find(v=>v.type==='square'); // pulse fallback
+    assert.equal(contact.frequency.value,body.frequency.value*2);
+    assert.equal(resonance.frequency.value,body.frequency.value*(name==='black' ? .5 : 4));
+    const first=Math.min(...voices.map(v=>v.startTime));
+    assert.ok(voices.every(v=>v.startTime-first<.01 && v.endTime-first<.16));
+  }
+});
+
 test('one soundtrack survives mute and tab changes without restarting or reviving old cues',()=>{
   const {audio,tracks,sources}=audioFixture(true);
   const [track]=tracks;

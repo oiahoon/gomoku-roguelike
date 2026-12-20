@@ -45,10 +45,6 @@
   .past+.dialog-actions{margin-top:10px}
 }
 
-/* White clears. A multiplier is earned only where an actual five qualifies. */
-.intersection .vacated{position:absolute;width:26%;aspect-ratio:1;border:1.5px solid #724c31aa;background:#ffecc251;outline:1px solid #fff4d488;border-radius:50%;pointer-events:none}
-.intersection .vacated.finish{width:34%;background:#13665b;border:2px solid #dcffdb;outline:1px solid #0e6657;box-shadow:0 0 12px #77e8b6}
-.intersection .lit.multiple{display:grid;place-items:center;width:52%;max-width:39px;color:#542909;font:800 clamp(11px,26cqw,19px)/1 system-ui;letter-spacing:-.05em;animation:none;background:radial-gradient(circle,#fffbd0,#ffc139);z-index:1}
 .intersection .vacated+.site{right:6%;bottom:6%;width:26%;z-index:3}
 .intersection .vacated+.ward,.intersection .lit+.ward,.intersection .vacated+.ban,.intersection .lit+.ban{position:absolute;left:4%;top:6%;width:22%}
 .intersection:has(.multiple,.vacated)>.forecast{width:70%;background:none;border-style:dashed;animation:none}
@@ -58,10 +54,6 @@
 #rays .shape-end.fork,#rays .shape-end.four{fill:#fffdd1b0;stroke:#0b6655}
 #rays .shape-pulse{animation:ink-pulse .22s ease-out both}
 @keyframes ink-pulse{from{opacity:.15;stroke-width:.18}to{opacity:1;stroke-width:.73}}
-@media(prefers-reduced-motion:no-preference){
-  .intersection .lit.multiple{animation:borrow-ring 1.8s ease-in-out infinite}
-  @keyframes borrow-ring{50%{box-shadow:0 0 0 2px #fff4a5,0 0 11px 7px #ffe75577}}
-}
 .journey .legend span:last-child{letter-spacing:0}
 @media(max-width:355px){.journey .legend span{gap:2px}.journey .legend i{width:9px}}
 .coach-option{display:flex;align-items:center;gap:9px;color:#ffe7bd;font-size:15px;cursor:pointer;min-height:36px;margin:-10px 0 12px;padding:4px 9px}

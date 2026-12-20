@@ -1,8 +1,9 @@
 // Newest first. Version links, the dialog and cache-key checks share this entry.
 const Updates = (() => {
   'use strict';
-  const version = '1.32.0';
+  const version = '1.33.0';
   const past = [
+    ['1.32.0','把棋盘留给你','手机棋盘加大，长按滑动预览。新增封锁对照教学，选诀时可以看盘，终局可以重练关键一手。'],
     ['1.31.0','贪狼与传势','贪狼每境一次三倍。绝学或共鸣后 4 手内连五触发传势。无尽前两次补给提前。'],
     ['1.30.2','高分结算','分数越高，火焰越旺。超过本局单手纪录时，火翼展开。'],
     ['1.30.1','多诀齐发','多枚棋诀依次显示加成，前两诀放慢，随后逐拍加速。实战可跳过多诀结算。'],
@@ -43,10 +44,10 @@ const Updates = (() => {
     const history=past.map(([v,title,detail])=>
       '<div><b>v'+v+'　'+title+'</b><p>'+detail+'</p></div>').join('');
     return '<section class="release"><div class="release-head"><b>v'+version+'</b>当前版本</div>'+
-      '<h3>把棋盘留给你</h3><p>手机棋盘加大了。点左上角看本局和手记，右上角打开菜单。</p></section>'+
-      '<div class="changes"><p><strong>看清落点</strong>　长按滑动预览，松开不落子。连五前就能看到应手后还剩几颗。</p>'+
-      '<p><strong>封锁教学</strong>　跟着标记换棋、落子，试试堵住预告和封住白棋有什么不同。</p>'+
-      '<p><strong>选诀和重练</strong>　选诀时能看到离补给还差几次。终局可以回到关键一手重练。</p></div>'+
+      '<h3>金漆木盘，黑白如玉</h3><p>细看木纹和四角的金色云纹。黑白棋落到盘上，各有一声轻响。</p></section>'+
+      '<div class="changes"><p><strong>认棋</strong>　金色 ×2 是翻倍棋，青色菱形是封锁棋，紫色 ∞ 是永恒棋，虚环里的 1 表示还能留场一次。</p>'+
+      '<p><strong>看盘</strong>　红色标出白棋威胁，青色空圈标出白棋腾出的空位。长按预览时，周围的提示会淡下去。</p>'+
+      '<p><strong>重练</strong>　回看棋局和重练时，也能用上你选的棋盘和棋子。</p></div>'+
       '<details class="past"><summary>往期更新</summary>'+history+'</details>';
   }
   return Object.freeze({version,html});

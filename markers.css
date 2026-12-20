@@ -1,0 +1,74 @@
+/* Inlaid terrain. Corners stay free of the centre mark and stone glyph. */
+.intersection .site.gold {
+  color:#ffe89b; border-color:#f7cd76;
+  background:linear-gradient(#91511d,#b86719 60%,#cf892c);
+  box-shadow:inset 1px 0 2px #723310,0 0 0 1px #76401d,1px 1px 0 1px #fff7d4;
+}
+.intersection .site.spring {
+  color:#c9fff5; border-color:#8bd7c0;
+  background:linear-gradient(155deg,#084843,#227c6e);
+  box-shadow:inset 0 1px 3px #003330,0 0 0 1px #0f4940,0 1px 0 1px #fff6d1;
+}
+.intersection .ward,.intersection.project-lock::before {
+  width:20%; border-radius:12%; border:1px solid #104e43;
+  box-shadow:0 0 0 1px #ffefbc,inset 0 0 0 1px #87c5a9;
+  background:linear-gradient(145deg,#319982,#146352 70%);
+}
+.intersection.project-lock::before {z-index:2; border-style:dashed; background:#48d8b6}
+/* The multiplier is only earned on a qualifying five. */
+.intersection .vacated {
+  position:absolute;aspect-ratio:1;border-radius:50%;pointer-events:none;
+  width:29%; border:1.5px solid #1d766b; background:transparent;
+  outline:1px solid #ffefd0;
+}
+.intersection .vacated.finish {
+  width:38%; border:2px solid #8c5112; background:#fff1a6;
+  outline:1px solid #fff9d3; box-shadow:0 0 7px #ffd049;
+}
+.intersection .lit.multiple {
+  display:grid;place-items:center;width:52%;max-width:39px;z-index:1;
+  color:#542909;font:800 clamp(11px,26cqw,19px)/1 system-ui;letter-spacing:-.05em;
+  background:linear-gradient(145deg,#fff8c6,#ffca4b);
+  border:1px solid #915811; box-shadow:0 0 0 1px #fffade,0 1px 4px #8a420676;
+  animation:none;
+}
+
+/* The announced move gets a line. Additional legal finishes are smaller
+   open rings. Keep the slash visible when only white may occupy a point. */
+#board .intersection .forecast {
+  border-color:#ba3925; background:#fff6e295; animation:none;
+}
+.intersection .alt-threat {
+  position:absolute; width:42%; aspect-ratio:1; border-radius:50%;
+  border:2px solid #b03924; box-shadow:0 0 0 1px #fff2cd;
+  background:#fff7e375; pointer-events:none;
+}
+.intersection.redirect-target .alt-threat {
+  width:67%; border-style:dashed; background:#fff6ebd4;
+}
+.intersection:has(.alt-threat) .site {
+  right:6%; bottom:6%; width:26%; z-index:3;
+}
+.intersection:has(.forecast,.alt-threat) .ban {z-index:2; width:24%}
+.intersection:has(.lit,.vacated) .alt-threat {width:67%; background:none}
+#rays .threat {stroke:#b12f1e; opacity:.88}
+#rays .gold-trace path {stroke:#91520b; stroke-width:.65; opacity:.86}
+#rays .gold-trace path+path {stroke:#ffdf74; stroke-width:.32; stroke-dasharray:none; opacity:1}
+#rays .gold-trace circle {fill:#fff1a8; stroke:#965511; stroke-width:.32}
+
+/* While aiming, soften the inactive markers on the board only. Keep
+   terrain in the magnifier and the text notice at full contrast. */
+#board.aiming + #rays .gold-trace {opacity:.24}
+#board.aiming > .intersection:not(.win-line,:has(.ghost)) > :is(.site,.omen,.lit,.vacated,.ward) {opacity:.42}
+#board.aiming > .lock-point:not(.goal,.armed,:has(.ghost))::after {opacity:.35}
+#board.aiming > .intersection:not(.redirect-target) .alt-threat {opacity:.55}
+#board .intersection:has(.ghost) > :is(.lit,.vacated,.forecast,.alt-threat,.ward,.ban) {visibility:hidden}
+#board .intersection:has(.ghost) > .site {right:5%; bottom:5%; width:25%; z-index:3}
+#board .intersection.win-line .stone {
+  outline:1.5px solid #fff6aa;
+  box-shadow:0 0 0 2px #c8891c,0 0 8px 3px #ffcc41e0,1px 4px 4px #4b230499;
+}
+#rays .win-ray {
+  stroke:#fffbd8; stroke-width:.75;
+  filter:drop-shadow(0 0 .27px #af6502) drop-shadow(0 0 .72px #ffbd00);
+}

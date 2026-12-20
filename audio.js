@@ -169,14 +169,15 @@ const Sfx = (() => {
 
   const hzFor = note => 440 * 2 ** ((note - 69) / 12);
 
-  // Black lands on D, white answers a fifth higher. The tiny octave step
-  // reads as contact even on a speaker that can't reproduce the low body.
+  // A short chip pulse carries the contact on phone speakers. On black,
+  // the wood settles into low D. White answers on A with a lighter chime.
   function stone(t, white) {
     const hz = hzFor(white ? 69 : 62);
-    voice(t,white ? 3500 : 2450,.23,.024,'noise');
-    voice(t,hz*2,.22,.032,'pulse');
-    voice(t+.009,hz,white ? .29 : .35,white ? .117 : .145,'triangle');
-    voice(t+.009,hz*.5,.14,.093,'square');
+    voice(t,white ? 3600 : 2050,.24,.022,'noise');
+    voice(t,hz*2,.20,.040,'pulse');
+    voice(t+.003,hz,white ? .28 : .35,white ? .106 : .135,'triangle',null,white ? hz : hz*1.14);
+    if (white) voice(t+.004,hz*4,.098,.082,'triangle');
+    else voice(t+.005,hz*.5,.20,.124,'triangle');
   }
 
   // Chip arpeggios share the soundtrack's D pentatonic scale.

@@ -54,9 +54,13 @@ const Wardrobe = (() => {
       if(typeof document==='undefined') return;
       const main=document.querySelector('main');
       if(!main) return;
-      for(const [key,id] of [['inlay',worn.board],['jade',worn.stones]]) {
-        if(id) main.dataset[key]=id;
-        else delete main.dataset[key];
+      // The review and practice boards live in the dialog outside main.
+      for(const surface of [main,document.getElementById('dialog')]) {
+        if(!surface) continue;
+        for(const [key,id] of [['inlay',worn.board],['jade',worn.stones]]) {
+          if(id) surface.dataset[key]=id;
+          else delete surface.dataset[key];
+        }
       }
     }
     function panel() {

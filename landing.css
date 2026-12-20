@@ -1,0 +1,32 @@
+/* Only the newly placed stone moves. Scoring and the white reply can
+   take over immediately without waiting for an animation to finish. */
+@media (prefers-reduced-motion:no-preference){
+  #board{--landing:160ms}
+  .quick #board{--landing:76ms}
+  #board .stone.drop:not(.leave){animation:stone-land var(--landing) ease-out}
+  #board .stone.drop.white:not(.leave){animation-duration:calc(var(--landing) * .88)}
+  #board .intersection:has(> .stone.drop)::before{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(closest-side,#37190870 40%,transparent);
+    animation:stone-shadow var(--landing) ease-out both;
+  }
+  #board .stone.drop svg{animation:inlay-glint var(--landing) ease-out}
+  /* Keep the sparkle at the rim, clear of the embossed multiplier. */
+  .brush-gold .brush-fill{transform:scale(.5)}
+  .brush-gold,.brush-anchor,.brush-temp{stroke-width:.32}
+  @keyframes stone-land{
+    from{transform:translateY(-13%) scale(1.14);animation-timing-function:ease-in}
+    31%{transform:translateY(2%) scale(1.04,.94)}
+    55%{transform:translateY(-2%) scale(.99,1.025)}
+    80%{transform:scale(1.005,.99)}
+    to{transform:none}
+  }
+  @keyframes stone-shadow{
+    from{transform:translate(7%,14%) scale(1.24)}
+    31%{transform:translate(2%,5%) scale(.95);opacity:1}
+    55%,to{transform:scale(.8);opacity:0}
+  }
+  @keyframes inlay-glint{
+    38%{filter:drop-shadow(0 1px .6px #100a05) brightness(1.28)}
+  }
+}
