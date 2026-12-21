@@ -20,8 +20,12 @@ const Replay = (() => {
   // The second block also accepts the oath. No score or level is encoded.
   const FORM = 620, PICKS = 3, WIDTH = schools.length, BLOCK = (PICKS+WIDTH)*WIDTH;
   const isFormation = code => code>=FORM && code<FORM+2*BLOCK;
+  // Record only the decision. The rules derive the eligible skill swap
+  // and whether another school hit is available on this particular run.
+  const RECAST = 720, recasts = ['keep','refresh','swap'];
+  const isRecast = code => code>=RECAST && code<RECAST+recasts.length;
   const isReward = code => Number.isInteger(code) &&
-    ((code>=SKILL && code<=LEGEND) || isSchool(code) || isFormation(code));
+    ((code>=SKILL && code<=LEGEND) || isSchool(code) || isFormation(code) || isRecast(code));
   const maxTurns = 320, maxActions = 400;
   const token = n => n.toString(36).padStart(2,'0');
   function initial({seed, starter},daily,version) {
@@ -45,7 +49,7 @@ const Replay = (() => {
     if (!skill) return null;
     // Before the first v1.28 action the move may belong to an older save.
     // After that point a new formation must use the corresponding token.
-    if (!s.school?.mode) return G.upgrade(s,skill,target,false);
+    if (s.rulesVersion<26 && !s.school?.mode) return G.upgrade(s,skill,target,false);
     const next=G.upgrade(s,skill,target);
     return next?.school?.at===s.turn ? null : next;
   }
@@ -63,6 +67,8 @@ const Replay = (() => {
     if (code < FUSE || code>=HOLD) return placement(s,code)?.state ?? null;
     if (code < SKILL) return G.fuse(s, fusions[code - FUSE]);
     if (!s.reward) return null;
+    if (s.rulesVersion>=26 && s.clears===21)
+      return isRecast(code) ? G.upgrade(s,recasts[code-RECAST]) : null;
     if (code < GOLD) return ordinary(s,G.offers(s)[code-SKILL]);
     if (code === GOLD) return G.upgrade(s, 'gold');
     if (code < TEMP) return G.upgrade(s, 'edge', edges[code - EDGE]);
@@ -77,7 +83,7 @@ const Replay = (() => {
       return ordinary(s,skill,'risk');
     }
     if (code===LEGEND) return G.upgrade(s, 'legend');
-    if (isSchool(code) && !s.school?.mode) return code<SCHOOL_RISK
+    if (s.rulesVersion<26 && isSchool(code) && !s.school?.mode) return code<SCHOOL_RISK
       ? G.upgrade(s, 'school', schools[code-SCHOOL],false)
       : G.upgrade(s, 'schoolRisk', schools[code-SCHOOL_RISK],false);
     if (isFormation(code)) return formation(s,code);
@@ -109,7 +115,8 @@ const Replay = (() => {
   const arrays = ['board','bag','skills','upgrades','terrain','bans','borrow'];
   // Two ordinary stones can differ by spirit identity. Validate the
   // complete state so choosing the wrong slot cannot silently change a replay.
-  const layers = ['trace','echoes','spirit','omen','greedStage','heldAt','relayLeft','relays'];
+  const layers = ['trace','echoes','spirit','omen','greedStage','heldAt','relayLeft','relays',
+    'goldGift','secondTrace','spentWood','pendingLock','wave','recast','refreshed'];
   function matches(s, saved) {
     return s && saved?.adventure && JSON.stringify(s.path)===JSON.stringify(saved.path) &&
       (s.ordinaryHands??0)===(saved.ordinaryHands??0) &&
@@ -118,6 +125,11 @@ const Replay = (() => {
       arrays.every(k => s[k].length === saved[k]?.length && s[k].every((v,i) => v === saved[k][i]));
   }
   function rewardCode(s, saved) {
+    // A swap can itself form a school. Encode just the swap in that case.
+    if (s.rulesVersion>=26 && s.clears===21) {
+      const index=recasts.indexOf(saved.recast);
+      return index<0 ? -1 : RECAST+index;
+    }
     // Directed study can produce an offered skill and a risk path entry
     // simultaneously. Both still represent one choice on this turn.
     if (saved.school?.at===s.turn) {

@@ -181,6 +181,9 @@
   background:radial-gradient(#fff 5%,#cdffec 32%,#7affc4 64%,#15ad93);
   box-shadow:0 0 0 2px #fff9d5,0 0 9px 3px #61efba,0 0 22px 6px #4bedaf96}
 .bloom-orb.gold{background:#fff4ae;box-shadow:0 0 0 2px #fff4d1,0 0 12px 4px #ffcc53}
+.bloom-orb.temp:before,.bloom-orb.lock:before{content:"";position:absolute;inset:0}
+.bloom-orb.temp:before{border-radius:50%;background:#dab5ff;border:2px dashed #fff;box-shadow:0 0 10px 3px #cc98ff}
+.bloom-orb.lock:before{border-radius:2px;background:#54e6bd;border:2px solid #e6fff0;transform:rotate(45deg);box-shadow:0 0 10px 3px #48f8c6}
 #panel:has(.triggered) #build,#build:has(.triggered){opacity:1}
 #stock,#score,#clears{font-variant-numeric:tabular-nums}
 #stock{transform-origin:50% 50%}

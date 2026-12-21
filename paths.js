@@ -16,8 +16,10 @@ const Paths = (() => {
   ].map(Object.freeze));
   const enabled=s=>s.adventure && s.rulesVersion>=23 && (!s.demo || s.drill==='harmony') && !s.intro;
   const ready=s=>enabled(s) && !s.demo && s.reward && !s.over;
+  // The fourth pick moves one clear earlier without rerolling any offers.
+  const drawNumber=s=>s.adventure && s.rulesVersion>=26 && !s.demo && !s.intro && s.clears===7 ? 8 : s.clears;
   function draw(s,salt) {
-    let n=(s.seed ^ Math.imul(s.clears,0x9e3779b9) ^ salt)>>>0;
+    let n=(s.seed ^ Math.imul(drawNumber(s),0x9e3779b9) ^ salt)>>>0;
     n=Math.imul(n^(n>>>16),0x7feb352d);
     n=Math.imul(n^(n>>>15),0x846ca68b);
     return (n^(n>>>16))>>>0;
@@ -33,7 +35,7 @@ const Paths = (() => {
       ? risks[draw(s,0x473f298d)%risks.length] : null;
   }
   function legend(s) {
-    return ready(s) && [5,8,12].includes(s.clears) && !s.path?.legend && draw(s,0xc58b286a)%100<18
+    return ready(s) && [5,s.rulesVersion>=26?7:8,12].includes(s.clears) && !s.path?.legend && draw(s,0xc58b286a)%100<18
       ? legends[draw(s,0xa1079a31)%legends.length] : null;
   }
   function upgrade(s,kind,target) {
@@ -137,6 +139,6 @@ const Paths = (() => {
         (!l.axes || Array.isArray(l.axes) && l.axes.every(Number.isInteger) && Number.isSafeInteger(l.at))) &&
       Number.isSafeInteger(bonus) && Number.isSafeInteger(hits);
   }
-  return Object.freeze({labels,risks,legends,can,risk,legend,upgrade,keeps,preview,advance,remap,valid});
+  return Object.freeze({labels,risks,legends,can,risk,legend,upgrade,keeps,preview,advance,remap,valid,drawNumber});
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Paths;

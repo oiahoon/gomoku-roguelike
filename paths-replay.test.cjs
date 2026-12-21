@@ -62,11 +62,8 @@ test('new rewards survive JSON saves, expansion, server replay and high scores',
       assert(R.isReward(code));
       assert.deepEqual(R.step(before,code),after);
       if(kind==='risk') {
-        // A v1.27 oath still learns just the skill, even when an identical
-        // choice would now activate a school in addition to the oath.
-        const old=G.upgrade(before,G.offers(before)[skill],'risk',false);
-        assert.deepEqual(R.step(before,579+skill),old);
-        assert.equal(R.encode([...history.slice(0,after.turn),old]),moves.slice(0,-2)+token(579+skill));
+        // Once a pick forms a school its old oath-only token is illegal.
+        assert.deepEqual(R.step(before,579+skill),after.school ? null : after);
         const major=['gold','wood','tide','guard','star'].indexOf(after.school?.id);
         assert.equal(code,major<0 ? 579+skill : 660+skill*5+major);
         slots.add(skill);

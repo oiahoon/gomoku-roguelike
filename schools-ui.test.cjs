@@ -54,6 +54,36 @@ test('directed choices skip regular and shared skills and show remaining uses on
   for(const d of C.list) assert(ui.manual().includes(d.condition));
 });
 
+test('mastery outlasts the last charge and the one-time gift is never promised twice',()=>{
+  const s=Object.assign(G.adventure(7),{
+    skills:['forge','storm'],school:{id:'gold',hits:3,uses:1,bonus:300}
+  });
+  assert.match(ui.hint(s,'greed'),/金乌大成 · 双金连五 ×3，首次补两金两普/);
+  const mastered={...s,skills:s.skills.concat('greed'),goldGift:true};
+  assert.match(UI.badge(mastered),/<small>大成<\/small>/);
+  assert.match(ui.details(mastered),/大成生效 · 双金连五 ×3/);
+  assert.doesNotMatch(ui.details(mastered),/首次补/);
+  assert.match(ui.details(mastered),/绝学 3\/3/);
+  const refreshed={...mastered,stage:5,clears:21,refreshed:true,recast:'refresh'};
+  assert.match(ui.details(refreshed),/绝学 3\/4/);
+  assert.doesNotMatch(ui.details(refreshed),/绝学已用尽/);
+  assert.match(ui.details(refreshed),/每次 \+200 分/);
+  assert.doesNotMatch(ui.details(refreshed),/定向研习还剩/);
+  assert.equal(UI.mastery('constructor'),'');
+});
+
+test('the manual explains the five lasting powers only for the new adventure',()=>{
+  const s=G.adventure(7);
+  const html=ui.manual(s);
+  assert.match(html,/至少两颗翻倍棋同手参与连五时改为 ×3/);
+  assert.match(html,/进入无尽可补一次/);
+  for(const d of C.list.slice(1)) assert(html.includes(UI.mastery(d.id)));
+  for(const old of [{...s,rulesVersion:25},{...s,demo:true},{...s,intro:true}]) {
+    assert.doesNotMatch(ui.manual(old),/主修大成后|补两颗翻倍棋|点亮传势/);
+    assert.match(ui.manual(old),/绝学每局共触发三手/);
+  }
+});
+
 // Run the actual dialog confirmation handler against the real engine. A
 // directed action is not a skill id, even when it awards an offered skill.
 test('directed confirmations save before rendering and cue the learned skill',()=>{
@@ -65,7 +95,10 @@ test('directed confirmations save before rendering and cue the learned skill',()
     vm.runInNewContext(handler+'\nupgrade(kind,id)',{s,kind,id,states,Game:G,Schools:C,PathUI:pathUI,SchoolUI:UI,
       close(){},mode:'',slot:0,lastNotice:null,skillName:check,describeSkill:check,pairing:()=>null,
       persist(){events.push('saved')},render(){events.push('rendered')},Sfx:{play(){}},
-      $:()=>({lastElementChild:{classList:{add(){}}}}),skillCue:({learned})=>events.push(learned)});
+      $:()=>({querySelector(selector){
+        assert.equal(selector,'[data-ability="'+learned+'"]');
+        return {classList:{add:cls=>assert.equal(cls,'born')}};
+      }}),skillCue:({learned})=>events.push(learned)});
     assert.deepEqual(events,['saved','rendered',learned]);
     assert.equal(states[0].school.id,id);
     assert.equal(states[0].bag.length,s.bag.length-Number(kind==='schoolRisk'));

@@ -71,6 +71,12 @@ test('ordinary moves and unknown skills stay quiet, lock affects only adjacent p
     assert.ok(host.children.at(-1).innerHTML.includes('brush-'+type));
   }
 });
+test('spring only calls out a gained stone, and a final wager shows the real multiplier',()=>{
+  const fx=require('./skill-fx.js');
+  assert.equal(fx.value('spring',{springBoost:true,recovered:true,decay:1,returned:4}),'多收1颗');
+  assert.equal(fx.value('spring',{springBoost:true,decay:4,returned:4}),'回收');
+  assert.equal(fx.value('greed',{greedFactor:4}),'×4');
+});
 test('land traces the new rectangular edge, reduced motion only updates text, old cleanup is isolated',()=>{
   const {show,state,tray,host,timers}=fixture();
   state.w=8;

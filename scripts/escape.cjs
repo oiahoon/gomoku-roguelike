@@ -4,6 +4,7 @@
 const G=require('../engine.js');
 const I=require('../insight.js');
 const {choose}=require('./balance.cjs');
+const {upgrade}=require('./adventure.cjs');
 const assert=require('node:assert/strict');
 const count=Number(process.argv[2]||500);
 function run(seed,assist) {
@@ -19,7 +20,7 @@ function run(seed,assist) {
     s=G.play(s,i,slot).state;
     if(plan) assert(plan.ends.some(j=>G.preview(s,j)?.points),'Missed promise at '+seed+' / '+s.turn);
     if(!s.dry) last=s.turn;
-    if(s.reward) s=G.upgrade(s,G.offers(s)[0]||'gold') || G.upgrade(s,'edge','E') || G.upgrade(s,'edge','S');
+    if(s.reward) s=upgrade(s,false);
   }
   return {turn:s.turn,score:s.score,dry:s.turn-last,hints,fusions};
 }

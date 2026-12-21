@@ -34,6 +34,7 @@ const SkillFX = (() => {
     if (G.bonuses[id]) return '+'+G.bonuses[id];
     // Decay can consume some or all of a return bonus. In that case just
     // show the activation, and let the main total report actual recovery.
+    if (id==='spring' && b.recovered) return '多收1颗';
     const addition={spring:1,patience:2,cross:b.crossBonus ?? 3,heal:b.healBonus}[id];
     if (addition) return b.decay || b.returned<addition ? '回收' : '+'+addition+'颗';
     return {moon:'×'+Number(b.borrowFactor),storm:'×2',greed:'×'+(b.greedFactor||2),wind:'免扣',

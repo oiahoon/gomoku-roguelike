@@ -46,7 +46,13 @@ const Payout = (() => {
         omen.kind==='twins' && b.omenBonus===75 ? '双生蓄力' : O.names[omen.kind];
       add('omen',name,b.omenBonus,omen.i);
     }
-    if (b.traceHit) add('trace',b.traceHit.precise?'精准回锋':'回锋',b.traceBonus,b.traceHit.i);
+    // Both traces share one receipt and one beat. Either can hit on its own.
+    const trace=b.traceHit || b.secondHit;
+    if (trace) {
+      const label=b.traceHit && b.secondHit ? (b.starfall?'星落双回锋':'双线回锋') :
+        b.starfall?'星落回锋':b.secondHit?'星罗回锋':trace.precise?'精准回锋':'回锋';
+      add('trace',label,b.traceBonus,trace.i);
+    }
     out.push(...boons(b));
     const hit=school(b);
     if (hit) out.push(hit);
@@ -64,7 +70,7 @@ const Payout = (() => {
       {label:'基础回收',count:Math.floor(b.removed.length*3/5)},
       {label:'泉眼',count:b.tiles.spring}
     ];
-    for (const [skill,count] of [['heal',b.healBonus],['spring',1],['patience',2],['cross',b.crossBonus]]) {
+    for (const [skill,count] of [['heal',b.healBonus],['spring',b.recovered?2:1],['patience',2],['cross',b.crossBonus]]) {
       if (has(skill) && count) groups.push({label:names[skill],skill,count});
     }
     // The engine deducts from the combined pool. For presentation, absorb
@@ -72,7 +78,9 @@ const Payout = (() => {
     // Never animate a stone that was actually lost to greed, decay or a cap.
     const gross = groups.reduce((n,g)=>n+g.count,0);
     const greed = Number(has('greed') && gross>0);
-    let loss = greed + b.decay;
+    // A capped spring boost appears on both sides of the engine's ledger.
+    // Exclude it from the display so it never takes credit for a base stone.
+    let loss = greed + b.decay - Number(!!b.springBoost && !b.recovered);
     for (const group of groups) {
       const spent = Math.min(group.count,loss);
       group.count -= spent;
@@ -115,7 +123,7 @@ const Payout = (() => {
     for (const skill of b.effects) {
       if (!G.bonuses[skill]) continue;
       let i = b.i;
-      if (skill==='root') i = find('anchor','temp');
+      if (skill==='root') i = b.wood ?? find('anchor','temp');
       if (skill==='seal') i = find('lock');
       if (skill==='edgewise' && before) {
         const {w,h} = before;
@@ -123,15 +131,18 @@ const Payout = (() => {
       }
       push('add',names[skill],G.bonuses[skill],{skill,i});
     }
-    if (b.linkBonus) push('add',names[b.link]+'联动',b.linkBonus,{skill:b.link,i:b.i});
-    if (b.gold) push('multiply','翻倍棋',2,{i:find('gold')});
+    if (b.linkBonus) push('add',b.wave?'逐浪回春':names[b.link]+'联动',b.linkBonus,{skill:b.link,i:b.i});
+    if (b.gold && b.goldFactor===3) {
+      const goldCells=cells.filter(i=>piece(i)==='gold');
+      push('multiply','金乌双金',3,{i:goldCells[0]??b.i,goldCells});
+    } else if (b.gold) push('multiply','翻倍棋',2,{i:find('gold')});
     if (b.borrowFactor>1) {
       const moon = b.effects.includes('moon');
       push('multiply',moon?'揽月借位':'借位',b.borrowFactor,moon?{i:b.i,skill:'moon'}:{i:b.i});
     }
     if (b.effects.includes('storm')) push('multiply','破釜',2,{i:b.i,skill:'storm'});
-    if (b.effects.includes('greed')) push('multiply','贪狼',b.greedFactor===3?3:2,{i:b.i,skill:'greed'});
-    if (b.streakBonus) push('bonus',b.streak+' 连击',b.streakBonus);
+    if (b.effects.includes('greed')) push('multiply','贪狼',b.greedFactor===4?4:b.greedFactor===3?3:2,{i:b.i,skill:'greed'});
+    if (b.streakBonus) push('bonus',b.forcedStreak?'镇岳二连':b.streak+' 连击',b.streakBonus);
 
     for (const {label,value,...detail} of extras(b)) push('bonus',label,value,detail);
 

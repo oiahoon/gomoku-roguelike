@@ -14,7 +14,7 @@ const origin = 'https://oiahoon.github.io';
 const token = '01'.repeat(32);
 const hash = value => createHash('sha256').update(value).digest('hex');
 const player = hash('yijing.player.'+token);
-const journey = {op:'submit',board:'journey',token,name:'测试_棋手9',seed:24,rulesVersion:25,
+const journey = {op:'submit',board:'journey',token,name:'测试_棋手9',seed:24,rulesVersion:26,
   starter:'plain',moves:'1f1i202l0u096u000306090f0i0l0o0r0u101316191c1l1o1r',score:200};
 const daily = {...journey,board:'2026-12-17',seed:20261217,
   moves:'202o231x261u6u000306090f0i0l0o0u0x101316191o1r1u1x'};
@@ -176,8 +176,9 @@ test('the client posts the new deal and refuses old saves even when the same act
     return states;
   }
   assert.throws(()=>client.submit(history(24),journey.name),/^Error: history$/);
+  assert.throws(()=>client.submit(history(25),journey.name),/^Error: history$/);
   assert.equal(sent.length,0);
-  const result=await client.submit(history(25),journey.name);
+  const result=await client.submit(history(26),journey.name);
   assert.equal(result.mine.score,journey.score);
   assert.deepEqual(sent,[journey]);
 });
@@ -299,7 +300,7 @@ test('unsupported nicknames, unfinished runs and forged scores cannot reach the 
   for (const name of ['','字'.repeat(13),'<p>','Joey#4827'])
     assert.equal((await request({...journey,name})).status,400);
   for (const bad of [{score:0},{score:'200'},{score:201},{seed:-1},{starter:'custom'},
-    {rulesVersion:undefined},{rulesVersion:24},{rulesVersion:26},{rulesVersion:'25'},
+    {rulesVersion:undefined},{rulesVersion:24},{rulesVersion:25},{rulesVersion:27},{rulesVersion:'26'},
     {moves:journey.moves.slice(0,-2)},{moves:'zz'},{moves:'00'.repeat(401)}]) {
     const result = await request({...journey,...bad});
     assert.equal(result.status,422);

@@ -116,24 +116,26 @@ const Moments = (() => {
   }
   function explain(b, before, after) {
     if(!b?.points) return null;
-    const sources = [b.gold && '翻倍 ×2', b.borrowFactor>1 && '借位 ×'+b.borrowFactor,
+    const sources = [b.gold && (b.goldFactor===3 ? '金乌双金 ×3' : '翻倍 ×2'), b.borrowFactor>1 && '借位 ×'+b.borrowFactor,
       b.effects.includes('storm') && '破釜 ×2',b.effects.includes('greed') && '贪狼 ×'+(b.greedFactor||2)].filter(Boolean);
     const base=b.lines.length*100+b.flat, bonus=b.streakBonus+(b.extra||0);
     // Use the engine's final total. The streak is paid after all multipliers.
     const multiplier=(b.points-bonus)/base;
     const cross=b.lines.length>1;
     const rescued=before.bag.length===1 && !after.over && after.bag.length>0;
-    const payout=b.boons?.length || b.schoolHit ? (typeof Payout !== 'undefined' ? Payout : require('./payout.js')) : null;
+    const payout=b.boons?.length || b.schoolHit || b.secondHit || b.starfall ? (typeof Payout !== 'undefined' ? Payout : require('./payout.js')) : null;
     const gifts=payout?.boons(b) || [], school=payout?.school(b);
+    const trace=(b.secondHit || b.starfall) && payout.extras(b).find(e=>e.tag==='trace')?.label;
     const names=gifts.map(g=>g.label+' +'+g.value);
     if(school) names.unshift(school.label+' +'+school.value);
     const special=gifts.length>1 ? '山海同鸣' : gifts[0]?.tag==='legend' ? '传奇 · '+gifts[0].label : '';
     const tone=b.points>=1000?'peak':rescued?'rescue':cross?'cross':b.borrow?'borrow':b.streakBonus?'streak':null;
     const title=b.points>=10000 ? '万象归一' : special || school?.label ||
       ({peak:b.points>=2000?'天元':'一手千钧',rescue:'绝境续局',cross:['','','双线齐发','三线齐发','四线齐发'][b.lines.length],
-      borrow:'借位反击',streak:b.streak+' 连击'})[tone] || gifts[0]?.label ||
-      (b.traceHit ? b.traceHit.precise?'精准回锋':'回锋' : b.duetBonus ? '棋诀合鸣' : b.spiritHit?.awake ? '灵棋觉醒' : '五子连珠');
-    const marks=[...names,b.traceBonus && '回锋 +'+b.traceBonus,b.duetBonus && '合鸣 +'+b.duetBonus,
+      borrow:b.wave?'逐浪反击':'借位反击',streak:b.streak+' 连击'})[tone] || gifts[0]?.label ||
+      trace || (b.traceHit ? b.traceHit.precise?'精准回锋':'回锋' : b.duetBonus ? '棋诀合鸣' : b.spiritHit?.awake ? '灵棋觉醒' : '五子连珠');
+    const marks=[...names,b.relayBonus===250 && '传势 +250',
+      b.traceBonus && (trace||'回锋')+' +'+b.traceBonus,b.duetBonus && '合鸣 +'+b.duetBonus,
       b.spiritBonus && '灵棋 +'+b.spiritBonus,b.omenBonus && '异象 +'+b.omenBonus,b.linkBonus && '联动 +'+b.linkBonus, b.pivotBonus && '生根 +'+b.pivotBonus,
       rescued && tone!=='rescue' && '末子续局',cross && tone!=='cross' && b.lines.length+' 线齐发',
       b.tiles.gold && '金脉 +'+100*b.tiles.gold, ...sources,
@@ -141,7 +143,7 @@ const Moments = (() => {
     // Keep the banner short. The review contains the full breakdown.
     const subtitle=school && names.length>=3 ? names.join(' · ') :
       marks.length<=3 ? marks.join(' · ') : names.length ? [...names,'总倍率 ×'+multiplier].join(' · ') :
-      [b.linkBonus && '联动 +'+b.linkBonus,cross && b.lines.length+' 线齐发',b.borrow && '借位 ×'+b.borrowFactor,'总倍率 ×'+multiplier,
+      [b.linkBonus && '联动 +'+b.linkBonus,cross && b.lines.length+' 线齐发',b.borrowFactor>1 && '借位 ×'+b.borrowFactor,'总倍率 ×'+multiplier,
         bonus && (b.extra?'追加 +':'连击 +')+bonus].filter(Boolean).join(' · ');
     return {base,bonus,multiplier,total:b.points,title,subtitle,tone,sources,rescued};
   }
@@ -162,7 +164,8 @@ const Moments = (() => {
         seen.add(type);
         const b=G.preview(prev,r.i,slot);
         if(b?.points===r.points && b.lines.length===r.count && b.returned===r.returned &&
-            b.flat===r.flat && b.gold===r.gold && b.borrowFactor===r.borrowFactor &&
+            b.flat===r.flat && b.gold===r.gold && (r.goldFactor===undefined || b.goldFactor===r.goldFactor) &&
+            b.borrowFactor===r.borrowFactor &&
             (b.removed.includes(r.i) || cur.lastBlack!==null)) matches.push(b);
       }
       if(matches.length!==1) continue;

@@ -36,6 +36,8 @@ function select(s, survival, G = current) {
 }
 
 function upgrade(s, survival, G = current) {
+  // Keep both baseline policies on their existing build in endless mode.
+  if (s.rulesVersion>=26 && s.clears===21) return G.upgrade(s,'keep');
   const options = G.offers(s);
   if (options.length) {
     const priority = ['wind', 'spring', 'heal', 'revive', 'land', 'patience', 'cross', 'echo', 'forge'];
@@ -74,7 +76,8 @@ function simulate(seed, starter, survival) {
     state = next.reward ? upgrade(next, survival) : next;
     assert(state && !state.reward, 'Unresolved upgrade, seed ' + seed);
     const expanded = state.w !== next.w || state.h !== next.h;
-    assert.equal(state.bag.length, next.bag.length + (expanded ? state.event.land : 0),
+    const gift = state.goldGift && !next.goldGift ? 4 : 0;
+    assert.equal(state.bag.length, next.bag.length + (expanded ? state.event.land : 0) + gift,
       'Incorrect upgrade supply, seed ' + seed);
   }
   return {
@@ -111,7 +114,8 @@ function summarize(runs) {
     },
     progress: {
       firstAt:quantile(r => r.at[1]), thirdAt:quantile(r => r.at[3]), fifthAt:quantile(r => r.at[5]),
-      ...Object.fromEntries([1,3,5,6,8,10,12,15,18,21,28].map(n => ['clear'+n, pct(r => r.clears >= n)])),
+      seventhAt:quantile(r => r.at[7]),
+      ...Object.fromEntries([1,3,5,6,7,8,10,12,15,18,21,28].map(n => ['clear'+n, pct(r => r.clears >= n)])),
     },
   };
 }

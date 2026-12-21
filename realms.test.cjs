@@ -54,6 +54,6 @@ test('one continuous game covers both expansions, last-stone entry and the next 
   }
   assert.deepEqual(notes,[
     [15,1,null,19,3,false],[35,2,'E',12,4,false],[49,3,'S',14,4,false],
-    [71,4,null,12,4,false],[95,5,null,3,4,true],[106,5,null,5,4,false]
+    [71,4,null,12,4,false],[95,5,null,4,4,true],[106,5,null,6,4,false]
   ]);
 });

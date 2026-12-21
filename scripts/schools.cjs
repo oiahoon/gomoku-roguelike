@@ -25,7 +25,7 @@ function pick(s,survival,id) {
 }
 
 function play(seed,bag,survival,id) {
-  let s=G.adventure(seed,bag);
+  let s=G.adventure(seed,bag,24);
   let formed=0,mastered=0,firstHit=0,bonus=0,hits=0;
   let x0=0,y0=0,previous=null,streak=0,points=0,most=0,linePoints=0;
   while(!s.over) {

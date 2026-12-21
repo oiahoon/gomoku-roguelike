@@ -5,7 +5,7 @@ const G=require('./engine.js'),P=require('./paths.js'),C=require('./schools.js')
 
 // Isolate one scoring turn. Open a separate white forecast for stop tests.
 function prompt(clears=1,seed=2) {
-  const s=G.adventure(seed);
+  const s=G.adventure(seed,'plain',25);
   s.terrain.fill(null);
   s.bans.fill('white');
   s.bag.fill('normal');
@@ -50,7 +50,7 @@ function move(s,value,i=4) {
 }
 
 test('directed study occupies one legal journey or daily skill pick, even when offered normally',()=>{
-  assert.equal(G.rulesVersion,25);
+  assert.equal(G.rulesVersion,26);
   assert.deepEqual(C.list.map(t=>t.id),['gold','wood','tide','guard','star']);
   const s=prompt();
   assert(C.valid(s));

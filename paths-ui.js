@@ -123,14 +123,14 @@ const PathUI=(()=>{
     return '<section class="path-result"><i class="path-seal">弈</i><div><small>山海际遇</small><b>'+(name||'蓄势待发')+
       '</b><p>'+list.join(' · ')+'</p>'+(note?'<p>'+note+'</p>':'')+'</div></section>';
   }
-  function manual() {
+  function manual(s) {
     return '<details class="manual"><summary>山海同鸣 · 奇遇、点睛与传奇</summary>'+
       '<p>山海行与每日同盘的可选路线。点「棋诀」查看进度。所有新加分都在倍率之后结算，金脉沿用基础分规则。</p>'+
       '<p><strong>第 2 次连五 · 点睛</strong>　任选一颗在场黑棋。首次参与连五时不回收，加 60 分。再次参与加 180 分，之后恢复原棋种规则。永恒棋仍会保留。</p>'+
       '<p><strong>第 3 次连五 · 奇遇</strong>　可押 1 颗普通棋接下挑战。6 次落子内完成就取回押子并获加分。炼棋与改造不耗手数。</p>'+
       P.risks.map(x=>'<p>'+x.name+' · '+x.goal+'，加 '+x.value+' 分。</p>').join('')+
       '<p><strong>第 4 次连五 · 造景</strong>　可选一个无禁点、地形、异象标记和白棋预告的空位，布下金脉或泉眼。只用一次。后续每次转化都给翻倍棋。</p>'+
-      '<p><strong>第 5、8、12 次连五 · 传奇</strong>　每次有 18% 机会多出一门传奇，与普通棋诀择一。每局限学一门传奇，最多触发 3 手。同盘重试选项不变。</p>'+
+      '<p><strong>第 5、'+(s?.adventure && s.rulesVersion<26?8:7)+'、12 次连五 · 传奇</strong>　每次有 18% 机会多出一门传奇，与普通棋诀择一。每局限学一门传奇，最多触发 3 手。同盘重试选项不变。</p>'+
       P.legends.map(x=>'<p>'+x.name+' · '+x.description+'</p>').join('')+
       '<p>同一手触发点睛、奇遇和传奇中的任意两项，就能打出「山海同鸣」。</p></details>';
   }

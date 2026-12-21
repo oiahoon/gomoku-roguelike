@@ -30,6 +30,18 @@ const Arts = (() => {
     return hit;
   }
 
+  function redeem(trace,b,key,enhanced,out) {
+    const hit=crossing(trace,b);
+    if(!hit) return;
+    out[key]=hit;
+    const value=hit.precise ? Math.min(500,trace.points) :
+      Math.min(300,Math.floor(trace.points/2));
+    if(enhanced && trace.empowered) {
+      out.starfall=true;
+      out.traceBonus+=2*value;
+    } else out.traceBonus+=value;
+  }
+
   const matches = {
     evergreen:(s,b) => s.echoes?.some(i=>i!==b.i && b.lines.some(line=>line.includes(i))),
     starfall:(s,b) => b.lines.some(line=>Math.abs(stride(line)-s.w)===1 &&
@@ -44,11 +56,12 @@ const Arts = (() => {
     if (!s.adventure || !(s.rulesVersion>=20) || s.intro || !b.lines.length ||
         (s.demo && !['trace','duet','epic','harmony'].includes(s.drill))) return out;
     // trace.points excludes the last trace bonus, avoiding recursive carry.
-    const hit = crossing(s.trace,b);
-    if (hit) {
-      out.traceHit = hit;
-      out.traceBonus = hit.precise ? Math.min(500,s.trace.points) :
-        Math.min(300,Math.floor(s.trace.points/2));
+    const growth=s.rulesVersion>=26 && !s.demo;
+    redeem(s.trace,b,'traceHit',growth,out);
+    if(growth && s.secondTrace) {
+      // Schools is loaded after Arts in the standalone browser bundle.
+      const schools=typeof Schools !== 'undefined' ? Schools : require('./schools.js');
+      if(schools.master(s)==='star') redeem(s.secondTrace,b,'secondHit',true,out);
     }
     if (s.rulesVersion>=21) for (const pair of pairs) {
       if (!pair.skills.every(id=>s.skills.includes(id)) || !matches[pair.id](s,b)) continue;

@@ -15,6 +15,19 @@ const SchoolUI=(()=>{
   const crest=d=>'<svg aria-hidden="true" viewBox="0 0 32 32"><path d="'+paths[d.id]+'"/></svg>';
   const stages=['未入门','入门','成型','大成'];
   const current=s=>C.info(s,s.school?.id||s.planSchool);
+  const growth=s=>!s || (s.rulesVersion>=26 && C.enabled(s));
+  const spent=s=>s.school?.hits>=C.hitLimit(s);
+  const powers={
+    gold:'双金连五 ×3',
+    wood:'每手一颗留场棋多留一次',
+    tide:'白方连五后，下次连五可触发逐浪和借势回春',
+    guard:'阻断后，下次连五至少二连',
+    star:'保留最近两次连五的未用金痕'
+  };
+  function mastery(id,s) {
+    if(!Object.hasOwn(powers,id)) return '';
+    return powers[id]+(id==='gold' && !s?.goldGift?'，首次补两金两普':'');
+  }
   // Ordinary picks always take priority. Even a skill shared by two
   // schools gets a single button. The engine decides if a major is needed.
   function missing(s,offered) {
@@ -37,7 +50,7 @@ const SchoolUI=(()=>{
   const badge=s=>{
     const d=current(s);
     if(!d) return '棋诀';
-    const label=s.school?s.school.hits===3?'已尽':d.level===1?'1/3':stages[d.level]:'意向';
+    const label=s.school?spent(s) && !C.master(s)?'已尽':d.level===1?'1/3':stages[d.level]:'意向';
     return '<span class="school-badge sc-'+d.id+'">'+crest(d)+d.name+'<small>'+label+'</small></span>';
   };
   function tabs(selected) {
@@ -50,7 +63,8 @@ const SchoolUI=(()=>{
     const chain=(d,s)=>'<div class="study-chain">'+d.skills.map(id=>
       '<span class="'+(s?.skills.includes(id)?'got':id===d.next?'next':'')+'">'+
       (s?.skills.includes(id)?'✓ ':'')+name(id)+'</span>').join('<i>›</i>')+'</div>';
-    const rule=d=>d.condition+'，成型 +'+d.bonus+'，大成 +'+2*d.bonus+'。';
+    const rule=(d,s)=>d.condition+'，成型 +'+d.bonus+'，大成 +'+2*d.bonus+'。'+
+      (growth(s)?'主修大成后，'+(d.id==='gold'?'首次补两颗翻倍棋和两颗普通棋，至少两颗翻倍棋同手参与连五时改为 ×3':mastery(d.id,s))+'。':'');
     function plan(id) {
       const d=C.list.find(t=>t.id===id);
       return tabs(id)+(d?'<div class="school-plan sc-'+d.id+'">'+chain(d)+'<p>'+rule(d)+'</p></div>':
@@ -70,7 +84,8 @@ const SchoolUI=(()=>{
       let note='';
       if(hasChoice) note=ids.map(id=>C.info(s,id).name).join(' / ')+' · 任选一派主修';
       else if(d && d.level>=2 && (skillOf(d) || !s.school)) {
-        note=d.name+stages[d.level]+(s.school?.hits===3?' · 绝学已用尽':' · 绝学 +'+power(d));
+        note=d.name+stages[d.level]+' · '+(growth(s) && d.level===3 ? mastery(d.id,s) :
+          spent(s)?'绝学已用尽':'绝学 +'+power(d));
       } else {
         const plan=current(s);
         if(plan && skillOf(plan)) note=plan.name+' · 再学一门成型';
@@ -87,26 +102,32 @@ const SchoolUI=(()=>{
       const d=C.info({...s,skills:s.skills.concat(skill)},id);
       return '<button class="option study-pick sc-'+id+'" data-act="major-'+id+'">'+crest(d)+
         '<span><strong>'+d.name+' · '+stages[d.level]+(s.school?.id===id?' <em>当前主修</em>':'')+'</strong>'+
-        d.condition+(s.school?.hits===3?'。本局次数已用尽。':'，+'+power(d)+' 分。')+'</span></button>';
+        d.condition+(spent(s)?'。本局次数已用尽。':'，+'+power(d)+' 分。')+
+        (growth(s) && d.level===3?'<small class="study-tip">'+mastery(id,s)+'</small>':'')+'</span></button>';
     }
     function details(s,final=false) {
       const d=current(s);
       if(!d || (!s.school && final)) return '';
       const school=s.school;
-      const stat=school && d.level>=2?'绝学 '+school.hits+'/3 · 共 +'+school.bonus+' 分':'同派两门成型';
-      const line=school?.hits===3?'本局绝学已用尽。':(school && d.level>=2?d.condition+'，每次 +'+power(d)+' 分。':rule(d));
-      const note=s.demo?'':left(s)?'定向研习还剩 '+left(s)+' 次。':'定向已用完。';
+      const stat=school && d.level>=2?'绝学 '+school.hits+'/'+C.hitLimit(s)+' · 共 +'+school.bonus+' 分':'同派两门成型';
+      const line=spent(s)?'本局绝学已用尽。':(school && d.level>=2?d.condition+'，每次 +'+power(d)+' 分。':rule(d,s));
+      const active=growth(s) && school && d.level>=2?
+        '<small class="study-tip">'+(d.level===3?'大成生效':'大成后')+' · '+mastery(d.id,s)+'</small>':'';
+      const last=C.milestonesFor(s).at(-1);
+      const finished=growth(s) && (s.clears>last || (s.clears===last && !s.reward));
+      const note=s.demo || finished?'':left(s)?'定向研习还剩 '+left(s)+' 次。':'定向已用完。';
       return '<section class="study-record sc-'+d.id+'"><div>'+crest(d)+'<b>'+title(s)+'</b><small>'+stat+'</small></div>'+
-        chain(d,s)+(final?'':'<p>'+line+note+'</p>')+'</section>';
+        chain(d,s)+(final?'':'<p>'+line+note+'</p>'+active)+'</section>';
     }
-    function manual() {
+    function manual(s) {
       return '<details class="manual study-book"><summary>五派棋诀</summary>'+
-        '<p>山海行和每日同盘中，同派两门自动成型，三门大成。多派可用时选一派主修，保留全部棋诀。绝学每局共触发三手，固定加分。</p>'+
+        '<p>山海行和每日同盘中，同派两门自动成型，三门大成。多派可用时选一派主修，保留全部棋诀。'+
+        (growth(s)?'绝学共用三次，进入无尽可补一次。主修大成时点亮传势，大成能力不消耗绝学次数。':'绝学每局共触发三手，固定加分。')+'</p>'+
         '<p>普通选诀即可成型。想补缺时可改用定向研习，每局两次，每次占一次选诀。各派按下列顺序提供首门未学棋诀，已抽到的请直接选。</p>'+
-        C.list.map(d=>'<div class="study-row sc-'+d.id+'">'+crest(d)+'<div><b>'+d.name+'</b>　'+d.skills.map(name).join(' · ')+'<p>'+rule(d)+'</p></div></div>').join('')+'</details>';
+        C.list.map(d=>'<div class="study-row sc-'+d.id+'">'+crest(d)+'<div><b>'+d.name+'</b>　'+d.skills.map(name).join(' · ')+'<p>'+rule(d,s)+'</p></div></div>').join('')+'</details>';
     }
     return {plan,offer,hint,directed,major,details,manual};
   }
-  return Object.freeze({create,badge,title,current,missing,stages,example,natural});
+  return Object.freeze({create,badge,title,current,mastery,missing,stages,example,natural});
 })();
 if(typeof module!=='undefined' && module.exports) module.exports=SchoolUI;

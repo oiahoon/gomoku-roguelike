@@ -82,7 +82,8 @@ test('daily crossing earns one streak and one duet after terrain, borrow, gold, 
   assert.equal(G.preview({...s,rulesVersion:19},4).points, (200+100) * 2 * 2 * 2 * 2 + 25);
   assert.deepEqual(p.duets,['wager']);
   assert.equal(p.duetBonus,180);
-  assert.equal(p.points, (200+100) * 2 * 2 * 2 * 3 + 25 + 180);
+  assert.equal(G.preview({...s,rulesVersion:25},4).points, (200+100) * 2 * 2 * 2 * 3 + 25 + 180);
+  assert.equal(p.points, (200+100) * 2 * 2 * 2 * 4 + 25 + 180);
   const next = place(s,4);
   assert.equal(next.streak, 2);
   assert.equal(next.peak, p.points);

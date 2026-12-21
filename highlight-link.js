@@ -6,7 +6,7 @@ const HighlightLink = (() => {
   const R = typeof Replay !== 'undefined' ? Replay : require('./replay.js');
   const F = typeof Festival !== 'undefined' ? Festival : require('./festival.js');
   const starters = ['plain','gold','lock','anchor'];
-  const versions = new Map([23,24,G.rulesVersion].map(v=>[v.toString(36),v]));
+  const versions = new Map([23,24,25,G.rulesVersion].map(v=>[v.toString(36),v]));
   function encode(history,turn) {
     if (!Array.isArray(history) || !Number.isInteger(turn) || turn<1 || turn>R.maxTurns) return null;
     try {

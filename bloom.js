@@ -418,7 +418,15 @@ const Bloom = (() => {
       text(card.extra,e.bonus?'+'+fmt(e.bonus):'');
       text(card.gain,fmt(e.total));
     };
-    const gains=()=>[b.spiritHit?.awake && Spirit.forms[b.spiritHit.form].name+'觉醒','回收 '+plan.returned+' 颗',plan.forge && '流金 · 翻倍棋',plan.decay && '衰减 −'+plan.decay,
+    // Keep the new payoff readable after the last, fastest beat. A converted
+    // stone belongs to the return count, never a separate credit.
+    const trace=(b.secondHit || b.starfall) && plan.steps.find(e=>e.tag==='trace');
+    const growth=[trace && trace.label+' +'+trace.value,b.forcedStreak && '镇岳二连',
+      b.wave && b.linkBonus && '逐浪回春',b.goldFactor===3 && '双金 ×3',b.greedFactor===4 && '贪狼 ×4',
+      b.refundType==='temp' && '转留场',b.refundType==='lock' && '转封锁',
+      Number.isInteger(b.wood) && '青木续留',b.recovered && '春回多收1颗'].filter(Boolean);
+    const gains=()=>growth.length ? ['回收 '+plan.returned+' 颗',...growth,plan.forge && '转金'].filter(Boolean).slice(0,trace?3:4).join(' · ') :
+      [b.spiritHit?.awake && Spirit.forms[b.spiritHit.form].name+'觉醒','回收 '+plan.returned+' 颗',plan.forge && '流金 · 翻倍棋',plan.decay && '衰减 −'+plan.decay,
       plan.reclaimed && '取回押子 +1',plan.greed && '贪狼 −1'].filter(Boolean).join(' · ');
     // Preserve the full strip on paused/hidden replays even if the last
     // animation frame was skipped by the browser.
@@ -583,7 +591,9 @@ const Bloom = (() => {
       const i=b.removed[Math.floor(index*b.removed.length/plan.returned)]??b.i;
       const [x,y]=src?.getClientRects().length?ends.local(src):ends.cells.get(i);
       const [tx,ty]=ends.stock;
-      const orb=node(sky,'i','bloom-orb'+(jade?' jade':plan.forge && !index?' gold':''));
+      const converted=index===Number(plan.forge) && (b.refundType==='temp' || b.refundType==='lock');
+      const orb=node(sky,'i','bloom-orb'+(jade?' jade':'')+
+        (converted?' '+b.refundType:!jade && plan.forge && !index?' gold':''));
       orb.style.left=x+'px';orb.style.top=y+'px';
       const dx=tx-x,dy=ty-y, bend=jade?-Math.min(62,Math.max(8,x*.21)):(index%2?1:-1)*(24+index%4*9);
       const frames=Array.from({length:11},(_,k)=>{
@@ -640,7 +650,7 @@ const Bloom = (() => {
         root.classList.add('paid');
         if(art && paid) {
           const echoes=plan.steps.filter(e=>e.tag==='duet' || e.tag==='school');
-          const detail=echoes.length && echoes.length<=2 ?
+          const detail=!growth.length && echoes.length && echoes.length<=2 ?
             echoes.map(e=>e.label+' +'+e.value).join(' · ') : gains();
           paid(title+' · +'+fmt(plan.total),detail);
         }
@@ -672,7 +682,10 @@ const Bloom = (() => {
         if(e.line!==line) {line=e.line;sweep(line);text(card.foot,e.label)}
         ping(e.i,amount,false);
       } else {
-        if(e.tag==='trace') converge(b.traceHit.line,e.i,'trace');
+        if(e.tag==='trace') {
+          for(const hit of [b.traceHit,b.secondHit]) if(hit) converge(hit.line,hit.i,'trace');
+        }
+        if(e.goldCells) for(const i of e.goldCells) if(i!==e.i) ping(i,'',false);
         if(e.tag==='omen') converge(before.omen.marks.filter(i=>ids.includes(i)),b.i,'omen');
         if(e.tag==='spirit') converge([e.i],b.i,'spirit');
         if(marked(e)) stamp(e.i,e.tag);

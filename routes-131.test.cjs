@@ -29,7 +29,7 @@ test('Greed spends once per stage, including a refresh on the crossing move',()=
   assert(G.greedReady(dry.state));
 });
 test('relay lasts four placements, cannot itself be multiplied, rearmed or carried into trace',()=>{
-  const skills=['storm','greed'],a=row({skills,bag:['normal','normal','normal']});
+  const skills=['storm','greed'],a=row({skills,rulesVersion:25,bag:['normal','normal','normal']});
   const start=G.play(a,4);
   assert.equal(start.state.relayLeft,4);
   let wait=start.state;

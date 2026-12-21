@@ -17,13 +17,24 @@ const daily={rulesVersion:24,seed:20261219,starter:'plain',board:'2026-12-19',sc
   moves:'41011j2p253b0ygo1j2p3a3u6x1l2l3313gt2q1j3w222i0i2n2w2r6x1y262a6v3o3s0c3i'};
 const legacy={rulesVersion:24,seed:24,starter:'plain',board:'journey',score:200,
   moves:'1f1i202l0u096u000306090f0i0l0o0r0u101316191c1l1o1r'};
+// The three endless branches start with the same board, hand and skills.
+const crossing='1m2s27110f6u2x162c1s3i6x3633393e3f6w07262u1j0d0a6s0i0f6x200u1f1d2p3e240y0c6v2l092c2l2jhl2x3330391o1l1r1u3l3o6s3u3x301i0s2f332c1l032y3l496u6s26242c1l3u301i1p100c2c302x37391r1o1f3l2x1r0m0a3a1a161l0u101r1i2i6u3x1f393o330r1x2c2l0n';
+const endless={rulesVersion:26,seed:70151,starter:'plain',board:'journey'};
+const branches=['keep','refresh','swap'].map((kind,i)=>({
+  ...endless,score:[6112,6252,6712][i],
+  moves:crossing+'k'+i+'2o460x102f33131r1o322f300r1r'+(kind==='swap'?'1k0r1i2u3g':'1i0r1j2w3h')+'0a0c'
+}));
+const newSchool={...endless,seed:70001,score:5042,
+  moves:'1w30192f3l6w2h193l306x193l2h6s0o036u0o19326x1x202i1d6s3o336u1x1g2m363t2c1l333v2y1s172g0g136u29202u302p100x19134r3l4c2g2v1c3l3r3x333o6u2c262a1f1c3l2u1o292y0x266s2x306s0r032u3l30473j4u0r032x294b4x6w2l2f336s2u2x504x53333010130f1r1l0f3l26k2291i2u260w061x1l06'};
+const sun={...endless,seed:70239,score:10690,
+  moves:'0w1f1c1i1l1o6v40201g2m096x2u1o29140ihn1f1c1i19166x201c2i1i10062u0c1w2chi1f1c6s1o1l16110whn2h261i0v2z091l3u1i2q0c2i293t3n1n3z333o1p3x6v1j1o2u'};
 const copy=x=>JSON.parse(JSON.stringify(x));
 const token=n=>n.toString(36).padStart(2,'0');
 
 // Current games use the real hand and refund order. Choose the school by
 // clear number, so no scripted move assumes a specific stone is in a slot.
-function record({seed,board='journey',survival=false,choices}) {
-  const start=G.adventure(seed);
+function record({seed,board='journey',survival=false,choices,version=G.rulesVersion}) {
+  const start=G.adventure(seed,'plain',version);
   const states=[board==='journey'?start:F.open(start,board)];
   while(!states.at(-1).over) {
     assert(states.length<R.maxActions);
@@ -38,15 +49,15 @@ function record({seed,board='journey',survival=false,choices}) {
     states.push(next);
   }
   const {starter,rulesVersion,score}=states.at(-1);
-  return {seed,starter,rulesVersion,board,score,moves:R.encode(states)};
+  return {seed,starter,rulesVersion,board,score,moves:R.encode(states,version)};
 }
-function schoolRuns() {
+function schoolRuns(version=G.rulesVersion) {
   // Only the second skill token (Storm + oath) changes between branches.
-  const goldRun=major=>record({seed:10,survival:true,choices:{
-    1:['forge'],3:['storm','risk',major],5:['greed',undefined,false],8:['slant',undefined,false]
+  const goldRun=major=>record({version,seed:10,survival:true,choices:{
+    1:['forge'],3:['storm','risk',major],5:['greed',undefined,version<26?false:undefined],8:['slant',undefined,false]
   }});
-  const mastered=record({...daily,choices:{3:['echo','risk','star'],5:['school','star']}});
-  return {formed:goldRun('gold'),unformed:goldRun(false),mastered};
+  const mastered=record({...daily,version,choices:{3:['echo','risk','star'],5:['school','star']}});
+  return {formed:goldRun('gold'),unformed:version<26?goldRun(false):null,mastered};
 }
 
 // The UI replaces a placement checkpoint with its reward, keeping fusions.
@@ -84,7 +95,7 @@ test('v1.27 directed picks keep their tokens even if the skill was also offered'
 });
 
 test('complete games survive JSON saves, old links and level two and three scoring replays',()=>{
-  assert.equal(G.rulesVersion,25);
+  assert.equal(G.rulesVersion,26);
   for(const input of [journey,daily,legacy]) {
     const states=copy(history(input));
     assert.equal(R.encode(states,24),input.moves);
@@ -105,14 +116,15 @@ test('complete games survive JSON saves, old links and level two and three scori
   }
 });
 
-test('natural schools survive undo, JSON, oath, highlights and server verification under the current rules',()=>{
-  const {formed,unformed,mastered}=schoolRuns();
+test('v25 natural and legacy schools retain their old scores, undo branches and shared highlights locally',()=>{
+  const {formed,unformed,mastered}=schoolRuns(25);
   assert.equal(formed.moves.replace('im','g5'),unformed.moves);
   for(const input of [unformed,formed,mastered]) {
     const states=copy(history(input)), end=states.at(-1);
-    assert.equal(R.encode(states),input.moves);
-    assert.deepEqual(copy(R.verify(input)),end);
-    assert.throws(()=>R.verify({...input,score:input.score+100}),/Score mismatch/);
+    assert.equal(R.encode(states,25),input.moves);
+    assert.deepEqual(copy(R.verify(input,25)),end);
+    assert.throws(()=>R.verify(input),/Incompatible rules/);
+    assert.throws(()=>R.verify({...input,score:input.score+100},25),/Score mismatch/);
     if(input===mastered) {
       assert.equal(end.score,4245);
       assert.deepEqual(end.skills,['edgewise','echo','slant']);
@@ -130,7 +142,81 @@ test('natural schools survive undo, JSON, oath, highlights and server verificati
     const prefix=states.slice(0,15);
     const before=Link.decode(Link.encode(states,15)).move.state;
     const alternate=G.upgrade(before,'storm','risk',current?false:'gold');
-    assert.equal(R.encode([...prefix,alternate]),(current?unformed:formed).moves.slice(0,36));
+    assert.equal(R.encode([...prefix,alternate],25),(current?unformed:formed).moves.slice(0,36));
+  }
+});
+
+test('v26 requires school tokens for new formations, including oaths and directed study',()=>{
+  const {formed,mastered}=schoolRuns();
+  for(const input of [formed,mastered]) {
+    const states=copy(history(input));
+    assert.equal(R.encode(states),input.moves);
+    assert.deepEqual(copy(R.verify(input)),states.at(-1));
+  }
+  const states=history(formed);
+  const first=Link.decode(Link.encode(states,5)).move.state;
+  for(let code=600;code<610;code++) assert.equal(R.step(first,code),null);
+  const third=Link.decode(Link.encode(states,15)).move.state;
+  assert.equal(G.offers(third)[2],'storm');
+  for(const code of [248,581,600,605]) assert.equal(R.step(third,code),null);
+  assert.deepEqual(R.step(third,670),states[15]);
+  assert.equal(states.find(s=>s.clears===5).goldGift,true);
+  assert.equal(states.find(s=>s.clears===7).skills.length,4);
+  assert.equal(states.at(-1).skills.length,4);
+  assert.throws(()=>R.verify({...formed,moves:formed.moves.replace('im','g5')}),/Illegal action/);
+});
+
+test('endless choices use one action, only at the crossing, even if the trade forms a new school',()=>{
+  const before=history({...endless,moves:crossing}).at(-1);
+  assert.equal(before.clears,21);
+  assert(before.reward && before.event.stage);
+  for(const code of [0,243,246,249,254,336,582,600,620,719,723,720.5,900]) assert.equal(R.step(before,code),null);
+  const old=history({...journey,moves:'2i1j2p243b0x'}).at(-1);
+  for(const [index,kind] of ['keep','refresh','swap'].entries()) {
+    const code=720+index;
+    assert(R.isReward(code));
+    assert.equal(R.step(old,code),null);
+    const picked=R.step(before,code);
+    assert.equal(picked.recast,kind);
+    assert(!picked.reward);
+    assert.equal(!!picked.refreshed,kind==='refresh');
+    assert.equal(picked.skills.includes('seal'),kind==='swap');
+    assert.equal(picked.skills.includes('revive'),kind!=='swap');
+    for(const repeat of [720,721,722]) assert.equal(R.step(picked,repeat),null);
+    const input=branches[index], states=copy(history(input));
+    assert.equal(R.encode(states),input.moves);
+    assert.deepEqual(copy(R.verify(input)),states.at(-1));
+    assert.equal(states.at(-1).school.hits,kind==='refresh'?4:3);
+    const share=Link.encode(states,picked.turn);
+    assert.equal(share.split('.').at(-1),crossing);
+    assert.equal(Link.decode(share+token(code)),null);
+    const later=states.find(s=>s.clears===22);
+    assert.equal(Link.decode(Link.encode(states,later.turn)).before.recast,kind);
+  }
+  const states=history(newSchool);
+  const first=states.find(s=>s.clears===21);
+  assert.equal(first.school.at,first.turn);
+  assert.equal(first.school.id,'tide');
+  assert.equal(first.recast,'swap');
+  assert.equal(R.encode(states),newSchool.moves);
+  assert.throws(()=>R.verify({...newSchool,moves:newSchool.moves.replace('k2','k1')}),/Illegal action/);
+});
+
+test('double-gold highlights and mastery resources are re-derived from a full game',()=>{
+  const states=copy(history(sun));
+  assert.equal(R.encode(states),sun.moves);
+  const end=R.verify(sun);
+  assert.deepEqual([end.score,end.clears,end.peak],[10690,12,2580]);
+  for(const turn of [42,45,49,57]) {
+    const {before,move}=Link.decode(Link.encode(states,turn));
+    assert(before.goldGift);
+    assert.equal(move.black.goldFactor,3);
+  }
+  for(const patch of [{goldGift:false},{secondTrace:{}},{spentWood:[0]},{pendingLock:true},
+      {wave:true},{recast:'swap'},{refreshed:true}]) {
+    const forged=copy(states);
+    Object.assign(forged.at(-1),patch);
+    assert.throws(()=>R.encode(forged),/Incompatible history/);
   }
 });
 
@@ -248,28 +334,34 @@ test('bundled ranking handler derives both boards from moves and rejects inflate
     headers:{apikey:'test-key','content-type':'application/json'},
     body:JSON.stringify({op:'submit',token:'01'.repeat(32),name:'棋手',...input,
       school:{id:'star',bonus:9999},schoolHit:{value:9999},turn:1,clears:999})}));
-  const {formed,unformed,mastered}=schoolRuns();
-  const guard=record({seed:6,choices:{1:['school','guard',false],3:['schoolRisk','guard',false]}});
+  const {formed,mastered}=schoolRuns();
+  const {unformed}=schoolRuns(25);
+  const guard=record({seed:6,choices:{1:['school','guard'],3:['schoolRisk','guard']}});
   const gold=record({...daily,choices:{1:['school','gold'],3:['schoolRisk','gold']}});
-  assert.deepEqual([guard.score,gold.score],[2010,7625]);
-  for(const [input,turn,clears,streak] of [[guard,34,5,1],[gold,40,7,2],[{...legacy,rulesVersion:25},24,1,1],
-    [unformed,44,8,3],[formed,44,8,3],[mastered,42,7,2]]) {
+  assert.deepEqual([guard.score,gold.score,formed.score,mastered.score],[2010,7025,6350,4675]);
+  const runs=[[guard,34,5,1],[gold,43,7,2],[{...legacy,rulesVersion:26},24,1,1],
+    [formed,48,8,3],[mastered,42,7,2],[sun,62,12,2],[newSchool,113,22,3],
+    ...branches.map(input=>[input,123,24,3])];
+  for(const [input,turn,clears,streak] of runs) {
     const res=await submit(input);
-    assert.equal(res.status,200);
+    assert.equal(res.status,200,'seed '+input.seed+' score '+input.score);
     assert.equal((await res.json()).mine.score,input.score);
     assert.deepEqual(writes.at(-1),{b:input.board,entry:{name:'棋手',score:input.score,turn,
       clears,streak,seed:input.seed,starter:input.starter}});
   }
-  for(const patch of [{score:guard.score+1},{moves:guard.moves.replace('gr','gw')},
-    {moves:guard.moves.replace('gw',token(583))},{moves:guard.moves.slice(0,-2)}]) {
+  for(const patch of [{score:guard.score+1},{moves:guard.moves.replace('i5','j9')},
+    {moves:guard.moves.replace('j9',token(583))},{moves:guard.moves.slice(0,-2)}]) {
     const res=await submit({...guard,...patch});
     assert.equal(res.status,422);
     assert.deepEqual(await res.json(),{error:'replay'});
   }
-  for(const invalid of [journey,daily,legacy,{...journey,rulesVersion:25},{...daily,rulesVersion:25},
-    {...unformed,score:formed.score},{...formed,score:unformed.score},
-    {...formed,moves:formed.moves.replace('im',token(671))}]) {
+  for(const invalid of [journey,daily,legacy,unformed,{...legacy,rulesVersion:25},
+    {...unformed,rulesVersion:26},{...formed,score:unformed.score},
+    {...formed,moves:formed.moves.replace('im',token(671))},
+    {...formed,moves:formed.moves.replace('im','g5')},
+    {...guard,moves:guard.moves.replace('i5',token(603))},
+    ...['','k3','k1k1','6u','k0'].map(t=>({...branches[1],moves:branches[1].moves.replace('k1',t)}))]) {
     assert.equal((await submit(invalid)).status,422);
   }
-  assert.equal(writes.length,6);
+  assert.equal(writes.length,runs.length);
 });

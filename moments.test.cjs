@@ -115,9 +115,10 @@ test('review uses the original board before a clear and automatic or manual expa
   }
 });
 
-for (const legacy of [true,false]) test('streak and duet points apply once after triple borrow, '+(legacy?'v1.10':'current'), () => {
+for (const [version,greed,bonus,total] of [[19,2,100,4900],[25,3,280,7480],[26,4,280,9880]])
+test('streak and duet points apply once after triple borrow, v'+version, () => {
   const before = four(4);
-  if (legacy) before.rulesVersion = 19;
+  before.rulesVersion = version;
   before.skills = ['moon','storm','greed'];
   before.bag = ['gold'];
   before.streak = 4;
@@ -128,14 +129,57 @@ for (const legacy of [true,false]) test('streak and duet points apply once after
   const {black,state} = G.play(before,18);
   const info = M.explain(black,before,state);
   assert.equal(black.streakBonus,100);
-  if (!legacy) {
+  if (version>=20) {
     assert.deepEqual(black.duets,['wager']);
     assert.equal(black.duetBonus,180);
   }
-  assert.deepEqual([info.base,info.multiplier,info.bonus,info.total],[200,legacy?24:36,legacy?100:280,legacy?4900:7480]);
-  assert.deepEqual(info.sources,['翻倍 ×2','借位 ×3','破釜 ×2',legacy?'贪狼 ×2':'贪狼 ×3']);
+  assert.deepEqual([info.base,info.multiplier,info.bonus,info.total],[200,12*greed,bonus,total]);
+  assert.deepEqual(info.sources,['翻倍 ×2','借位 ×3','破釜 ×2','贪狼 ×'+greed]);
   assert.equal(info.rescued,true);
   assert.equal(info.tone,'peak');
+});
+
+test('a double-gold review keeps the actual multiplier and rejects conflicting receipts',()=>{
+  const before=four(7);
+  before.school={id:'gold',hits:0};
+  before.skills=['greed','storm','forge'];
+  before.bag=['gold','normal','normal','normal'];
+  before.board[14]='gold';
+  const after=checkpoint(before,18);
+  after.receipt.goldFactor=3;
+  const [review]=M.list([before,after]);
+  assert.equal(review.black.goldFactor,3);
+  assert(review.score.sources.includes('金乌双金 ×3'));
+  after.receipt.goldFactor=2;
+  assert.deepEqual(M.list([before,after]),[]);
+});
+
+test('an armed tide counter away from a white opening shows no borrowed multiplier',()=>{
+  const before=four(7);
+  before.school={id:'tide',hits:3};
+  before.skills=['moon','patience','wind'];
+  before.wave=true;
+  const {black,state}=G.play(before,18);
+  const review=M.explain(black,before,state);
+  assert(black.wave);
+  assert.equal(review.title,'逐浪反击');
+  assert.equal(review.multiplier,1);
+  assert.doesNotMatch(review.subtitle,/借位/);
+});
+
+test('a star highlight combines both traces into one bonus and distinguishes the relay',()=>{
+  const before=four(7);
+  before.school={id:'star',hits:3};
+  before.skills=['echo','slant','edgewise'];
+  before.relayLeft=1;
+  before.trace={left:3,points:100,lines:[[0,7,14,21,28]]};
+  before.secondTrace={left:2,points:100,lines:[[2,10,18,26,34]],empowered:true};
+  const {black,state}=G.play(before,18);
+  assert.equal(black.traceBonus,250);
+  assert.equal(black.relayBonus,250);
+  const review=M.explain(black,before,state);
+  assert.equal(review.title,'星落双回锋');
+  assert.match(review.subtitle,/传势 \+250 · 星落双回锋 \+250/);
 });
 
 test('only a playable continuation qualifies as a last-stone rescue', () => {

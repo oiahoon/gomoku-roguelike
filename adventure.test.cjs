@@ -84,7 +84,7 @@ test('stages count scoring turns, increase white difficulty and continue beyond 
 });
 
 test('the new supply cap changes only new journey stock, not existing draws or endless rewards', () => {
-  assert.equal(G.adventure(1).rulesVersion, 25);
+  assert.equal(G.adventure(1).rulesVersion, 26);
   for (const [clear, legacy] of [[10,5],[15,6],[21,7],[28,6]]) {
     const s = setup([], clear - 1);
     if(clear===28) Object.assign(s,{rulesVersion:23,stage:5});
@@ -113,9 +113,9 @@ test('late decay only takes actual returns and caps even stacked bonuses in endl
   s.terrain[at(s, 'B3')] = s.terrain[at(s, 'D3')] = 'spring';
   const {black} = move(s, 'C3');
   assert.equal(black.removed.length, 9);
-  // 6 from heal + 2 tiles + 2 patience + 3 cross + 1 spring.
+  // 6 from heal + 2 tiles + 2 patience + 3 cross + 1 spring + 1 late spring/HEAL.
   assert.equal(black.returned, 8);
-  assert.equal(black.decay, 14 - 8);
+  assert.equal(black.decay, 15 - 8);
   const small = setup(['forge'], 28);
   put(small, 'A1 B1 C1', 'anchor');
   put(small, 'D1');
@@ -128,7 +128,7 @@ test('late decay only takes actual returns and caps even stacked bonuses in endl
 });
 
 test('six distinct skill choices alternate with two early upgrades; no legacy bonus at clear five', () => {
-  const milestones = [1, 3, 5, 8, 12, 18];
+  const milestones = [1, 3, 5, 7, 12, 18];
   assert.deepEqual(G.journeyMilestones, milestones);
   const known = [...G.skills, ...G.resources];
   const learned = [];
@@ -137,7 +137,7 @@ test('six distinct skill choices alternate with two early upgrades; no legacy bo
     put(s, 'A1 B1 C1 D1');
     const {state:u} = move(s, 'E1');
     const options = G.offers(u);
-    assert.equal(u.reward, milestones.includes(n) || n === 2 || n === 4);
+    assert.equal(u.reward, milestones.includes(n) || n === 2 || n === 4 || (n===21 && !!require('./schools.js').recastOptions({...u,reward:true}).swap));
     if (milestones.includes(n)) {
       assert.equal(new Set(options).size, 3);
       assert.deepEqual(options, G.offers(copy(u)));
@@ -153,7 +153,10 @@ test('six distinct skill choices alternate with two early upgrades; no legacy bo
       assert.equal(G.upgrade(v, options[1]), null);
     } else {
       assert.deepEqual(options, []);
-      if (u.reward) {
+      if (u.reward && n===21) {
+        assert.equal(G.upgrade(u,'keep').reward,false);
+        assert.equal(G.upgrade(u,'gold'),null);
+      } else if (u.reward) {
         assert.equal(G.upgrade(u, 'heal'), null);
         assert.ok(G.upgrade(u, 'gold'));
       }
@@ -200,7 +203,7 @@ test('revival is a one-time emergency supply, not a way out of a full board', ()
   assert.equal(move(stuck, 'A1').state.over, 'stuck');
 });
 
-test('heal counts actual removals, greed triples once and cannot make a negative return', () => {
+test('heal counts actual removals, wager boosts greed once and cannot make a negative return', () => {
   const s = setup(['heal', 'greed', 'forge', 'storm']);
   put(s, 'A1 B1 C1 D1');
   put(s, 'B1', 'anchor');
@@ -209,7 +212,8 @@ test('heal counts actual removals, greed triples once and cannot make a negative
   const {state:u, black} = move(s, 'E1');
   assert.deepEqual(black.duets, ['wager']);
   assert.equal(black.duetBonus,180);
-  assert.equal(black.points, 100 * 2 * 2 * 3 + 180);
+  assert.equal(move({...s,rulesVersion:25},'E1').black.points,100 * 2 * 2 * 3 + 180);
+  assert.equal(black.points, 100 * 2 * 2 * 4 + 180);
   assert.equal(black.removed.length, 4);
   assert.equal(black.returned, 2);
   assert.deepEqual(u.bag, ['normal', 'gold', 'normal']);

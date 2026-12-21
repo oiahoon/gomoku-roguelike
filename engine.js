@@ -12,11 +12,13 @@ const Game = (() => {
   const AXES = [[1, 0], [0, 1], [1, 1], [1, -1]];
   const EDGES = ['N', 'E', 'S', 'W'];
   const milestones = Object.freeze([1, 3, 5]);
-  const journeyMilestones = C.milestones;
+  const rulesVersion = 26;
+  const journeyMilestones = C.milestonesFor({adventure:true,rulesVersion});
   const resources = Object.freeze(['heal', 'spring', 'revive', 'wind', 'land', 'patience', 'greed', 'cross']);
   const goals = [3, 6, 10, 15, 21];
   const routes = s => s.adventure && s.rulesVersion>=24 && !s.demo && !s.intro;
   const spacedBag = s => routes(s) && s.rulesVersion >= 25;
+  const growth = s => !!routes(s) && s.rulesVersion >= 26;
   const endless = [23,26,35];
   const target = s => goals[s.stage] ?? (routes(s)
     ? endless[s.stage-5] ?? (35+(s.stage-7)*7)
@@ -37,7 +39,7 @@ const Game = (() => {
       Number.isInteger(s.dry) && s.dry >= 0 ? Math.max(0, 3 - s.dry) : 0;
   }
   const streakBonus = s => streakLeft(s) ? Math.min(4, s.streak) * 25 : 0;
-  const milestonesFor = s => s.adventure ? journeyMilestones : milestones;
+  const milestonesFor = s => s.adventure ? C.milestonesFor(s) : milestones;
   const canExpand = (s, side) => EDGES.includes(side) &&
     ((side === 'E' || side === 'W') ? s.w : s.h) < 9;
   const bonuses = Object.freeze({ root: 100, echo: 100, slant: 120, seal: 140, edgewise: 80 });
@@ -67,7 +69,6 @@ const Game = (() => {
   const aiVersion = 3;
   // Saves before 1.4 lack this field. Keep the entire branch, including
   // undo and pending rewards, on its original economy.
-  const rulesVersion = 25;
   const current = s => s.adventure && s.rulesVersion >= 2;
   function create(seed = Date.now(), level = 'standard') {
     const s = {
@@ -228,26 +229,34 @@ const Game = (() => {
     const healed = owned.includes('heal') ? Math.floor(removed.length * 3 / 4) + Number(firstHeal) : ordinary;
     const spring = owned.includes('spring') && (s.clears + 1) % 3 === 0;
     const patience = owned.includes('patience') && s.dry >= 6;
-    const cross = owned.includes('cross') && (lines.length >= 2 || (current(s) && hits.length && streakLeft(s)>0));
+    const master = hits.length ? C.master(s) : null;
+    const left = streakLeft(s);
+    const forcedStreak = master==='guard' && s.pendingLock && !left;
+    const cross = owned.includes('cross') && (lines.length >= 2 || (current(s) && hits.length && (left || forcedStreak)));
     const crossBonus = cross ? (lines.length >= 2 ? 3 : 1) : 0;
+    const penalty = decay(s);
+    const springBoost = growth(s) && penalty>0 && spring && owned.includes('heal');
     const stock = hits.length ? Math.max(0, healed + tiles.spring +
-      (spring ? 1 : 0) + (patience ? 2 : 0) + crossBonus) : 0;
+      Number(spring) + Number(springBoost) + (patience ? 2 : 0) + crossBonus) : 0;
     // Deep endless play must eventually spend stones even with all economic
     // skills stacked. A clear that removes stones always costs at least one
     // after clear 28. Retained pieces consume board space and yield nothing.
-    const penalty = decay(s);
     const limit = penalty === 3 ? Math.max(0, removed.length - 1) : stock;
     // Only spend a charge when the player actually exchanges one returned stone.
     const available = greedReady(s) && stock>penalty && stock-penalty<=limit;
     const greed = routes(s) ? available && !s.holdGreed : owned.includes('greed');
     const gross = Math.max(0, stock-Number(greed));
-    const greedFactor = greed ? (routes(s)?3:2) : 1;
+    const wager = growth(s) && s.bag.length<=3 && owned.includes('storm');
+    const greedFactor = greed ? (wager ? 4 : routes(s) ? 3 : 2) : 1;
     const returned = Math.min(limit, Math.max(0, gross - penalty));
     const gold = hits.some(j => piece(j) === 'gold');
+    const doubleGold = master==='gold' && hits.filter(j=>piece(j)==='gold').length>=2;
     const opened = hits.length > 0 && s.borrow.includes(i);
     const strict = opened && hits.includes(s.lastBlack);
     const moon = opened && owned.includes('moon');
-    const borrow = strict || moon;
+    // A tide counter arms the school and link, never an unearned multiplier.
+    const wave = master==='tide' && s.wave && !opened;
+    const borrow = strict || moon || !!wave;
     const borrowFactor = 1 + Number(strict) + Number(moon);
     // A temporary pivot is worth one bonus per clear even at a crossing.
     // Permanent anchors and Echo do not count. A spent pivot is ordinary.
@@ -281,10 +290,9 @@ const Game = (() => {
     const linkBonus=link ? 150 : 0;
     flat+=linkBonus;
     // Award once per scoring move, after every multiplier, even on a cross.
-    const left = streakLeft(s);
-    const streak = s.adventure && hits.length ? (left ? s.streak + 1 : 1) : left > 1 ? s.streak : 0;
-    const extra = hits.length ? streakBonus(s) : 0;
-    const points = (lines.length * 100 + flat) * (gold ? 2 : 1) * borrowFactor * greedFactor *
+    const streak = forcedStreak ? 2 : s.adventure && hits.length ? (left ? s.streak + 1 : 1) : left > 1 ? s.streak : 0;
+    const extra = forcedStreak ? 25 : hits.length ? streakBonus(s) : 0;
+    const points = (lines.length * 100 + flat) * (doubleGold ? 3 : gold ? 2 : 1) * borrowFactor * greedFactor *
       (effects.includes('storm') ? 2 : 1) + extra;
     // Resolve black's clear first. Only a surviving lock interrupts the
     // announced move. An ordinary stone left on that point forces a replan.
@@ -297,7 +305,22 @@ const Game = (() => {
       streak, streakBonus:extra, crossBonus, healBonus:healed - ordinary };
     if (available) b.greedFactor=greedFactor;
     if (points && s.adventure && s.rulesVersion>=20) {
+      if(doubleGold) b.goldFactor=3;
+      if(forcedStreak) b.forcedStreak=true;
+      if(wave) b.wave=true;
+      if(springBoost) {
+        b.springBoost=true;
+        if(returned>Math.min(limit,Math.max(0,gross-penalty-1))) b.recovered=true;
+      }
+      if(master==='wood') {
+        const j=hits.find(k=>piece(k)==='temp' && !s.spentWood?.includes(k));
+        if(j!==undefined) b.wood=j;
+      }
       Object.assign(b,A.preview(s,b),S.preview(s,b,slot),O.preview(s,b));
+      if(growth(s) && returned>Number(effects.includes('forge'))) {
+        if(b.duets.includes('evergreen')) b.refundType='temp';
+        else if(b.duets.includes('reversal')) b.refundType='lock';
+      }
       b.extra = b.traceBonus + b.duetBonus + b.spiritBonus + b.omenBonus;
       if(s.path) {
         b.boons=P.preview(s,b);
@@ -310,7 +333,7 @@ const Game = (() => {
           b.extra+=hit.value;
         }
       }
-      if (routes(s) && s.relayLeft>0 && (s.relays||0)<2) {
+      if (routes(s) && s.relayLeft>0 && (master || (s.relays||0)<2)) {
         b.relayBonus=250;
         b.extra+=b.relayBonus;
       }
@@ -752,17 +775,20 @@ const Game = (() => {
     }
     if (s.adventure || black.lines.length) s.triggers = {...state.triggers};
     s.turn++;
+    const master = C.master(state);
     if (routes(state)) {
-      if (black.greedFactor===3) s.greedStage=state.stage;
+      if (black.greedFactor>=3) s.greedStage=state.stage;
       if (black.greedFactor===1) s.heldAt=s.turn;
       if (black.greedFactor) delete s.holdGreed;
       // Cashing in and arming are mutually exclusive, even on a new duet.
       if (black.relayBonus) {
         s.relays=(state.relays||0)+1;
         s.relayLeft=0;
-      } else if ((black.schoolHit || black.duets?.length) && (s.relays||0)<2) {
+      } else if ((black.schoolHit || black.duets?.length) && (master || (s.relays||0)<2)) {
         s.relayLeft=4;
-      } else if (state.relayLeft) s.relayLeft--;
+      } else if (state.relayLeft && !master) s.relayLeft--;
+      if(master==='guard' && black.stops) s.pendingLock=true;
+      else if(black.points) delete s.pendingLock;
     }
     s.bag.splice(slot, 1);
     s.board[i] = black.type;
@@ -777,6 +803,11 @@ const Game = (() => {
       for (const id of black.effects) s.triggers[id] = (s.triggers[id] ?? 0) + 1;
       for (const j of black.lines.flat()) if (s.board[j] === 'temp') s.board[j] = 'normal';
       for (const j of black.removed) s.board[j] = null;
+      if (state.spentWood) s.spentWood=state.spentWood.filter(j=>s.board[j]==='temp');
+      if (black.wood!=null) {
+        s.board[black.wood]='temp';
+        s.spentWood=(s.spentWood||[]).concat(black.wood);
+      }
       // Forge changes one returned stone, never adds one. Preserve the next
       // hand when possible; a short bag puts the gold directly into play.
       const forge = black.effects.includes('forge');
@@ -786,22 +817,27 @@ const Game = (() => {
       const mix = spacedBag(s) && s.turn <= 22;
       const first = Math.max(7, (s.spirit?.slot ?? -1) + 1);
       for (let k = forge ? 1 : 0; k < black.returned; k++) {
-        if (mix) s.bag.splice(first + 4*k, 0, 'normal');
-        else s.bag.push('normal');
+        const converted=black.refundType && k===(mix ? Number(forge) : black.returned-1);
+        const type=converted ? black.refundType : 'normal';
+        if (mix) s.bag.splice(first + 4*k, 0, type);
+        else s.bag.push(type);
       }
     }
     if (s.adventure) {
       stageReward(s, black);
       if (s.rulesVersion>=20 && !s.intro && (!s.demo || ['trace','duet','epic','harmony','school'].includes(s.drill))) {
         if (black.points) {
-          // Each mark can pay once. Only the newest scoring move is stored.
+          // Keep only the last two lines. A paid mark cannot roll forward.
+          if(master==='star' && state.trace && !black.traceHit) s.secondTrace=state.trace;
+          else delete s.secondTrace;
           s.trace = {lines:black.lines.map(l=>l.slice()),left:4,
             points:black.points-(black.relayBonus||0)-black.traceBonus-(black.schoolHit?.value??0)};
+          if(growth(s) && black.duets.includes('starfall')) s.trace.empowered=true;
           s.echoes = (state.echoes || []).filter(j=>!black.lines.some(l=>l.includes(j)));
           if (black.effects.includes('echo')) s.echoes.push(i);
           for (const id of black.duets) s.triggers[id]=(s.triggers[id]||0)+1;
           for (const key of ['trace','omen','spirit']) if (black[key+'Bonus']) s.triggers[key]=(s.triggers[key]||0)+1;
-        } else if (state.trace) {
+        } else if (state.trace && master!=='star') {
           s.trace = state.trace.left>1 ? {...state.trace,left:state.trace.left-1} : null;
         }
       }
@@ -815,6 +851,8 @@ const Game = (() => {
     // This reply belongs to the stage on which black placed. Only the
     // forecast for the following turn belongs to the new opponent.
     const white = s.over ? null : whiteMove(s, black, policy(state));
+    if(master==='tide' && white?.lines.length) s.wave=true;
+    else if(black.points) delete s.wave;
     // Take the white tax first. A conversion must still be in the bag
     // when the player sees the receipt, even with only one ordinary left.
     if (s.omen) O.advance(s,black,white);
@@ -846,6 +884,10 @@ const Game = (() => {
     const choices = milestonesFor(s);
     s.reward = !s.over && !s.demo && black.lines.length > 0 &&
       (s.clears === 2 || s.clears === 4 || (choices.includes(s.clears) && (s.skills?.length ?? 0) < choices.length));
+    if(growth(s) && !s.over && s.event.stage && s.clears===21) {
+      const options=C.recastOptions({...s,reward:true});
+      s.reward=!!(options?.swap || options?.refresh);
+    }
     return beforeExpand ? { state:s, black, white, beforeExpand } : { state:s, black, white };
   }
 
@@ -866,6 +908,8 @@ const Game = (() => {
     s.replyAt = remap(s.replyAt ?? null);
     s.borrow = s.borrow.map(remap);
     if (s.trace) s.trace={...s.trace,lines:s.trace.lines.map(line=>line.map(remap))};
+    if (s.secondTrace) s.secondTrace={...s.secondTrace,lines:s.secondTrace.lines.map(line=>line.map(remap))};
+    if (s.spentWood) s.spentWood=s.spentWood.map(remap);
     if (s.echoes) s.echoes=s.echoes.map(remap);
     if (s.omen) s.omen=O.remap(s.omen,remap);
     S.expand(s,remap);
@@ -890,7 +934,7 @@ const Game = (() => {
     if (!s.adventure && s.seed === 14793 && s.clears === 1 && !owned.length) return ['echo', 'slant', 'forge'];
     // Selection has its own random stream. Inspecting, saving or reopening
     // this prompt cannot alter white's next move or the bag.
-    const draft = { rng: s.seed ^ Math.imul(s.clears, 0x9e3779b9) };
+    const draft = { rng: s.seed ^ Math.imul(P.drawNumber(s), 0x9e3779b9) };
     const available = id => !owned.includes(id);
     if (s.adventure) {
       // Keep a sustain option for every milestone. Land cannot pay out once
@@ -953,6 +997,9 @@ const Game = (() => {
 
   function upgrade(state, kind, target, major) {
     if (!state.reward || state.over) return null;
+    if (growth(state) && state.clears===21)
+      return target===undefined && major===undefined ? C.recast(state,kind) : null;
+    if (growth(state) && major===false) return null;
     if (kind==='school' || kind==='schoolRisk') return C.upgrade(state,target,kind==='schoolRisk',major);
     const choosing=major!==undefined && major!==false;
     if (['inscribe','mine','well','legend'].includes(kind)) return choosing ? null : P.upgrade(state,kind,target);
@@ -983,7 +1030,7 @@ const Game = (() => {
 
   return Object.freeze({ same, rival, aiVersion, rulesVersion, routes, greedReady, infusion, create, demo, adventure, blocked, legal, threatLines, preview, play, upgrade,
     levels, milestones, skills, bonuses, offers, fuse, target, supply, decay, streakLeft, streakBonus,
-    canExpand, resources, journeyMilestones });
+    canExpand, resources, journeyMilestones, milestonesFor, growth });
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Game;

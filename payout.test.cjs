@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const G = require('./engine.js'), P = require('./payout.js'), M = require('./moments.js');
+const C = require('./schools.js');
 const {select,upgrade} = require('./scripts/adventure.cjs');
 
 function position() {
@@ -10,6 +11,13 @@ function position() {
   s.terrain.fill(null);
   s.bag.fill('normal');
   s.board.fill('normal',0,4);
+  return s;
+}
+
+function master(id) {
+  const s=position();
+  s.skills=C.list.find(d=>d.id===id).skills.slice();
+  s.school={id,hits:0,uses:0,bonus:0,at:0,risk:false,mode:'auto'};
   return s;
 }
 
@@ -68,6 +76,7 @@ test('seven in a row still pays 100, then a single link, borrow and seven return
 
 test('fixed additions use pre-expansion coordinates and a streak follows all four multipliers',()=>{
   const s = position();
+  s.rulesVersion=25;
   Object.assign(s,{bag:['gold','normal'],skills:['moon','storm','greed','edgewise','seal','root'],
     stage:1,clears:5,streak:2,upgrades:['gold','temp'],borrow:[4],lastBlack:3});
   s.terrain[0]=s.terrain[1]='gold';
@@ -85,6 +94,63 @@ test('fixed additions use pre-expansion coordinates and a streak follows all fou
   assert.equal(p.total,25790);
   assert.equal(p.greed,1);
   assert.equal(p.returned,1);
+});
+
+test('a golden pair and a final wager multiply once each, before the two flat rewards',()=>{
+  const s=master('gold');
+  s.board[2]='gold';
+  s.bag=['gold','normal'];
+  s.terrain[1]='gold';
+  const p=check(s,G.play(s,4));
+  assert.deepEqual(p.steps.filter(e=>e.kind==='multiply').map(e=>[e.label,e.value,e.i]),
+    [['金乌双金',3,2],['破釜',2,4],['贪狼',4,4]]);
+  assert.deepEqual(p.steps.find(e=>e.goldCells).goldCells,[2,4]);
+  assert.deepEqual([p.base,p.multiplier,p.bonus,p.total],[200,24,380,5180]);
+  assert.deepEqual([p.returned,p.forge,p.greed],[2,true,1]);
+  s.holdGreed=true;
+  const held=check(s,G.play(s,4));
+  assert.equal(held.multiplier,6);
+  assert(!held.steps.some(e=>e.skill==='greed'));
+});
+
+test('guard and tide show the reason for a bonus without creating a second multiplier',()=>{
+  const guard=master('guard');
+  guard.board[1]='lock';
+  guard.pendingLock=true;
+  const block=G.play(guard,4);
+  assert.equal(block.black.refundType,'lock');
+  assert(check(guard,block).steps.some(e=>e.label==='镇岳二连' && e.value===25));
+  const tide=master('tide');
+  tide.wave=true;
+  tide.windCount=1;
+  const p=check(tide,G.play(tide,4));
+  assert.equal(p.multiplier,1);
+  assert.deepEqual(p.steps.slice(5).map(e=>[e.label,e.value]),[['逐浪回春',150],['逐浪大成',360]]);
+});
+
+test('the second line can pay alone or with the first, with just one combined trace beat',()=>{
+  const s=master('star');
+  s.secondTrace={left:4,points:600,empowered:true,lines:[[4,11,18,25,32]]};
+  for(const [line,label,amount,i] of [
+    [[7,8,9,10,11],'星落回锋',1000,4],
+    [[1,8,15,22,29],'星落双回锋',1060,1]
+  ]) {
+    s.trace={left:4,points:120,lines:[line]};
+    const p=check(s,G.play(s,4));
+    assert.deepEqual(p.steps.filter(e=>e.tag==='trace').map(e=>[e.label,e.value,e.i]),[[label,amount,i]]);
+  }
+});
+
+test('wood highlights the extended pivot and a boosted spring only counts spendable returns',()=>{
+  const s=master('wood');
+  s.board[0]='temp';
+  s.echoes=[1];
+  const move=G.play(s,4);
+  assert.equal(move.black.refundType,'temp');
+  assert.equal(check(s,move).steps.find(e=>e.skill==='root').i,0);
+  const spring=Object.assign(position(),{skills:['heal','spring'],stage:5,clears:17});
+  const p=check(spring,G.play(spring,4));
+  assert.deepEqual(p.returns.map(g=>[g.label,g.count]),[['基础回收',2],['生生不息',1],['春回',2]]);
 });
 
 test('recovery respects old heal, forge conversion, first heal, terrain, decay and the endless cap',()=>{
@@ -105,7 +171,12 @@ test('recovery respects old heal, forge conversion, first heal, terrain, decay a
   s.terrain[1]='spring';
   const limited = check(s,G.play(s,4));
   assert.equal(limited.returned,4);
-  assert.equal(limited.decay,5);
+  assert.equal(limited.decay,6);
+  assert.equal(limited.returns.find(g=>g.skill==='spring').count,1);
+  const old={...s,rulesVersion:25};
+  const prior=check(old,G.play(old,4));
+  assert.equal(prior.decay,5);
+  assert.deepEqual(limited.returns,prior.returns);
   assert.equal(limited.greed,0);
   s.board.fill('anchor',0,4);
   s.bag=['anchor'];

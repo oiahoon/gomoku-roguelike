@@ -85,7 +85,7 @@ test('the seed fixes offers without consuming the tie breaker or rerolling skill
     assert.deepEqual(s,snapshot);
     assert.equal(G.upgrade(s,options[0]).path,undefined);
     assert.equal(G.upgrade(s,options[0],'risk').rng,s.rng);
-    for(const clears of [1,3,5,8,12,18]) {
+    for(const clears of [1,3,5,7,8,12,18]) {
       const t={...s,clears}, offer=P.legend(t);
       assert.deepEqual(P.legend({...t,rng:t.rng+1}),offer);
       const learned=G.upgrade(t,'legend');
@@ -99,7 +99,7 @@ test('the seed fixes offers without consuming the tie breaker or rerolling skill
   }
   assert.deepEqual(risks,new Set(P.risks.map(r=>r.id)));
   assert.deepEqual(legends,new Set(P.legends.map(r=>r.id)));
-  assert.deepEqual(rounds,new Set([5,8,12]));
+  assert.deepEqual(rounds,new Set([5,7,12]));
 });
 
 test('escrow uses a normal stone and remaps the spirit, even on the last normal stone',()=>{

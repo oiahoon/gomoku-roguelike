@@ -5,6 +5,7 @@
 const assert = require('node:assert/strict');
 const {resolve} = require('node:path');
 const {choose} = require('./balance.cjs');
+const {upgrade} = require('./adventure.cjs');
 const count = Number(process.argv[2] ?? 500);
 const starter = process.env.STARTER || 'plain';
 assert(Number.isSafeInteger(count) && count > 0, 'Expected a positive seed count');
@@ -51,20 +52,6 @@ function move(G, s, survival, coach) {
   return result;
 }
 
-function reward(G, s, survival) {
-  const options = G.offers(s);
-  if (options.length) {
-    const priority = ['wind', 'spring', 'heal', 'revive', 'land', 'patience', 'cross', 'echo', 'forge'];
-    const skill = survival && priority.find(id => options.includes(id));
-    return G.upgrade(s, skill || options[0]);
-  }
-  if (survival && s.skills.includes('land')) {
-    const expanded = G.upgrade(s, 'edge', s.w <= s.h ? 'E' : 'S');
-    if (expanded) return expanded;
-  }
-  return G.upgrade(s, 'gold') ?? G.upgrade(s, 'edge', 'E') ?? G.upgrade(s, 'edge', 'S');
-}
-
 // Fork only the first reward. Run the same policy until the third clear,
 // before the next skill is selected. Track early exits separately.
 function inspectOffers(G, first, survival, stats, coach) {
@@ -75,7 +62,7 @@ function inspectOffers(G, first, survival, stats, coach) {
     let s = G.upgrade(first, id);
     while (!s.over && s.clears < 3 && s.turn < 300) {
       s = move(G, s, survival, coach).state;
-      if (s.reward && s.clears < 3) s = reward(G, s, survival);
+      if (s.reward && s.clears < 3) s = upgrade(s, survival, G);
     }
     if (s.clears < 3) { stats.earlyExit++; continue; }
     stats.branches++;
@@ -106,7 +93,7 @@ function simulate(G, seed, survival, stats, coach) {
       triple ||= black.effects.length >= 3;
       if (s.reward && s.clears === 1) inspectOffers(G, s, survival, stats, coach);
     }
-    if (s.reward) s = reward(G, s, survival);
+    if (s.reward) s = upgrade(s, survival, G);
   }
   return {score:s.score, first, turns:s.turn, clears:s.clears, dry:s.turn-last,
     peak:s.peak, borrowed, multi, triple};

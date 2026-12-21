@@ -10,7 +10,8 @@ assert(Number.isSafeInteger(count) && count>0 && Number.isSafeInteger(first) && 
 const old={...Game,upgrade:(s,kind,target)=>Game.upgrade(s,kind,target,false)};
 
 function play(seed,bag,survival,g) {
-  let state=g.adventure(seed,bag), formed=0, mastered=0, prompts=0, early=0, spent=0, picks=0;
+  // Both historical policies use the v1.28 deal, before mandatory formation.
+  let state=g.adventure(seed,bag,24), formed=0, mastered=0, prompts=0, early=0, spent=0, picks=0;
   const at=[];
   while(!state.over) {
     assert(state.turn<300,'Unfinished '+[seed,bag,survival]);

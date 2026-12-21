@@ -6,6 +6,7 @@
 const assert = require('node:assert/strict');
 const G = require('../engine.js');
 const {choose} = require('./balance.cjs');
+const {upgrade} = require('./adventure.cjs');
 const count = Number(process.argv[2] || 500);
 assert(Number.isSafeInteger(count) && count > 0, 'Expected a positive seed count');
 const stats = {};
@@ -45,8 +46,7 @@ for (let seed=1; seed<=count; seed++) {
     if (s.stage>0 && !black.points && s.threat==null && white &&
         !white.lines.length && t.defense!=='block') sample(s,m);
     s=t;
-    if (s.reward) s=G.upgrade(s,G.offers(s)[0] || 'gold') ??
-      G.upgrade(s,'edge','E') ?? G.upgrade(s,'edge','S');
+    if (s.reward) s=upgrade(s,false);
   }
 }
 console.log({seeds:count,turns,firstIn5to8:first,forecastHonored:announced,stopped,diverted});

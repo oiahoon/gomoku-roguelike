@@ -63,7 +63,7 @@ const Highlights = (() => {
     const sum = add(band,'div','ink-sum');
     // Stepped reveal fits in the existing audio beat. Keep the combined
     // multiplier for short, motion-reduced and very busy receipts.
-    const factors = [black.gold && 2, black.borrowFactor>1 && black.borrowFactor,
+    const factors = [black.gold && (black.goldFactor||2), black.borrowFactor>1 && black.borrowFactor,
       black.effects?.includes('storm') && 2, black.effects?.includes('greed') && (black.greedFactor||2)].filter(Boolean);
     const split = !quick && !reduce && factors.length<=3 &&
       factors.reduce((n,f)=>n*f,1)===points.multiplier;
