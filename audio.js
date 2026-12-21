@@ -371,18 +371,9 @@ const Sfx = (() => {
     }
   }
 
-  // The board supplies actual reveal times in ms, including speed changes.
-  // Keep the stronger accent when two fast reveals would sound like one.
-  function sequence(cues) {
-    if (!enabled || !visible || !effectsLevel || ctx?.state !== 'running' || !Array.isArray(cues)) return silent;
-    const events = [];
-    for (const cue of cues.filter(c => c && Object.hasOwn(priority,c.kind) &&
-        Number.isFinite(c.at) && c.at >= 0).sort((a,b)=>a.at-b.at)) {
-      const last = events.at(-1);
-      if (!last || cue.at-last.at >= 22 || (cue.paced && cue.at>last.at)) events.push(cue);
-      else if (priority[cue.kind] > priority[last.kind]) events[events.length-1] = cue;
-    }
-    if (!events.length) return silent;
+  // Both score and crossing cues have a single clock and an isolated output.
+  function phrase(schedule) {
+    if (!enabled || !visible || !effectsLevel || ctx?.state !== 'running') return silent;
     let group;
     function cancel() {
       if (!group || group.cancelled || !group.voices.size) return;
@@ -401,16 +392,36 @@ const Sfx = (() => {
     }
     try {
       const start = ctx.currentTime + .003;
+      group = {out:ctx.createGain(),voices:new Set()};
+      group.out.connect(output());
+      schedule(start,group);
+      return cancel;
+    } catch {
+      cancel();
+      return silent;
+    }
+  }
+
+  // The board supplies actual reveal times in ms, including speed changes.
+  // Keep the stronger accent when two fast reveals would sound like one.
+  function sequence(cues) {
+    if (!Array.isArray(cues)) return silent;
+    const events = [];
+    for (const cue of cues.filter(c => c && Object.hasOwn(priority,c.kind) &&
+        Number.isFinite(c.at) && c.at >= 0).sort((a,b)=>a.at-b.at)) {
+      const last = events.at(-1);
+      if (!last || cue.at-last.at >= 22 || (cue.paced && cue.at>last.at)) events.push(cue);
+      else if (priority[cue.kind] > priority[last.kind]) events[events.length-1] = cue;
+    }
+    if (!events.length) return silent;
+    return phrase((start,group)=>{
       const count = events.filter(c=>c.kind==='stone').length;
       let pitch = count<=5 ? 5 : count<=10 ? 3 : 0;
       let adds = 0, powers = 0, returns = 0, support = 0;
-      group = {out:ctx.createGain(),voices:new Set()};
-      group.out.connect(output());
       const final=events.find(e=>e.kind==='final');
       if (['duet','rescue','epic'].includes(final?.route)) {
         duck(events.at(-1).at*.001+.32,group,final.gather==null?undefined:final.gather*.001);
-        flourish(events,start,group,final);
-        return cancel;
+        return flourish(events,start,group,final);
       }
       duck(events.at(-1).at*.001+.16,group);
       for (const [i,c] of events.entries()) {
@@ -475,11 +486,53 @@ const Sfx = (() => {
             break;
         }
       }
-      return cancel;
-    } catch {
-      cancel();
-      return silent;
-    }
+    });
+  }
+
+  function crossing({stage,count=0,edge,last,reduced,quick,manual}={}) {
+    return phrase((start,group)=>{
+      const rate = quick ? 650/1150 : 1;
+      const note = (ms,n,level,len,wave='triangle',from=n) =>
+        voice(start+ms*.001*rate,hzFor(n),level,len*rate,wave,group,hzFor(from));
+      if (reduced) {
+        note(0,74,.092,.29);
+        note(0,81,.041,.115,'pulse');
+        return;
+      }
+      const endless = last && stage>=5;
+      duck((manual ? .65 : edge || endless ? 1.05 : .72)*rate,group);
+      // A quiet open fifth leaves space for the incoming landscape music.
+      note(0,62,.128,.61);
+      note(0,74,.077,.15,'pulse');
+      note(142,69,.092,.49);
+      note(142,81,.067,.35,'sine');
+
+      // One chip attack and one rounded drop for each visible arrival.
+      // Older saves and Land can grant more than the usual four.
+      const drops = [62,64,66,69,71,74,78,81,86];
+      const total = Number.isSafeInteger(count) ? Math.min(count,drops.length) : 0;
+      for(let i=0;i<total;i++) {
+        const at = 360+270*i/Math.max(1,total-1);
+        const n = drops[drops.length-total+i];
+        note(at,n-12,.085,.116,'pulse');
+        note(at,n,.16,i===total-1 ? .41 : .196,'sine',n-4);
+      }
+      if (!edge && !endless) return;
+      // Let the brush lift before the frame clicks shut. A last-stone
+      // crossing opens the same beat into a low drum and suspended bell.
+      voice(start+(manual ? .213 : .713)*rate,2450,endless ? .108 : .067,.191*rate,'noise',group,560,.139*rate);
+      const click = manual ? 450 : 950;
+      const hit = start+click*.001*rate;
+      voice(hit,1820,.136,.032,'noise',group);
+      note(click,50,endless ? .32 : .155,.45,'triangle',endless?74:59);
+      note(click,74,.118,.309,'pulse');
+      if (endless) {
+        note(950,38,.289,.56,'sine',62);
+        note(950,62,.17,.96);
+        note(968,81,.112,1.12,'sine');
+        note(1015,86,.086,1.24,'sine');
+      } else note(click+13,81,.09,.51,'sine');
+    });
   }
 
   function play(name, quick = false) {
@@ -542,5 +595,5 @@ const Sfx = (() => {
       });
     } catch { /* Keep gameplay available if audio is interrupted. */ }
   }
-  return { unlock, play, set, sequence, levels, visibility, setStage, retryMusic:syncMusic };
+  return { unlock, play, set, sequence, crossing, levels, visibility, setStage, retryMusic:syncMusic };
 })();

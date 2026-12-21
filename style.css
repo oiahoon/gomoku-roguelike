@@ -428,14 +428,9 @@ dialog .seed-note{font-size:14px;color:#c5d6cd;margin-top:17px}
 .trophies svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7}
 #report{color:#d8e7dc;width:100%;resize:none;border-radius:7px;border:1px solid #cab78382;background:#042020b0;padding:12px;margin:12px 0 0;overflow-wrap:anywhere;font-family:inherit;font-size:15px;line-height:1.55}
 dialog .unlock{color:#ffdc95;margin:4px 0;font-weight:600}
-.crossing{position:absolute;inset:0;background:radial-gradient(ellipse at center,#001419e8,#06272c99 60%,#0000);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:9px;color:#ffe2a2;text-shadow:0 1px 7px #0b1d15;animation:arrive 1s ease both}
-.crossing b{font:700 clamp(26px,calc(var(--size)*.07),42px) var(--serif);letter-spacing:.12em}
-.crossing small{color:#fff9df;text-align:center;padding:0 12px;text-wrap:balance;font-size:14px}
-.crossing svg{width:16%;height:16%;stroke:currentColor;fill:none;stroke-width:1.15;stroke-linejoin:round;filter:drop-shadow(0 0 10px #ffd17761)}
 .ripple{position:absolute;left:50%;top:50%;width:65%;aspect-ratio:1;border-radius:50%;border:2px solid #fff8b3;box-shadow:0 0 40px #ffe179,inset 0 0 25px #ffe98f;animation:spread .72s ease-out both}
 .popup.exceptional{background:radial-gradient(ellipse at bottom,#6a3f1a,#1e2822 90%);box-shadow:0 0 0 3px #3b2312,0 0 0 4px #ffc470,0 0 38px #ffe281}
 .popup.exceptional b{animation:shine .56s ease-out}
-@keyframes arrive{0%,100%{opacity:0;transform:scale(.96)}16%,83%{opacity:1;transform:scale(1)}}
 @keyframes spread{from{transform:translate(-50%,-50%) scale(.13);opacity:1}to{transform:translate(-50%,-50%) scale(1.55);opacity:0}}
 @keyframes shine{0%{transform:scale(.65)}40%{transform:scale(1.21);color:white}}
 @media(min-width:861px){
@@ -489,12 +484,7 @@ dialog .unlock{color:#ffdc95;margin:4px 0;font-weight:600}
   .route{padding-inline:12px;gap:11px}
   .route span{font-size:13px}
 }
-@media(prefers-reduced-motion:reduce){.crossing{animation:none!important}.ripple{display:none}}
-@media(prefers-reduced-motion:no-preference){
-  .crossing{animation-duration:1.15s}
-  .intersection.fresh:before{content:"";position:absolute;inset:18%;border-radius:50%;background:radial-gradient(#fff9c6 6%,#ffe08079 40%,transparent 70%);animation:edge-light .8s ease-out var(--delay) both;pointer-events:none}
-  @keyframes edge-light{0%{opacity:0;transform:scale(.15)}35%{opacity:1}100%{opacity:0;transform:scale(1.7)}}
-}
+@media(prefers-reduced-motion:reduce){.ripple{display:none}}
 
 .journey #stageDifficulty{min-height:22px;align-items:center;justify-content:center;letter-spacing:.04em}
 
@@ -507,7 +497,6 @@ dialog .unlock{color:#ffdc95;margin:4px 0;font-weight:600}
 @media(max-width:415px){.preferences label{gap:6px;align-items:start;padding:9px 6px}.preferences small{line-height:1.45}}
 @media(prefers-reduced-motion:no-preference){
   .quick .popup,.quick .popup.surge{animation-duration:.52s}
-  .quick .crossing{animation-duration:.65s}
   .quick .sweep{animation-duration:.12s}
 }
 @media(min-width:861px) and (max-height:765px){

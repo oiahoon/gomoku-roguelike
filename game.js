@@ -90,7 +90,7 @@
     steady:['稳守','会先估算清线后的借位风险。试着同时铺两条线。']
   };
   const rivalName=state=>rivals[Game.rival(state)]?.[0] || '';
-  function summaryUI() {
+  function summaryUI(s) {
     const stage = s.drill ? Moments.drills[s.drill].name : s.adventure ? Campaign.stage(s.stage) : levelName(s);
     const detail = s.over ? '查看本局' : s.demo ? '切换试炼' :
       s.adventure ? '再连五 '+(Game.target(s)-s.clears)+' 次补 '+Game.supply(s)+' 颗' :
@@ -145,7 +145,7 @@
       });
   }
 
-  function stageUI() {
+  function stageUI(s) {
     document.body.classList.toggle('journey',!!s.adventure);
     document.body.classList.toggle('teaching',!!s.intro);
     document.body.classList.toggle('drill',!!s.drill);
@@ -281,24 +281,30 @@
     return [e?.stage && state.omen && Omens.names[state.omen.kind]+' · 6 手',e?.stage && '过境 +'+Number(e.stage)+' 颗',e?.land && '开源 +'+Number(e.land)+' 颗',
       infusionName(state) && '转为'+infusionName(state),e?.revive && '绝处逢生 +'+Number(e.revive)+' 颗',e?.edge && `扩盘 ${state.w}×${state.h}`].filter(Boolean).join(' · ');
   }
-  async function celebrate(state) {
-    const e = state.event;
-    if (!e?.stage && !e?.revive) return;
-    const name = e.stage ? '进入' + Campaign.stage(state.stage) : '绝处逢生';
-    const detail = [e.stage && state.omen && Omens.names[state.omen.kind]+' · 6 手',`补给 +${e.stage+e.land+e.revive} 颗`, e.edge && `扩盘 ${state.w} × ${state.h}`,
-      infusionName(state) && '普通棋转为'+infusionName(state),
-      rivalName(state) ? '白棋 · '+rivalName(state)+' · '+levels[state.level][0] : state.level!==s.level && '白棋升至'+levels[state.level][0], Game.decay(state) && '每次回收 −'+Game.decay(state),
-      state.unlocks?.length && '解锁'+state.unlocks.join('、')+'棋袋'].filter(Boolean).join(' · ');
-    const result='补给 +'+(e.stage+e.land+e.revive)+' 颗'+(e.edge?' · 扩盘 '+state.w+' × '+state.h:'');
-    lastNotice = [name+' · '+result,state.omen?Omens.names[state.omen.kind]+' · 6 手':'留意棋盘上的金脉和泉眼。','mountain'];
-    phase(name,result,'mountain');
-    stockUI(state.bag.length);
-    $('effects').innerHTML = `<div class="crossing">${icon('mountain')}<b>${name}</b><small>${detail}</small></div>`;
-    if(e.revive) skillCue({event:{revive:e.revive},state});
-    if (e.stage) syncStageMusic(state);
-    Sfx.play('crossing');
-    await new Promise(resolve => setTimeout(resolve, reduce.matches ? 850 : quick ? 650 : 1150));
-    $('effects').replaceChildren();
+  async function celebrate(state, beforeExpand, manual=false) {
+    const e=state.event;
+    if ((!e?.stage && !e?.revive && !manual) || typeof Realms==='undefined') return;
+    const from=beforeExpand || s;
+    const info=Realms.plan(from,state,manual);
+    const name=manual ? info.edgeText : e.stage ? '进入'+Campaign.stage(state.stage) : '绝处逢生';
+    const title=name+(info.count?' · 补给 '+info.count+' 颗':'');
+    const omen=state.omen && Omens.names[state.omen.kind]+' · 6 手';
+    const detail=manual ? (e.prepared==='lock'?'一颗普通棋转为封锁棋。':'新边可接长原有棋形。') : info.edgeText || (info.last?'末子连五 · 星河初开':omen ||
+      (infusionName(state)?'普通棋转为'+infusionName(state):'余子 '+state.bag.length+' 颗'));
+    if(!manual) lastNotice=[title,omen || detail,'mountain'];
+    phase(title,detail,manual?'expand':'mountain');
+    if(e.stage && !manual) {
+      syncStageMusic(state);
+      summaryUI(state);
+      stageUI(state);
+    }
+    drawGrid(state);
+    paint({...state,threat:null},null,true);
+    paintHand(state,0,liveSpirit(state));
+    if(e.revive && !manual) skillCue({event:{revive:e.revive},state});
+    try {
+      await Realms.cross({before:from,after:state,manual,unit,stockUI,reduced:reduce.matches,quick});
+    } catch(err){console.warn('Crossing skipped',err)}
   }
   const liveSpirit=state=>state.adventure && state.rulesVersion>=22 && !state.intro &&
     (!state.demo || state.drill==='spirit') && !state.spirit?.spent ? state.spirit : null;
@@ -1081,6 +1087,13 @@
     el.classList.toggle('low',count<=5);
     el.classList.toggle('last',count<=1);
   }
+  function paintHand(s,slot,soul) {
+    $('hand').innerHTML = Array.from({length:3}, (_,idx) => {
+      const type = s.bag[idx], marked=soul?.slot===idx;
+      const disabled = !type || s.over || s.reward || trialDone() || busy;
+      return `<button class="pick${type==='lock' && s.threat!==null && !disabled?' lock-ready':''}" data-slot="${idx}" aria-pressed="${idx===slot && !!type}" ${disabled ? 'disabled' : ''}>${type ? stone(type,soulClass(marked?soul:null)) + (marked && type==='normal'?soulName(soul):names[type]) : '空'}</button>`;
+    }).join('');
+  }
   function stats(record=high(s)) {
     tactics();
     legend();
@@ -1094,14 +1107,10 @@
     $('record').textContent = s.intro ? '棋手生涯' : '最高 '+fmt(record);
     $('best').setAttribute('aria-label',s.intro ? '棋手生涯' : '最高 '+fmt(record)+' 分，查看棋手生涯');
     $('best').disabled = busy || s.demo;
-    stageUI();
+    stageUI(s);
     $('best').style.visibility = s.demo ? 'hidden' : '';
     const choices=markLocks(), soul=liveSpirit(s);
-    $('hand').innerHTML = Array.from({length:3}, (_,idx) => {
-      const type = s.bag[idx], marked=soul?.slot===idx;
-      const disabled = !type || s.over || s.reward || trialDone() || busy;
-      return `<button class="pick${type==='lock' && s.threat!==null && !disabled?' lock-ready':''}" data-slot="${idx}" aria-pressed="${idx===slot && !!type}" ${disabled ? 'disabled' : ''}>${type ? stone(type,soulClass(marked?soul:null)) + (marked && type==='normal'?soulName(soul):names[type]) : '空'}</button>`;
-    }).join('');
+    paintHand(s,slot,soul);
     const type = s.bag[slot];
     const opportunity=lockFinish();
     $('power').textContent = opportunity?'炼封锁棋 −1 颗，落 '+opportunity+' 触发斗转星移 +140':soul?.slot===slot ?
@@ -1113,12 +1122,13 @@
     loadout();
     $('version').setAttribute('aria-disabled',String(busy));
     for (const id of ['restart','rules','training','rank','runSummary','menu']) $(id).disabled = busy;
-    summaryUI();
+    summaryUI(s);
     lessonUI();
   }
   function render() {
     // Also handles undo, saved games, quick finishes and returning from drills.
     syncStageMusic(s);
+    if(typeof Realms!=='undefined') Realms.scene(musicStage(s));
     pendingAt = hover = null;
     $('effects').replaceChildren();
     drawGrid(s); paint(); stats(); status();
@@ -1356,17 +1366,6 @@
     if (!white && reduce.matches) await new Promise(resolve => setTimeout(resolve,350));
     $('effects').replaceChildren();
   }
-  function lightNewEdge(side) {
-    if(s.event?.land) skillCue({event:{land:s.event.land,edge:side}});
-    if (reduce.matches) return;
-    const vertical = side === 'W' || side === 'E';
-    const from = side === 'E' ? s.w-1 : side === 'S' ? s.w*(s.h-1) : 0;
-    for (let n=0; n<(vertical ? s.h : s.w); n++) {
-      const point = cell(from+n*(vertical ? s.w : 1));
-      point.style.setProperty('--delay',n*45+'ms');
-      point.classList.add('fresh');
-    }
-  }
   async function play(i, keyboard = false) {
     if (busy || dlg.open) return;
     Sfx.unlock();
@@ -1492,7 +1491,7 @@
       if (next.adventure) {
         if(infusionName(next) && !next.event.stage && lastNotice)
           lastNotice[1]='普通棋转为'+infusionName(next)+' · '+lastNotice[1];
-        await celebrate(next);
+        await celebrate(next,move.beforeExpand);
       }
     } finally {
       if (move.beforeExpand) focusAt = Math.floor(i/before.w)*next.w+i%before.w;
@@ -1500,7 +1499,6 @@
       slot = 0;
       busy = false;
       render();
-      if (move.beforeExpand) lightNewEdge(next.event.edge);
       if ((next.defense || next.reply==='redirected') && next.lastWhite!==null && !reduce.matches) cell(next.lastWhite)?.classList.add('counter');
       endOrPrompt();
       if (keyboard && !dlg.open) cell(focusAt)?.focus({preventScroll:true});
@@ -2486,7 +2484,16 @@
       status();
     };
   }
+  async function manualEdge(before,state,edge) {
+    busy=true;
+    try {
+      stats();
+      // Free play has no adventure event. Its selected edge is still real.
+      await celebrate({...state,event:{land:0,...state.event,edge}},before,true);
+    } finally {busy=false;render()}
+  }
   function upgrade(kind, target, major) {
+    const before=s;
     const u = Game.upgrade(s,kind,target,major);
     if (!u) return;
     const directed=kind==='school' || kind==='schoolRisk';
@@ -2515,7 +2522,9 @@
       lastNotice=[active.name+SchoolUI.stages[active.level]+' · '+skillName(learned),
         risk?'已押 1 颗 · '+PathUI.notice(s,'risk')[1]:text,'spark'];
     }
-    slot = 0;persist();render();Sfx.play(kind==='legend' || (grew && active.level>=2)?'rare':'reward');
+    slot = 0;persist();
+    if(kind==='edge') return manualEdge(before,u,target);
+    render();Sfx.play(kind==='legend' || (grew && active.level>=2)?'rare':'reward');
     if(['inscribe','mine','well'].includes(kind)) {
       const chosen=cell(target);
       chosen?.classList.add('path-chosen');
@@ -2525,7 +2534,6 @@
         chosen.tabIndex=0;
       }
     }
-    if (kind==='edge') lightNewEdge(target);
     if (learned) {
       $('inscriptions').lastElementChild.classList.add('born');
       skillCue({learned});

@@ -1,7 +1,6 @@
 /* Small local brush strokes under the main scoring ribbon. */
 .brush-layer,.brush-layer>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 .brush-layer>svg{fill:none;stroke-linecap:round;stroke-linejoin:round}
-.crossing+.brush-layer{z-index:-1}
 .brush-mark{
   stroke:currentColor;stroke-width:.47;transform-origin:0 0;
   filter:drop-shadow(0 .2px .28px #001e22);

@@ -1,8 +1,9 @@
 // Newest first. Version links, the dialog and cache-key checks share this entry.
 const Updates = (() => {
   'use strict';
-  const version = '1.35.0';
+  const version = '1.36.0';
   const past = [
+    ['1.35.0','特殊棋分批来','山海行起手一颗特殊棋，开局回收的普通棋分散放回，中后盘连续几手没有特殊棋时可补封锁棋。'],
     ['1.34.0','星落、泉涌、金翼','合鸣连起星线，末子续局涌出青泉，单手破万时金翼再度展开。'],
     ['1.33.0','金漆木盘，黑白如玉','金云纹榧木盘、黑白棋子和新的落子声。预览时淡化盘面标记，重练保留装扮。'],
     ['1.32.0','把棋盘留给你','手机棋盘加大，长按滑动预览。新增封锁对照教学，选诀时可以看盘，终局可以重练关键一手。'],
@@ -46,10 +47,10 @@ const Updates = (() => {
     const history=past.map(([v,title,detail])=>
       '<div><b>v'+v+'　'+title+'</b><p>'+detail+'</p></div>').join('');
     return '<section class="release"><div class="release-head"><b>v'+version+'</b>当前版本</div>'+
-      '<h3>特殊棋分批来</h3><p>山海行起手有 1 颗特殊棋。青环依旧标在一颗普通棋上。</p></section>'+
-      '<div class="changes"><p><strong>开局</strong>　平衡棋袋随机来一颗翻倍、封锁或永恒棋。其他棋袋起手就有对应的特殊棋。</p>'+
-      '<p><strong>回收</strong>　前期连五收回的普通棋穿插放回棋袋，让特殊棋分散到中盘。</p>'+
-      '<p><strong>中后盘</strong>　连续几手全是普通棋，后面也没有特殊棋时，会补上一颗封锁棋。余子总数不变。</p></div>'+
+      '<h3>山海入局</h3><p>从松间一灯，到无尽星河。走过六境，棋盘上下各有风景。</p></section>'+
+      '<div class="changes"><p><strong>过境</strong>　白棋应手后，山水与配乐一起换境。听到每声清响，就有一颗补给落袋。</p>'+
+      '<p><strong>扩盘</strong>　棋子随格线一起移动，金光沿着新边收笔。棋盘下方会提示扩盘方向和大小。</p>'+
+      '<p><strong>无尽</strong>　用最后一子连五踏入无尽，青泉涌起后，星河会在盘上亮起。</p></div>'+
       '<details class="past"><summary>往期更新</summary>'+history+'</details>';
   }
   return Object.freeze({version,html});
