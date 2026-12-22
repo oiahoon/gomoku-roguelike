@@ -54,13 +54,16 @@ for (const marked of [false,true]) test('chain payouts cap at 100 but the record
   if (!marked) s.spirit=null;
   // Between clear 12 and 18 there are five uninterrupted scoring turns.
   Object.assign(s, {turn:55, clears:12, lines:12, stage:3, streak:1, bestStreak:1});
+  // Switch rows for the fourth clear to keep the chain through exhaustion.
+  s.board.fill('anchor',14,18);
   for (const [i, extra] of [25,50,75,100,100].entries()) {
     assert.equal(G.streakBonus(s), extra);
     const spirit=marked && i===1 ? 80 : 0;
-    const p=G.preview(s,4);
+    const at=i===3 ? 18 : 4;
+    const p=G.preview(s,at);
     assert.equal(p.spiritBonus,spirit);
     assert.equal(p.points,100+extra+spirit);
-    s = place(s, 4);
+    s = place(s, at);
     assert.equal(s.streak, i + 2);
     assert.equal(s.peak, marked && i>=1 ? 230 : 100 + extra);
   }

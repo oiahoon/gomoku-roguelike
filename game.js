@@ -291,7 +291,8 @@
     const omen=state.omen && Omens.names[state.omen.kind]+' · 6 手';
     const detail=manual ? (e.prepared==='lock'?'一颗普通棋转为封锁棋。':'新边可接长原有棋形。') : info.edgeText || (info.last?'末子连五 · 星河初开':omen ||
       (infusionName(state)?'普通棋转为'+infusionName(state):'余子 '+state.bag.length+' 颗'));
-    if(!manual) lastNotice=[title,omen || detail,'mountain'];
+    const cue=lineNotice(state);
+    if(!manual) lastNotice=[title,cue || omen || detail,'mountain',!!cue];
     phase(title,detail,manual?'expand':'mountain');
     if(e.stage && !manual) {
       syncStageMusic(state);
@@ -621,7 +622,7 @@
     const count=(n,max)=>Number.isSafeInteger(n) && n>=1 && n<=max;
     const traceOk=mark=>!mark || count(mark.left,4) && count(mark.points,1e8) && Array.isArray(mark.lines) &&
       mark.lines.length<=4 && mark.lines.every(a=>points(a) && a.length>=5);
-    return traceOk(t) && traceOk(state.secondTrace) && (!state.spentWood || points(state.spentWood)) &&
+    return Game.validLineRun(state) && traceOk(t) && traceOk(state.secondTrace) && (!state.spentWood || points(state.spentWood)) &&
       (!state.echoes || points(state.echoes)) &&
       (!o || Object.hasOwn(Omens.names,o.kind) && count(o.left,6) && points(o.marks) && (!o.fresh || points(o.fresh))) &&
       (!m || (m.i==null || index(m.i)) && (m.slot==null || Number.isInteger(m.slot) && m.slot>=0) &&
@@ -825,7 +826,7 @@
     if (trialDone()) return phase('试炼结束','重试两手棋，或返回原来的对局。','attempt');
     if (s.over) return phase('棋局已结束', '点棋盘看结算，或点「新一局」再战。','prize');
     if (s.reward && parked) return phase('教学局 · 选择奖励','点「'+rewardName()+'」，选好后继续练习。','spark');
-    if (s.reward) return phase(recastPending()?'初入无尽':skillPending()?'领悟新棋诀':'获得一次改造机会',`点击「${rewardName()}」，选好后继续落子。`,'spark');
+    if (s.reward) return phase(lineNotice(s) || (recastPending()?'初入无尽':skillPending()?'领悟新棋诀':'获得一次改造机会'),`点击「${rewardName()}」，选好后继续落子。`,'spark');
     if (s.demo) {
       if (s.turn === 14) return phase('借位试炼 · 第一步','用普通棋下在 D3，让白棋在 F6 连五，腾出 D4。','attempt');
       if (s.borrow.includes(24) && s.lastBlack === 17) return phase('借位试炼 · 第二步',
@@ -900,6 +901,7 @@
       const [title,detail,symbol]=lastNotice;
       return phase(title,detail,symbol,false,!!s.receipt && !lastNotice[3]);
     }
+    if (Game.lineStatus(s)?.closed) return phase('此路势尽','换线连五后恢复，一手多线也可以。','hint');
     if (s.turn === 0 && s.adventure) return phase('你执黑棋 · 连五得分','金脉加 100 分，泉眼多返 1 颗。');
     if (s.turn === 0) return phase(levelName(s)+'局 · 黑棋先行',levels[s.level][1]);
     if (hint && s.dry>=5) return phase('还有机会 · 两手可连五','点「破局提示」看落点，也可以自己找。','spark');
@@ -978,6 +980,7 @@
     const holes = !committed && state.borrow.length && coaching() ? inspect(state).holes : [];
     const finishes=!committed && !mode && state.threat!=null && coaching() ? inspect(state).finishes : [];
     const rescue=!committed && state===s && requested.has(s) && routeHint();
+    const lane=committed || mode || state.over ? null : Game.lineStatus(state);
     let html = '';
     for (let i=0; i<state.w; i++) html += `<span class="axis" style="${loc(xy(i,state)[0],xy(0,state)[1]-.62*size)}">${String.fromCharCode(65+i)}</span>`;
     for (let i=0; i<state.h; i++) html += `<span class="axis" style="${loc(xy(0,state)[0]-.62*size,xy(i*state.w,state)[1])}">${i+1}</span>`;
@@ -988,8 +991,11 @@
       const hole=glow && holes.find(p=>p.i===i);
       const threat = state.threat === i, locked = Game.blocked(state,i);
       const alternate = !threat && finishes.includes(i);
-      const cls = choose ? 'choose' : type ? 'occupied' : banned === 'black' ? 'illegal' : target ? 'goal' : '';
+      const resting=lane?.closed && Game.exhausted(state,i);
+      const cls = choose ? 'choose' : type ? 'occupied' : resting ? 'exhausted' : banned === 'black' ? 'illegal' : target ? 'goal' : '';
       let title = type ? names[type] : banned === 'black' ? '禁黑' : banned === 'white' ? '禁白' : locked ? '封锁点' : '空位';
+      if (resting) title+='，势尽，换线连五后恢复';
+      else if (lane?.cells.includes(i)) title+=lane.closed?'，势尽棋路':'，再连一次将势尽';
       if (threat) title += '，白棋预告';
       if (alternate) title += '，白棋也可在此连五';
       if (glow) title += hole?.factor>1 ? '，借位 ×'+hole.factor : hole?.points ? '，可连五，无借位加成' : '，新空位';
@@ -1010,23 +1016,30 @@
       if (glow) inside=(hole?.factor>1 ? '<i class="lit multiple">×'+hole.factor+'</i>' :
         '<i class="vacated'+(hole?.points?' finish':'')+'"></i>')+inside;
       if (tile) inside += tileIcon(tile);
+      if (resting) inside+='<i class="rest-mark" aria-hidden="true">尽</i>';
       inside+=seal;
       if (marked) inside += '<i aria-hidden="true" class="omen '+state.omen.kind+'">'+
         ({meteor:'✦',twins:state.omen.charged?'◆':'◇',tide:'≈'})[state.omen.kind]+'</i>';
-      html += `<button class="intersection ${cls}" tabindex="${i===focusAt?0:-1}" data-i="${i}" aria-label="${coord(i,state.w)} ${title}" style="${loc(...xy(i,state))};width:${size}%;height:${size}%">${inside}</button>`;
+      html += `<button class="intersection ${cls}" tabindex="${i===focusAt?0:-1}" data-i="${i}" ${resting?'aria-disabled="true" ':''}aria-label="${coord(i,state.w)} ${title}" style="${loc(...xy(i,state))};width:${size}%;height:${size}%">${inside}</button>`;
     });
     board.dataset.picking=mode;
     board.innerHTML = html;
     rays.setAttribute('viewBox','0 0 100 100');
     // Keep the trace on the wood. Never draw gold through a piece's inlay.
-    const inset=i=>state.board[i] ? .43 : i===state.threat ? .4 :
+    const inset=i=>state.board[i] ? .43 : i===state.threat ? .4 : lane?.closed && Game.exhausted(state,i) ? .34 :
       finishes.includes(i) || state.borrow.includes(i) || state.terrain?.[i] ||
       state.bans[i] || Game.blocked(state,i) ? .24 : 0;
     rays.innerHTML = [state.secondTrace,state.trace].flatMap(t=>t?.lines||[]).map(path=>{
       const d=thread(path,state,inset);
       return '<g class="gold-trace"><path d="'+d+'"/><path d="'+d+'"/>'+
         path.map(i=>inset(i)?'':'<circle cx="'+xy(i,state)[0]+'" cy="'+xy(i,state)[1]+'" r=".62"/>').join('')+'</g>';
-    }).join('')+(!committed && state.threat !== null ? trace(Game.threatLines(state),'#bf4826','threat') : '');
+    }).join('')+(lane ? laneMark(lane.cells,state,inset,lane.closed?'line-ink':'line-warm') : '')+
+      (!committed && state.threat !== null ? trace(Game.threatLines(state),'#bf4826','threat') : '');
+  }
+  // Reuse the trimmed grid segments so neither ink nor gold covers stones.
+  function laneMark(cells,state,inset,kind) {
+    const d=thread(cells,state,inset);
+    return '<g class="'+kind+'"><path d="'+d+'"/><path d="'+d+'"/></g>';
   }
   // Trim each segment in grid units for horizontal, vertical and diagonal lines.
   function thread(line,state,inset) {
@@ -1195,7 +1208,7 @@
         '" style="left:calc(50% + '+dx*step+'px);top:calc(50% + '+dy*step+'px)">'+cell(j).innerHTML+'</span>';
     }
     canvas.nextElementSibling.innerHTML=pieces;
-    const detail=s.terrain?.[i] ? (s.terrain[i]==='gold'?' · 金脉 +100':' · 泉眼 +1 颗') :
+    const detail=Game.exhausted(s,i) ? ' · 势尽' : s.terrain?.[i] ? (s.terrain[i]==='gold'?' · 金脉 +100':' · 泉眼 +1 颗') :
       s.bans[i] ? (s.bans[i]==='white'?' · 禁白':' · 禁黑') : '';
     lens.lastElementChild.textContent=coord(i)+detail;
     lens.style.setProperty('--step',step+'px');
@@ -1241,8 +1254,16 @@
     else if(next.event?.stage) info=(s.bag.length===1?'可续局 · ':'')+'过境补 '+next.event.stage+' 颗'+
       (next.event.land?' · 扩盘补 '+next.event.land+' 颗':'');
     else if(s.bag.length===1) info='可续局 · '+info;
+    else if(p.lineStatus?.closed && Game.lineStatus(next)?.closed) info='本手照常得分，之后换线连五';
+    else if(Game.lineStatus(s)?.closed) {
+      if (p.points) info=(p.lines.length>1?'一手多线':'换线连五')+' · 原路将恢复';
+      else if (Game.lineStatus(s).cells.includes(p.i)) info='可在此布局，换线连五后再收这条线';
+    }
     const title=at+(p.points?'+'+fmt(p.points):label)+' · 余 '+next.bag.length;
     return [title+again,info];
+  }
+  function restingHint(i) {
+    phase(coord(i)+' · 此路势尽','换线连五后恢复，一手多线也可以。','hint');
   }
   function showPreview(i, arm = false) {
     if (busy || mode || s.reward || s.over || trialDone() || dlg.open || (hover === i && !arm)) return;
@@ -1250,6 +1271,7 @@
     hover = i;
     const move = Game.play(s,i,slot);
     if (!move) {
+      if (Game.exhausted(s,i)) return restingHint(i);
       const t = s.board[i];
       if (t) phase(coord(i) + ' · ' + names[t],s.terrain?.[i] ? tileName(s.terrain[i])+' · '+tileEffect(s.terrain[i]) : powers[t] || '白棋连五会清线，下一手可借位。','hint');
       else phase('禁黑 · '+coord(i),'这里仅允许白棋落子，试试其他交叉点。','hint',true);
@@ -1415,17 +1437,19 @@
     if(s.over || trialDone()) return checkDialog();
     const move = Game.play(s,i,slot);
     if (!move) {
+      if (Game.exhausted(s,i)) return restingHint(i);
       Sfx.play('error');
       const t = s.board[i];
       phase(t ? names[t]+' · 已占用' : '禁黑点',t ? powers[t] || '白棋连五后会腾出位置。' : '划掉黑子的交叉点只能下白棋。','hint');
       return;
     }
     const {state:next,black:b,white:w} = move;
+    const reopened=b.points && Game.lineStatus(s)?.closed && !Game.lineStatus(next)?.closed;
     const previousRecord=high(s);
     const peak=!s.demo && !s.intro && b.points ? career.best(Journey.mode(s))?.peak : 0;
     const newPeak=!!peak && b.points>Math.max(peak,s.peak||0);
     if (b.points) {
-      next.receipt = {turn:next.turn, i, slot, goldFactor:b.goldFactor,secondHit:b.secondHit,starfall:b.starfall,
+      next.receipt = {turn:next.turn, i, slot, lineOpened:reopened||undefined, goldFactor:b.goldFactor,secondHit:b.secondHit,starfall:b.starfall,
         forcedStreak:b.forcedStreak,healGain:b.healGain,springBoost:b.springBoost,recovered:b.recovered,wave:b.wave,wood:b.wood,refundType:b.refundType,
         greedFactor:b.greedFactor, relayBonus:b.relayBonus, boons:b.boons, schoolHit:b.schoolHit, traceBonus:b.traceBonus,traceHit:b.traceHit,duets:b.duets,
         spiritBonus:b.spiritBonus,spiritHit:b.spiritHit,omenBonus:b.omenBonus,omenHit:b.omenHit,extra:b.extra, w:s.w, count:b.lines.length, flat:b.flat, pivotBonus:b.pivotBonus, link:b.link, linkBonus:b.linkBonus, points:b.points,
@@ -1467,7 +1491,9 @@
         await wait(80);
         await settle(b,false,award,newPeak);
         if(next.event?.reclaimed) lastNotice[1]='取回押子 +1 · '+lastNotice[1];
-        phase(...lastNotice);
+        const cue=lineNotice(next);
+        if(cue) lastNotice=[lastNotice[0],cue,'spark',true];
+        phase(lastNotice[0],lastNotice[1],lastNotice[2]);
         $('score').textContent = next.score.toLocaleString('en-US');
         if (!reduce.matches) $('score').animate?.([
           {color:'#fffdea',textShadow:'0 0 22px #f8c163',transform:'scale(1.08)'},
@@ -1534,6 +1560,13 @@
       busy = false;
       render();
       if ((next.defense || next.reply==='redirected') && next.lastWhite!==null && !reduce.matches) cell(next.lastWhite)?.classList.add('counter');
+      if (reopened && !s.over && !s.reward && !s.event?.stage) {
+        Sfx.play('three',quick);
+        if(!reduce.matches) {
+          const cells=Game.lineStatus(before).cells;
+          rays.insertAdjacentHTML('beforeend',laneMark(cells,s,()=>.43,'line-reopen'));
+        }
+      }
       endOrPrompt();
       if (keyboard && !dlg.open) cell(focusAt)?.focus({preventScroll:true});
     }
@@ -2452,6 +2485,7 @@
     <p>你执黑棋，选一颗手中棋子，点击交叉点落子。横、竖、斜任意方向<strong>连成至少五子</strong>，每条线 100 分。连六也算一条，一手多线可叠加。</p>
     <p>成线后腾出位置，移走的黑棋按 60% 向下取整返还普通棋。普通五连返 3 颗。余子包括手中的棋，用尽且没能补充或无处可下时结束。</p>
     <p>红圈是白棋预告，青色标记可用封锁棋阻断。手机上点左上角查看本局、棋手生涯与最近 8 手。</p>
+    ${Game.routes(s) && s.rulesVersion>=29?'<p><strong>势尽</strong>　白棋无法封堵的同一条线，连续得分三次后会留下墨痕。换线连五就能恢复，一手多线也可以。</p>':''}
     ${study.manual(s)}
     ${PathUI.manual(s)}
     <details class="manual"><summary>白棋应手、借位与试炼</summary>
@@ -2580,8 +2614,15 @@
   }
   // Same inventory and next supply as the board, even after a stage change.
   function choicePosition() {
-    const next=s.adventure?' · 再连五 '+(Game.target(s)-s.clears)+' 次补 '+Game.supply(s)+' 颗':'';
+    const cue=lineNotice(s);
+    const next=cue?' · '+cue:s.adventure?' · 再连五 '+(Game.target(s)-s.clears)+' 次补 '+Game.supply(s)+' 颗':'';
     return '<p class="choice-stock">余 '+s.bag.length+' 颗'+next+'</p>';
+  }
+  function lineNotice(state) {
+    if (state.over) return '';
+    if (state.receipt?.lineOpened) return '棋势再起，原路已恢复';
+    const lane=Game.lineStatus(state);
+    return lane ? (lane.closed?'势尽，换线连五后恢复':'此路再连一次将势尽') : '';
   }
   function recastChoice() {
     const {swap,refresh}=Schools.recastOptions(s);

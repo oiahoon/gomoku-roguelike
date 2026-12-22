@@ -67,6 +67,25 @@ test('a second-slot lock can save a line that white would otherwise block',()=>{
   check(s);
 });
 
+test('an exhausted four allows a shortcut only if it cannot reopen next turn',()=>{
+  const s=tail();
+  s.board.fill('anchor',0,3);
+  s.board[3]='normal';
+  s.bans[4]='white';
+  s.lineRun=[{cells:[0,1,2,3,4],count:3,closed:true}];
+  assert.equal(check({...s,bag:['normal']}).length,1);
+  assert.equal(check(s).length,2);
+  const crossing=structuredClone(s);
+  for(const j of [11,18,25]) crossing.board[j]='normal';
+  assert.equal(E.plan(crossing),null);
+
+  // Playing elsewhere leaves E1 as the only playable point.
+  s.bans.fill('black',5,48);
+  assert(G.exhausted(s,4));
+  assert(G.preview(G.play(s,48).state,4)?.points);
+  assert.equal(E.plan(s),null);
+});
+
 test('white clearing a hole can allow either a three-stone setup or a move off the line',()=>{
   const s=tail();
   for (const i of [2,9,16,23]) s.board[i]='white';

@@ -41,6 +41,15 @@ function potential(s, plan) {
 function choose(G, s, only, tactical = false, evaluate) {
   const plan = tactical ? [] : null;
   const scores = potential(s, plan);
+  if (plan && s.lineRun?.some(run => run.closed)) {
+    // Even a point white cannot reach may no longer finish a single line.
+    const trial = {...s, board:s.board.slice()};
+    plan.forEach((ends,i) => {
+      trial.board[i] = 'normal';
+      for (const j of ends) if (!G.legal(trial,j)) ends.delete(j);
+      trial.board[i] = null;
+    });
+  }
   const hand = s.bag.slice(0, only ? 1 : 3);
   if (only) assert.equal(hand[0], only, 'Expected crafted piece in slot one');
   const slots = [...new Set(hand)].map(type => hand.indexOf(type));

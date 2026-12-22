@@ -59,3 +59,37 @@ test('both Greed totals include white tax and stage refill, using the selected s
   assert.match(held,/保留.*200.*余 7.*过境补给/);
   assert.doesNotMatch(lines({...s,rulesVersion:23},4,1).join(),/发动|保留/);
 });
+
+test('a protected five previews its full third clear, distinguishes setup, and welcomes a crossing',()=>{
+  const s=position();
+  s.bag=Array(6).fill('normal');
+  s.board.fill('anchor',0,3);
+  s.bans.fill('white',3,5);
+  s.lineRun=[{cells:[0,1,2,3,4],count:2,closed:false}];
+  assert.match(lines(s,4,0,true).join(),/\+100.*再点落子.*本手照常得分/);
+  const next=Game.play(s,4).state;
+  assert.match(lines(next,3).join(),/可在此布局/);
+  next.board[3]='normal';
+  assert.equal(Game.exhausted(next,4),true);
+  for(const j of [11,18,25,32]) next.board[j]='normal';
+  assert.match(lines(next,4,0,true).join(),/再点落子.*一手多线.*原路将恢复/);
+});
+
+test('a resting finish explains how to reopen on both preview and tap without arming or spending',async()=>{
+  const s=position(), prompts=[];
+  s.bans[4]='white';
+  s.lineRun=[{cells:[0,1,2,3,4],count:3,closed:true}];
+  const before=structuredClone(s);
+  const context={s,Game,slot:0,busy:false,mode:'',dlg:{open:false},hover:null,pendingAt:null,
+    coord:()=> 'E1',clearHover(){},trialDone:()=>false,Sfx:{unlock(){}},phase:(...args)=>prompts.push(args)};
+  const handlers=source.slice(source.indexOf('  function restingHint('),source.indexOf('  function burst('))+
+    source.slice(source.indexOf('  async function play(i,'),source.indexOf('  function modal('));
+  await vm.runInNewContext(handlers+'\nshowPreview(4,true);play(4)',context);
+  assert.equal(prompts.length,2);
+  for(const [title,detail] of prompts) {
+    assert.match(title,/E1.*势尽/);
+    assert.match(detail,/换线连五.*一手多线/);
+  }
+  assert.equal(context.pendingAt,null);
+  assert.deepEqual(s,before);
+});

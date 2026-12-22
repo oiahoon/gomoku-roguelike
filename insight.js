@@ -111,8 +111,12 @@ const Insight = (() => {
         if (line.length!==3) continue;
         const gap = inner.find(free);
         // An extension that clears a crossing line isn't a quiet setup.
-        if (gap!=null && G.preview(placed,gap,slot)?.points===0)
-          extensions.push({line,gap});
+        if (gap!=null && G.preview(placed,gap,slot)?.points===0) {
+          // An end can become exhausted only once the inner four exists.
+          placed.board[gap]=p.type;
+          if (free(row[a]) && free(row[a+5])) extensions.push({line,gap});
+          placed.board[gap]=null;
+        }
       }
       if (open) {
         threats.push(open);
@@ -269,6 +273,7 @@ const Insight = (() => {
     const rescue=s.bag.length<=8 || s.dry>=5;
     if(!risk && !rescue) return null;
     const hand=s.bag.slice(0,3), pairs=new Map();
+    const trial=s.lineRun?.some(line=>line.closed) && {...s,board:s.board.slice()};
     let immediate=false;
     for (const [dx,dy] of axes) {
       for(let a=0; a<s.board.length; a++) {
@@ -285,14 +290,25 @@ const Insight = (() => {
         }
         if(!possible) continue;
         if(gaps.length===1) {
+          if(!G.legal(s,gaps[0])) continue;
           // An unrelated five needn't hide the last chance to win a wager.
           if(!risk || finish(s,{risk,ends:gaps})) return null;
           immediate=true;
         }
         if(gaps.length!==2) continue;
         for (const i of gaps) {
+          if(!G.legal(s,i)) continue;
+          const end=i===gaps[0]?gaps[1]:gaps[0];
+          // A protected point still needs to be a legal finish. Check
+          // after the setup so a genuine crossing can reopen the point.
+          if(trial) {
+            trial.board[i]='normal';
+            const legal=G.legal(trial,end);
+            trial.board[i]=null;
+            if(!legal) continue;
+          }
           if(!pairs.has(i)) pairs.set(i,new Set());
-          pairs.get(i).add(i===gaps[0]?gaps[1]:gaps[0]);
+          pairs.get(i).add(end);
         }
       }
     }

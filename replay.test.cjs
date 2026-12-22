@@ -38,7 +38,7 @@ test('a 24-turn v26 replay stays local and uses its original opponent', () => {
   assert.deepEqual([s.score,s.peak,s.turn,s.clears,s.level,s.over],[200,200,24,1,'casual','empty']);
   assert.equal(s.aiVersion,3);
   assert.throws(() => Replay.verify({...sample,score:9999},26),/Score mismatch/);
-  for (const rulesVersion of [24,25,26,27]) assert.throws(() => Replay.verify({...sample,rulesVersion}),/Incompatible rules/);
+  for (const rulesVersion of [24,25,26,27,28]) assert.throws(() => Replay.verify({...sample,rulesVersion}),/Incompatible rules/);
 });
 
 test('current rules derive the opponent on the server and reject mixed-policy local checkpoints', () => {

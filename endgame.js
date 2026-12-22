@@ -9,7 +9,7 @@ const Endgame = (() => {
   // A future five must already contain at least three black stones. A white
   // stone can disappear on its reply, so count it as a possible final hole.
   function candidates(s) {
-    const pairs=new Map(), whiteGaps=new Set();
+    const pairs=new Map(), recheck=new Set();
     for (const [dx,dy] of axes) {
       windows: for (let a=0;a<s.board.length;a++) {
         const y=Math.floor(a/s.w)+4*dy;
@@ -21,8 +21,8 @@ const Endgame = (() => {
           gaps.push(j);
         }
         if(gaps.length===1) {
-          if(s.board[gaps[0]]===null) return null;
-          if(s.bag.length===2) whiteGaps.add(gaps[0]);
+          if(G.legal(s,gaps[0])) return null;
+          if(s.bag.length===2) recheck.add(gaps[0]);
         }
         if(gaps.length!==2 || s.bag.length<2) continue;
         for(const i of gaps) if(G.legal(s,i)) {
@@ -34,8 +34,10 @@ const Endgame = (() => {
     // A four interrupted by white can be completed after playing anywhere
     // if that exact white piece is released. Only a possible white five can
     // open it. A non-scoring black placement cannot unlock a new white five.
-    for(const hole of whiteGaps) {
-      if(!canRelease(s,hole)) continue;
+    // An empty but exhausted finish can also reopen on the last turn
+    // (a crossing or the last legal point). Test the actual reply.
+    for(const hole of recheck) {
+      if(s.board[hole] && !canRelease(s,hole)) continue;
       for(let i=0;i<s.board.length;i++) if(G.legal(s,i)) {
         if(!pairs.has(i)) pairs.set(i,new Set());
         pairs.get(i).add(hole);

@@ -169,7 +169,7 @@ test('the client posts the current rules and refuses full histories from earlier
       return Response.json(body,{status});
     }
   });
-  for(const version of [24,25,26,27]) {
+  for(const version of [24,25,26,27,28]) {
     const states=playGame(journey.seed,journey.board,version);
     assert(R.encode(states,version));
     assert.throws(()=>client.submit(states,journey.name),/^Error: history$/);
@@ -297,7 +297,7 @@ test('unsupported nicknames, unfinished runs and forged scores cannot reach the 
   for (const name of ['','字'.repeat(13),'<p>','Joey#4827'])
     assert.equal((await request({...journey,name})).status,400);
   for (const bad of [{score:0},{score:String(journey.score)},{score:journey.score+1},{seed:-1},{starter:'custom'},
-    {rulesVersion:undefined},{rulesVersion:24},{rulesVersion:25},{rulesVersion:26},{rulesVersion:27},
+    {rulesVersion:undefined},{rulesVersion:24},{rulesVersion:25},{rulesVersion:26},{rulesVersion:27},{rulesVersion:28},
     {rulesVersion:G.rulesVersion+1},{rulesVersion:String(G.rulesVersion)},
     {moves:journey.moves.slice(0,-2)},{moves:'zz'},{moves:'00'.repeat(401)}]) {
     const result = await request({...journey,...bad});

@@ -19,6 +19,13 @@ const legacy={rulesVersion:24,seed:24,starter:'plain',board:'journey',score:200,
   moves:'1f1i202l0u096u000306090f0i0l0o0r0u101316191c1l1o1r'};
 const oldHeal={rulesVersion:27,seed:24,starter:'plain',board:'journey',score:1450,
   moves:'201f171j2y1t2e3i6w2m6s363r6x3d1f202k11271y24296u0u0s2m2v07266x33391b1q293g1y3x6v132u1u101o2a272d6s2i2f6v2i29266s2c2f262r'};
+// Three anchors on B5–F5, with D5 and F5 closed to white. Both games play
+// through the third clear on turn 21, then take different routes.
+const throughThird='2i1x2320261l333m173d372q31396u2h2l2r6x2m2t6u2l2r6x';
+const loop={rulesVersion:28,seed:1058,starter:'anchor',board:'journey',score:21095,
+  moves:throughThird+'2l6v2r2zhe332x342z352x6u2x342z352x2x342z6w352x2x34k02z352x2x342z352x2x342z352x2x342z352x2x342z352x2x342z352x2x342z352x2x342z352x2x342z332x332x332x332x2x'};
+const reroute={...loop,rulesVersion:29,score:9655,
+  moves:throughThird+'1c3c080b296v2l2x35he2x330u0c6s03002x332z6u2x4r233m2a6s4x492x332x352x2c293m2g2j2l336w2x35332i362g1p4fk0332x332z2x100c2a3s0104070j4c332x352x0l0o2m3a4i332x2x333f29'};
 // The three endless branches start with the same board, hand and skills.
 const crossing='1m2s27110f6u2x162c1s3i6x3633393e3f6w07262u1j0d0a6s0i0f6x200u1f1d2p3e240y0c6v2l092c2l2jhl2x3330391o1l1r1u3l3o6s3u3x301i0s2f332c1l032y3l496u6s26242c1l3u301i1p100c2c302x37391r1o1f3l2x1r0m0a3a1a161l0u101r1i2i6u3x1f393o330r1x2c2l0n';
 const endless={rulesVersion:26,seed:70151,starter:'plain',board:'journey'};
@@ -99,7 +106,7 @@ test('v1.27 directed picks keep their tokens even if the skill was also offered'
 });
 
 test('complete games survive JSON saves, old links and level two and three scoring replays',()=>{
-  assert.equal(G.rulesVersion,28);
+  assert.equal(G.rulesVersion,29);
   for(const input of [journey,daily,legacy]) {
     const states=copy(history(input));
     assert.equal(R.encode(states,24),input.moves);
@@ -196,6 +203,39 @@ test('the same ordinary fives grant one extra stone once in v27 and again at low
     assert.equal(scene.before.bag.length,stock);
     assert.deepEqual([scene.move.black.healBonus,scene.move.black.healGain,scene.move.black.returned],[1,1,4]);
     assert.equal(scene.move.state.bag.length,move.state.bag.length+1-extra);
+  }
+});
+
+test('v28 repeats still play locally, while v29 requires another line before returning',()=>{
+  const old=copy(history(loop));
+  assert.equal(R.encode(old,28),loop.moves);
+  assert.equal(R.verify(loop,28).clears,60);
+  assert.throws(()=>R.verify(loop),/Incompatible rules/);
+  assert.throws(()=>R.verify({...loop,rulesVersion:29,lineRun:[]}),/Illegal action/);
+  const fourth=Link.encode(old,22);
+  assert.equal(fourth,'s.3.te.'+throughThird+'2l');
+  assert.equal(Link.decode(fourth).move.black.i,31);
+  assert.equal(Link.decode('t'+fourth.slice(1)),null);
+
+  const current=copy(history(reroute));
+  assert.equal(R.encode(current),reroute.moves);
+  assert.deepEqual(copy(R.verify(reroute)),current.at(-1));
+  const third=Link.encode(current,21);
+  assert.equal(third,'t'+Link.encode(old,21).slice(1));
+  assert.equal(Link.decode(third).move.black.points,Link.decode('s'+third.slice(1)).move.black.points);
+  const restored=Link.decode(Link.encode(current,27));
+  assert.deepEqual(restored.move.black.lines,[[29,30,31,32,33]]);
+  assert.equal(restored.before.clears,5);
+  assert.equal(restored.move.state.w,8);
+
+  const blocked=current.find(s=>s.turn===21);
+  assert.equal(R.step(blocked,parseInt('2l',36)),null);
+  const [line]=blocked.lineRun;
+  assert.equal(line.closed,true);
+  for(const edit of [undefined,[],[{...line,count:1}],[{...line,closed:false}],[{...line,cells:[0,1,2,3,4]}]]) {
+    blocked.lineRun=edit;
+    assert.throws(()=>R.encode(current),/Incompatible history/);
+    assert.equal(Link.encode(current,21),null);
   }
 });
 
@@ -380,7 +420,7 @@ test('bundled ranking handler derives both boards from moves and rejects inflate
   const recasts=['keep','refresh','swap'].map(kind=>record({
     seed:196,survival:true,resources:true,choices:{21:[kind]}
   }));
-  const runs=[guard,gold,formed,mastered,...recasts];
+  const runs=[guard,gold,formed,mastered,reroute,...recasts];
   for(const input of runs) {
     const states=history(input);
     const {turn,clears,bestStreak:streak,aiVersion,school}=states.at(-1);
@@ -409,7 +449,8 @@ test('bundled ranking handler derives both boards from moves and rejects inflate
   }
   const refresh=recasts[1], actions=refresh.moves.match(/../g);
   assert(actions.includes('k1'));
-  for(const invalid of [journey,daily,legacy,oldHeal,{...oldHeal,rulesVersion:G.rulesVersion},unformed,{...legacy,rulesVersion:25},
+  for(const invalid of [loop,{...loop,rulesVersion:G.rulesVersion,lineRun:[]},
+    journey,daily,legacy,oldHeal,{...oldHeal,rulesVersion:G.rulesVersion},unformed,{...legacy,rulesVersion:25},
     sun,newSchool,...branches,{...sun,rulesVersion:G.rulesVersion,aiVersion:3},
     {...unformed,rulesVersion:G.rulesVersion},{...formed,score:formed.score+1},
     {...formed,moves:formed.moves.replace('im',token(671))},

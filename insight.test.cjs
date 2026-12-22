@@ -172,6 +172,17 @@ test('both ends must be playable for an open four; a double threat requires sepa
   assert.equal(Insight.shape(fixture([21,22,25,26]),24),null);
 });
 
+test('a quiet extension that exhausts one end cannot make a live three',()=>{
+  const s=fixture([1,2]);
+  s.bans[0]=s.bans[4]='white';
+  s.board[10]='lock';
+  assert.equal(Insight.shape(s,3).kind,'three');
+  s.lineRun=[{cells:[0,1,2,3,4],count:3,closed:true}];
+  const before=structuredClone(s);
+  assert.equal(Insight.shape(s,3),null);
+  assert.deepEqual(s,before);
+});
+
 test('diagonal cues follow expanded rectangular coordinates', () => {
   const s=fixture();
   s.w=9; s.h=7;

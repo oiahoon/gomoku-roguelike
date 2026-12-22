@@ -19,6 +19,39 @@ function verify(s,kind,fuse=false) {
   assert(!result.black.points);
   assert(plan.ends.some(j=>G.preview(result.state,j)?.points));
 }
+test('a protected five can run out, but its point can still finish a crossing',()=>{
+  const {choose}=require('./scripts/balance.cjs');
+  const s=line(2);
+  s.board.fill('anchor',0,3);
+  s.bans[3]=s.bans[4]='white';
+  s.lineRun=[{cells:[0,1,2,3,4],count:3,closed:true}];
+  const before=structuredClone(s);
+  assert.equal(I.escape(s),null);
+  assert.equal(choose(G,s,null,true).forced,false);
+  assert.deepEqual(s,before);
+
+  // E1 cannot complete the horizontal line by itself. E5 creates a cross.
+  s.board[3]='normal';
+  for(const j of [11,18,25]) s.board[j]='normal';
+  assert(G.exhausted(s,4));
+  const hint=I.escape(s);
+  assert.equal(hint.i,32);
+  assert.deepEqual(hint.ends,[4]);
+  const next=G.play(s,hint.i).state;
+  assert.equal(G.preview(next,4).lines.length,2);
+  assert.equal(choose(G,s,null,true).forced,true);
+});
+
+test('an exhausted finish does not mask a different two-stone escape',()=>{
+  const s=line(2);
+  s.board[3]='normal';
+  s.bans[4]=s.bans[46]='white';
+  s.board.fill('normal',42,45);
+  s.lineRun=[{cells:[0,1,2,3,4],count:3,closed:true}];
+  verify(s,'safe');
+  assert.deepEqual(I.escape(s).ends,[46]);
+});
+
 test('escape costs one stock only when a crafted lock is necessary',()=>{
   verify(line(),'lock',true);
   const s=line(2);

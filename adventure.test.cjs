@@ -85,7 +85,7 @@ test('stages count scoring turns, increase white difficulty and continue beyond 
 });
 
 test('the new supply cap changes only new journey stock, not existing draws or endless rewards', () => {
-  assert.equal(G.adventure(1).rulesVersion, 28);
+  assert.equal(G.adventure(1).rulesVersion, 29);
   for (const [clear, legacy] of [[10,5],[15,6],[21,7],[28,6]]) {
     const s = setup([], clear - 1);
     if(clear===28) Object.assign(s,{rulesVersion:23,stage:5});

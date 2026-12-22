@@ -56,6 +56,28 @@
 #rays .gold-trace path+path {stroke:#ffdf74; stroke-width:.32; stroke-dasharray:none; opacity:1}
 #rays .gold-trace circle {fill:#fff1a8; stroke:#965511; stroke-width:.32}
 
+/* Only the finishing point gets a seal. The rest of the line stays playable. */
+#rays .line-warm path {stroke:#ce7612;stroke-width:1.25;opacity:.68}
+#rays .line-warm path+path {stroke:#fff4a6;stroke-width:.53;opacity:1}
+#rays :is(.line-ink,.line-reopen) path {stroke:#293b3e;stroke-width:1.4;opacity:.33}
+#rays :is(.line-ink,.line-reopen) path+path {stroke:#243336;stroke-width:.74;opacity:.93}
+#board.aiming + #rays :is(.line-ink,.line-warm) {opacity:.36}
+.intersection.exhausted {cursor:help}
+.intersection .rest-mark {
+  position:absolute;pointer-events:none;display:grid;place-items:center;
+  width:55%;aspect-ratio:1;border-radius:47% 56% 49% 43%;background:#223034;
+  box-shadow:0 0 0 1px #fff1c5,0 1px 3px #4124078a;
+  font:600 clamp(12px,36cqw,22px)/1 var(--serif);color:#fff2c7;
+}
+.intersection:has(.rest-mark) :is(.ward,.ban) {position:absolute;left:3%;top:4%;width:22%}
+#rays .line-reopen {opacity:0}
+@media(prefers-reduced-motion:no-preference) {
+  #rays .line-warm {animation:line-glint 1.15s ease-out both}
+  #rays .line-reopen {animation:ink-lift .65s ease-out both}
+  @keyframes line-glint {0%,100%{opacity:.4} 25%,55%{opacity:1}}
+  @keyframes ink-lift {from{opacity:.9} to{transform:translateY(-.9px);opacity:0}}
+}
+
 /* While aiming, soften the inactive markers on the board only. Keep
    terrain in the magnifier and the text notice at full contrast. */
 #board.aiming + #rays .gold-trace {opacity:.24}

@@ -12,7 +12,7 @@ const Game = (() => {
   const AXES = [[1, 0], [0, 1], [1, 1], [1, -1]];
   const EDGES = ['N', 'E', 'S', 'W'];
   const milestones = Object.freeze([1, 3, 5]);
-  const rulesVersion = 28;
+  const rulesVersion = 29;
   const journeyMilestones = C.milestonesFor({adventure:true,rulesVersion});
   const resources = Object.freeze(['heal', 'spring', 'revive', 'wind', 'land', 'patience', 'greed', 'cross']);
   const goals = [3, 6, 10, 15, 21];
@@ -20,6 +20,7 @@ const Game = (() => {
   const spacedBag = s => routes(s) && s.rulesVersion >= 25;
   const growth = s => !!routes(s) && s.rulesVersion >= 26;
   const renewal = s => !!routes(s) && s.rulesVersion >= 28;
+  const lineRules = s => s.rulesVersion >= 29 && routes(s);
   // Use the same pre-move bag as 破釜, including the stone being played.
   const lowStock = s => s.bag.length <= 8;
   const healReady = s => !s.triggers?.heal || lowStock(s);
@@ -177,9 +178,65 @@ const Game = (() => {
       board[i - w] === 'lock' || board[i + w] === 'lock';
   }
 
+  // A closed five still accepts setup moves and genuine crossings. Extending
+  // it to six in the same direction does not count as changing lines.
+  function exhausted(s, i) {
+    if (!s.lineRun || !lineRules(s) || s.board[i] !== null || s.bans[i] === 'black' ||
+        !s.lineRun.some(run => run.closed && run.cells.includes(i))) return false;
+    const {lines} = scan(s, i, false);
+    return lines.length === 1 && s.lineRun.some(run =>
+      run.closed && run.cells.every(j => lines[0].includes(j)));
+  }
+
   function legal(s, i, color = 'black') {
     return valid(s, i) && s.board[i] === null && s.bans[i] !== color &&
-      (color === 'black' || (color === 'white' && !blocked(s, i)));
+      (color === 'black' ? !exhausted(s, i) : color === 'white' && !blocked(s, i));
+  }
+
+  // Track contiguous windows across scoring moves, not turns. Test the
+  // actual gaps after removal: a lock consumed by this clear no longer helps.
+  function nextLineRun(s, b) {
+    const line = b.lines[0], runs = [];
+    let after;
+    for (let start = 0; start + 5 <= line.length; start++) {
+      const cells = line.slice(start, start+5);
+      const prior = s.lineRun?.find(run => run.cells.every((j,k) => j === cells[k]));
+      const count = Math.min(3, (prior?.count || 0) + 1);
+      const run = {cells, count};
+      if (prior && cells.some(j => b.removed.includes(j))) {
+        if (!after) {
+          after = {...s,board:s.board.slice()};
+          after.board[b.i] = b.type;
+          for (const j of b.removed) after.board[j] = null;
+        }
+        // false means a warning, true means exhausted. An open five has
+        // neither flag, even if white chose not to block it last time.
+        if (!cells.some(j => legal(after,j,'white'))) run.closed = count === 3;
+      }
+      runs.push(run);
+    }
+    return runs;
+  }
+
+  function lineStatus(s) {
+    if (!s.lineRun || !lineRules(s)) return null;
+    const closed = s.lineRun.some(run => run.closed);
+    const marked = s.lineRun.filter(run => run.closed === closed);
+    if (!marked.length) return null;
+    return {count:closed ? 3 : 2, closed, cells:[...new Set(marked.flatMap(run => run.cells))]};
+  }
+
+  function validLineRun(s) {
+    if (s.lineRun === undefined) return true;
+    const runs = s.lineRun;
+    if (!lineRules(s) || !Array.isArray(runs) || !runs.length || runs.length > 5) return false;
+    return runs.every((run,k) => {
+      const cells = run?.cells;
+      if (!Array.isArray(cells) || cells.length !== 5 || ![1,2,3].includes(run.count)) return false;
+      if (run.closed !== undefined && (run.count < 2 || run.closed !== (run.count===3))) return false;
+      if (k && !cells.slice(0,4).every((j,n) => j===runs[k-1].cells[n+1])) return false;
+      return windows(s).some(line => line.every((j,n) => j===cells[n]));
+    });
   }
 
   // The proposed piece need not be placed yet. Only lines through it count.
@@ -356,6 +413,10 @@ const Game = (() => {
         b.extra+=b.relayBonus;
       }
       b.points += b.extra;
+    }
+    if (lines.length===1 && lineRules(s) && s.lineRun) {
+      const status = lineStatus({...s,lineRun:nextLineRun(s,b)});
+      if (status) b.lineStatus = status;
     }
     return b;
   }
@@ -829,6 +890,10 @@ const Game = (() => {
     s.bag.splice(slot, 1);
     s.board[i] = black.type;
     if (black.lines.length) {
+      if (lineRules(s)) {
+        if (black.lines.length===1) s.lineRun = nextLineRun(state,black);
+        else delete s.lineRun;
+      }
       s.clears++;
       s.lines += black.lines.length;
       s.score += black.points;
@@ -910,7 +975,11 @@ const Game = (() => {
       }
       replenish(s);
     }
-    if (!s.over && !s.board.some((_, j) => legal(s, j))) s.over = 'stuck';
+    if (!s.over && !s.board.some((_, j) => legal(s, j))) {
+      // Never turn the last playable intersection into a forced loss.
+      if (s.lineRun?.some(run => run.closed)) delete s.lineRun;
+      if (!s.board.some((_, j) => legal(s, j))) s.over = 'stuck';
+    }
     if (s.over && s.path?.risk?.status==='active') {
       s.path={...s.path,risk:{...s.path.risk,status:'lost',left:0}};
       s.event.expired=true;
@@ -939,6 +1008,7 @@ const Game = (() => {
       s[key] = grid;
     }
     s.lastWhite = remap(s.lastWhite);
+    if (s.lineRun) s.lineRun = s.lineRun.map(run => ({...run,cells:run.cells.map(remap)}));
     s.lastBlack = remap(s.lastBlack);
     s.aim = remap(s.aim ?? null);
     s.replyAt = remap(s.replyAt ?? null);
@@ -1066,7 +1136,7 @@ const Game = (() => {
 
   return Object.freeze({ same, rival, aiVersion, rulesVersion, routes, greedReady, infusion, create, demo, adventure, blocked, legal, threatLines, preview, play, upgrade,
     levels, milestones, skills, bonuses, offers, fuse, target, supply, decay, streakLeft, streakBonus,
-    canExpand, resources, journeyMilestones, milestonesFor, growth, renewal, healReady });
+    canExpand, resources, journeyMilestones, milestonesFor, growth, renewal, healReady, lineStatus, exhausted, validLineRun });
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Game;
