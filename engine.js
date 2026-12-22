@@ -12,7 +12,7 @@ const Game = (() => {
   const AXES = [[1, 0], [0, 1], [1, 1], [1, -1]];
   const EDGES = ['N', 'E', 'S', 'W'];
   const milestones = Object.freeze([1, 3, 5]);
-  const rulesVersion = 29;
+  const rulesVersion = 30;
   const journeyMilestones = C.milestonesFor({adventure:true,rulesVersion});
   const resources = Object.freeze(['heal', 'spring', 'revive', 'wind', 'land', 'patience', 'greed', 'cross']);
   const goals = [3, 6, 10, 15, 21];
@@ -182,10 +182,12 @@ const Game = (() => {
   // it to six in the same direction does not count as changing lines.
   function exhausted(s, i) {
     if (!s.lineRun || !lineRules(s) || s.board[i] !== null || s.bans[i] === 'black' ||
-        !s.lineRun.some(run => run.closed && run.cells.includes(i))) return false;
+        !s.lineRun.some(run => run.closed && (s.rulesVersion>=30 || run.cells.includes(i)))) return false;
     const {lines} = scan(s, i, false);
     return lines.length === 1 && s.lineRun.some(run =>
-      run.closed && run.cells.every(j => lines[0].includes(j)));
+      run.closed && (run.cells.every(j => lines[0].includes(j)) ||
+        (s.rulesVersion>=30 && !legal(s,i,'white') &&
+          run.cells.filter(j=>lines[0].includes(j)).length>=4)));
   }
 
   function legal(s, i, color = 'black') {
@@ -200,10 +202,13 @@ const Game = (() => {
     let after;
     for (let start = 0; start + 5 <= line.length; start++) {
       const cells = line.slice(start, start+5);
-      const prior = s.lineRun?.find(run => run.cells.every((j,k) => j === cells[k]));
+      const same = s.lineRun?.find(run => run.cells.every((j,k) => j === cells[k]));
+      // Alternating protected ends of the same four stones is one lane.
+      const prior = same || (s.rulesVersion>=30 && s.lineRun?.find(run =>
+        run.sealed && run.cells.filter(j=>cells.includes(j)).length===4));
       const count = Math.min(3, (prior?.count || 0) + 1);
       const run = {cells, count};
-      if (prior && cells.some(j => b.removed.includes(j))) {
+      if ((prior || s.rulesVersion>=30) && cells.some(j => b.removed.includes(j))) {
         if (!after) {
           after = {...s,board:s.board.slice()};
           after.board[b.i] = b.type;
@@ -211,7 +216,10 @@ const Game = (() => {
         }
         // false means a warning, true means exhausted. An open five has
         // neither flag, even if white chose not to block it last time.
-        if (!cells.some(j => legal(after,j,'white'))) run.closed = count === 3;
+        if (!cells.some(j => legal(after,j,'white'))) {
+          if (s.rulesVersion>=30) run.sealed=true;
+          if (prior) run.closed = count === 3;
+        } else if (!same) run.count=1;
       }
       runs.push(run);
     }
@@ -233,6 +241,7 @@ const Game = (() => {
     return runs.every((run,k) => {
       const cells = run?.cells;
       if (!Array.isArray(cells) || cells.length !== 5 || ![1,2,3].includes(run.count)) return false;
+      if (run.sealed !== undefined && (s.rulesVersion<30 || run.sealed!==true)) return false;
       if (run.closed !== undefined && (run.count < 2 || run.closed !== (run.count===3))) return false;
       if (k && !cells.slice(0,4).every((j,n) => j===runs[k-1].cells[n+1])) return false;
       return windows(s).some(line => line.every((j,n) => j===cells[n]));
@@ -960,6 +969,16 @@ const Game = (() => {
     const type = black.points && infusion(s,s.clears);
     if (type) infuse(s,type);
     if (spacedBag(s) && !s.over) paceHand(s);
+    // The starter and milestones determine lifetime grants, even after white tax.
+    // Preserve the visible hand, queued specials and the spirit's original stone.
+    if (s.rulesVersion>=30 && routes(s) && s.event.stage && !s.over &&
+        (s.clears===10 || (s.clears===15 && s.starter!=='anchor'))) {
+      const spare=s.bag.findIndex((v,j)=>j>=3 && v==='normal' && j!==s.spirit?.slot);
+      const at=spare<0 ? s.bag.length : spare;
+      s.bag.splice(at,0,'anchor');
+      if (s.spirit?.slot!=null && s.spirit.slot>=at) s.spirit={...s.spirit,slot:s.spirit.slot+1};
+      s.event.anchor=true;
+    }
     let beforeExpand;
     // Resolve the existing forecast on the old board. Then grow the board,
     // even if it would otherwise be full, and only then forecast a new move.

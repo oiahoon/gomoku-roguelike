@@ -106,7 +106,7 @@ test('v1.27 directed picks keep their tokens even if the skill was also offered'
 });
 
 test('complete games survive JSON saves, old links and level two and three scoring replays',()=>{
-  assert.equal(G.rulesVersion,29);
+  assert.equal(G.rulesVersion,30);
   for(const input of [journey,daily,legacy]) {
     const states=copy(history(input));
     assert.equal(R.encode(states,24),input.moves);
@@ -211,15 +211,15 @@ test('v28 repeats still play locally, while v29 requires another line before ret
   assert.equal(R.encode(old,28),loop.moves);
   assert.equal(R.verify(loop,28).clears,60);
   assert.throws(()=>R.verify(loop),/Incompatible rules/);
-  assert.throws(()=>R.verify({...loop,rulesVersion:29,lineRun:[]}),/Illegal action/);
+  assert.throws(()=>R.verify({...loop,rulesVersion:29,lineRun:[]},29),/Illegal action/);
   const fourth=Link.encode(old,22);
   assert.equal(fourth,'s.3.te.'+throughThird+'2l');
   assert.equal(Link.decode(fourth).move.black.i,31);
   assert.equal(Link.decode('t'+fourth.slice(1)),null);
 
   const current=copy(history(reroute));
-  assert.equal(R.encode(current),reroute.moves);
-  assert.deepEqual(copy(R.verify(reroute)),current.at(-1));
+  assert.equal(R.encode(current,29),reroute.moves);
+  assert.deepEqual(copy(R.verify(reroute,29)),current.at(-1));
   const third=Link.encode(current,21);
   assert.equal(third,'t'+Link.encode(old,21).slice(1));
   assert.equal(Link.decode(third).move.black.points,Link.decode('s'+third.slice(1)).move.black.points);
@@ -234,7 +234,7 @@ test('v28 repeats still play locally, while v29 requires another line before ret
   assert.equal(line.closed,true);
   for(const edit of [undefined,[],[{...line,count:1}],[{...line,closed:false}],[{...line,cells:[0,1,2,3,4]}]]) {
     blocked.lineRun=edit;
-    assert.throws(()=>R.encode(current),/Incompatible history/);
+    assert.throws(()=>R.encode(current,29),/Incompatible history/);
     assert.equal(Link.encode(current,21),null);
   }
 });
@@ -420,7 +420,7 @@ test('bundled ranking handler derives both boards from moves and rejects inflate
   const recasts=['keep','refresh','swap'].map(kind=>record({
     seed:196,survival:true,resources:true,choices:{21:[kind]}
   }));
-  const runs=[guard,gold,formed,mastered,reroute,...recasts];
+  const runs=[guard,gold,formed,mastered,...recasts];
   for(const input of runs) {
     const states=history(input);
     const {turn,clears,bestStreak:streak,aiVersion,school}=states.at(-1);
@@ -449,7 +449,7 @@ test('bundled ranking handler derives both boards from moves and rejects inflate
   }
   const refresh=recasts[1], actions=refresh.moves.match(/../g);
   assert(actions.includes('k1'));
-  for(const invalid of [loop,{...loop,rulesVersion:G.rulesVersion,lineRun:[]},
+  for(const invalid of [reroute,loop,{...loop,rulesVersion:G.rulesVersion,lineRun:[]},
     journey,daily,legacy,oldHeal,{...oldHeal,rulesVersion:G.rulesVersion},unformed,{...legacy,rulesVersion:25},
     sun,newSchool,...branches,{...sun,rulesVersion:G.rulesVersion,aiVersion:3},
     {...unformed,rulesVersion:G.rulesVersion},{...formed,score:formed.score+1},

@@ -30,9 +30,13 @@ const Arts = (() => {
     return hit;
   }
 
-  function redeem(trace,b,key,enhanced,out) {
+  function redeem(trace,b,key,enhanced,out,s) {
     const hit=crossing(trace,b);
     if(!hit) return;
+    if (key==='traceHit' && s.rulesVersion>=30 && s.clears>=10 && s.board[hit.i]==='anchor') {
+      hit.precise=true;
+      hit.anchor=true;
+    }
     out[key]=hit;
     const value=hit.precise ? Math.min(500,trace.points) :
       Math.min(300,Math.floor(trace.points/2));
@@ -57,7 +61,7 @@ const Arts = (() => {
         (s.demo && !['trace','duet','epic','harmony'].includes(s.drill))) return out;
     // trace.points excludes the last trace bonus, avoiding recursive carry.
     const growth=s.rulesVersion>=26 && !s.demo;
-    redeem(s.trace,b,'traceHit',growth,out);
+    redeem(s.trace,b,'traceHit',growth,out,s);
     if(growth && s.secondTrace) {
       // Schools is loaded after Arts in the standalone browser bundle.
       const schools=typeof Schools !== 'undefined' ? Schools : require('./schools.js');

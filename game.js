@@ -278,7 +278,7 @@
   }
   function displayBonus(state) {
     const e = state.event;
-    return [e?.stage && state.omen && Omens.names[state.omen.kind]+' · 6 手',e?.stage && '过境 +'+Number(e.stage)+' 颗',e?.land && '开源 +'+Number(e.land)+' 颗',
+    return [e?.stage && state.omen && Omens.names[state.omen.kind]+' · 6 手',e?.stage && '过境 +'+Number(e.stage)+' 颗',e?.anchor && '永恒棋 +1',e?.land && '开源 +'+Number(e.land)+' 颗',
       infusionName(state) && '转为'+infusionName(state),e?.revive && '绝处逢生 +'+Number(e.revive)+' 颗',e?.edge && `扩盘 ${state.w}×${state.h}`].filter(Boolean).join(' · ');
   }
   async function celebrate(state, beforeExpand, manual=false) {
@@ -289,10 +289,10 @@
     const name=manual ? info.edgeText : e.stage ? '进入'+Campaign.stage(state.stage) : '绝处逢生';
     const title=name+(info.count?' · 补给 '+info.count+' 颗':'');
     const omen=state.omen && Omens.names[state.omen.kind]+' · 6 手';
-    const detail=manual ? (e.prepared==='lock'?'一颗普通棋转为封锁棋。':'新边可接长原有棋形。') : info.edgeText || (info.last?'末子连五 · 星河初开':omen ||
+    const detail=e.anchor && !manual ? '获永恒棋 · 放在交点可精准回锋' : manual ? (e.prepared==='lock'?'一颗普通棋转为封锁棋。':'新边可接长原有棋形。') : info.edgeText || (info.last?'末子连五 · 星河初开':omen ||
       (infusionName(state)?'普通棋转为'+infusionName(state):'余子 '+state.bag.length+' 颗'));
     const cue=lineNotice(state);
-    if(!manual) lastNotice=[title,cue || omen || detail,'mountain',!!cue];
+    if(!manual) lastNotice=[title,cue || (e.anchor ? detail : omen || detail),'mountain',!!cue];
     phase(title,detail,manual?'expand':'mountain');
     if(e.stage && !manual) {
       syncStageMusic(state);
@@ -441,7 +441,7 @@
     const school=Payout.school(p);
     const highlights=[
       p.goldFactor===3 && '双金 ×3',p.greedFactor===4 && '贪狼 ×4',
-      p.secondHit && p.traceHit && '双痕 +'+p.traceBonus,p.starfall && '星落回锋',
+      p.traceHit?.anchor && '永恒回锋 +'+p.traceBonus,!p.traceHit?.anchor && p.secondHit && p.traceHit && '双痕 +'+p.traceBonus,p.starfall && '星落回锋',
       p.relayBonus && '传势 +250',p.gold && p.goldFactor!==3 && '翻倍棋',p.borrowFactor>1 && '借位 ×'+p.borrowFactor,
       p.healGain!=null && creditedSkill('heal',p),school?.label,p.lines.length>1 && p.lines.length+' 线',
       p.effects.includes('storm') && '破釜',p.effects.includes('greed') && p.greedFactor!==4 && '贪狼',
@@ -981,6 +981,18 @@
     const finishes=!committed && !mode && state.threat!=null && coaching() ? inspect(state).finishes : [];
     const rescue=!committed && state===s && requested.has(s) && routeHint();
     const lane=committed || mode || state.over ? null : Game.lineStatus(state);
+    // Show both protected ends before the third clear, including on touch screens.
+    if (lane && state.rulesVersion>=30 && lane.cells.length===5) {
+      const cells=lane.cells, step=cells[1]-cells[0];
+      for (const sign of [-1,1]) {
+        const end=sign<0?cells[0]:cells[4], i=end+sign*step;
+        if (state.board[i]!==null || Math.abs(i%state.w-end%state.w)>1 ||
+            state.bans[i]==='black' || Game.legal(state,i,'white')) continue;
+        if (![0,1,2,3].every(k=>state.board[end-sign*k*step]==='anchor')) continue;
+        if (sign<0) cells.unshift(i); else cells.push(i);
+        break;
+      }
+    }
     let html = '';
     for (let i=0; i<state.w; i++) html += `<span class="axis" style="${loc(xy(i,state)[0],xy(0,state)[1]-.62*size)}">${String.fromCharCode(65+i)}</span>`;
     for (let i=0; i<state.h; i++) html += `<span class="axis" style="${loc(xy(0,state)[0]-.62*size,xy(i*state.w,state)[1])}">${i+1}</span>`;
@@ -1161,6 +1173,7 @@
     $('power').textContent = opportunity?'炼封锁棋 −1 颗，落 '+opportunity+' 触发斗转星移 +140':soul?.slot===slot ?
       (soul.form?soulName(soul)+' · 连五 +'+Spirit.forms[soul.form].bonus+'，'+
         ({moon:'借位',flame:'含翻倍棋',thunder:'多线'})[soul.form]+' +'+Spirit.forms[soul.form].enhanced:'灵棋 · 参与连五觉醒，借位优先，其次翻倍') : choices ? '青色标记可阻断 · 白棋停一手' : s.lockTrial && s.turn===5 ? '点「换种下法」对照两种棋子' :
+      type==='anchor' && s.rulesVersion>=30 && s.clears>=10 ? '永久留场 · 放在交点可精准回锋' :
       type==='normal' && own('echo') ? '留影生效，普通棋收尾留场并加 100 分' : powers[type] || '余子耗尽';
     $('undo').disabled = busy || (!mode && (s.reward || historyList().length<2));
     $('undo').innerHTML = icon('back') + (mode ? '返回' : '悔棋');
@@ -1252,7 +1265,7 @@
     if(next.over) info=next.over==='stuck'?'无处落子，本局结束':'余子耗尽，本局结束';
     else if(next.event?.revive) info='可续局 · 绝处逢生补 4 颗';
     else if(next.event?.stage) info=(s.bag.length===1?'可续局 · ':'')+'过境补 '+next.event.stage+' 颗'+
-      (next.event.land?' · 扩盘补 '+next.event.land+' 颗':'');
+      (next.event.anchor?' · 另获永恒棋':'')+(next.event.land?' · 扩盘补 '+next.event.land+' 颗':'');
     else if(s.bag.length===1) info='可续局 · '+info;
     else if(p.lineStatus?.closed && Game.lineStatus(next)?.closed) info='本手照常得分，之后换线连五';
     else if(Game.lineStatus(s)?.closed) {
@@ -2485,6 +2498,7 @@
     <p>你执黑棋，选一颗手中棋子，点击交叉点落子。横、竖、斜任意方向<strong>连成至少五子</strong>，每条线 100 分。连六也算一条，一手多线可叠加。</p>
     <p>成线后腾出位置，移走的黑棋按 60% 向下取整返还普通棋。普通五连返 3 颗。余子包括手中的棋，用尽且没能补充或无处可下时结束。</p>
     <p>红圈是白棋预告，青色标记可用封锁棋阻断。手机上点左上角查看本局、棋手生涯与最近 8 手。</p>
+    ${Game.routes(s) && s.rulesVersion>=30?'<p><strong>永恒棋</strong>　登峰、问月各赠一颗，最多四颗。登峰后，换向连五穿过上次金痕上的永恒棋，也算精准回锋。同排四子换头仍算同路。</p>':''}
     ${Game.routes(s) && s.rulesVersion>=29?'<p><strong>势尽</strong>　白棋无法封堵的同一条线，连续得分三次后会留下墨痕。换线连五就能恢复，一手多线也可以。</p>':''}
     ${study.manual(s)}
     ${PathUI.manual(s)}

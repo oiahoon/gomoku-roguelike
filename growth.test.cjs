@@ -42,7 +42,7 @@ test('fourth-clear decision changes later replenishment without adding a single 
       const expected=n<6 || n%2 ? undefined : n%4===2 ? 'gold' : kind;
       const {state:t,black}=move;
       assert.equal(t.event.infused,expected);
-      assert.equal(t.bag.length,s.bag.length-1+black.returned+t.event.stage);
+      assert.equal(t.bag.length,s.bag.length-1+black.returned+t.event.stage+Number(!!t.event.anchor));
       assert.deepEqual(t.bag.slice(0,3),['normal','normal','normal']);
       assert.equal(t.bag[3],expected||'normal');
       assert.deepEqual(s,before);

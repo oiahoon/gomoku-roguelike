@@ -24,7 +24,7 @@ test('preview differentiates empty bag, revival and stage supply on the last sto
   s.skills=['revive'];
   assert.match(lines(s,12).join(),/余 4.*可续局.*绝处逢生/);
   s.clears=14;
-  assert.match(lines(s,4).join(),/余 7.*可续局.*过境补 4/);
+  assert.match(lines(s,4).join(),/余 8.*可续局.*过境补 4.*永恒/);
 });
 
 test('a full board can end the game even with stones remaining',()=>{
@@ -55,8 +55,8 @@ test('both Greed totals include white tax and stage refill, using the selected s
   s.board.fill('white',7,11);
   Object.assign(s,{clears:14,threat:11,bag:['normal','gold']});
   const [active,held]=lines(s,4,1);
-  assert.match(active,/E1.*发动.*600.*余 6/);
-  assert.match(held,/保留.*200.*余 7.*过境补给/);
+  assert.match(active,/E1.*发动.*600.*余 7/);
+  assert.match(held,/保留.*200.*余 8.*过境补给/);
   assert.doesNotMatch(lines({...s,rulesVersion:23},4,1).join(),/发动|保留/);
 });
 

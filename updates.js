@@ -1,8 +1,9 @@
 // Newest first. Version links, the dialog and cache-key checks share this entry.
 const Updates = (() => {
   'use strict';
-  const version = '1.40.0';
+  const version = '1.41.0';
   const past = [
+    ['1.40.0','势尽 · 换线再起','白棋封不住的同一条线，连收三次后暂时势尽。换线连五后恢复。'],
     ['1.39.0','生生不息','首次回收多 1 颗。落子前余子不超过 8 颗时，每次回收都多 1 颗。'],
     ['1.38.0','白棋新招','山海行和每日同盘从标准难度起步，白棋会拆活三、抢交叉点，高手更提防借位反击。'],
     ['1.37.0','金乌再起 · 五派大成','第 7 次连五选第四门棋诀，主修大成点亮传势。金乌首次大成补两金两普，初入无尽可变招。'],
@@ -51,9 +52,9 @@ const Updates = (() => {
     const history=past.map(([v,title,detail])=>
       '<div><b>v'+v+'　'+title+'</b><p>'+detail+'</p></div>').join('');
     return '<section class="release"><div class="release-head"><b>v'+version+'</b>当前版本</div>'+
-      '<h3>势尽 · 换线再起</h3><p>白棋封不住的同一条线，连收三次后暂时势尽。前三次照常得分和回收。</p></section>'+
-      '<div class="changes"><p><strong>看棋盘</strong>　第二次收线时金线提醒，第三次留下一道墨痕。</p>'+
-      '<p><strong>换条线</strong>　去别处连五，原线就能再用。一手多线仍然可以直接收下。</p>'+
+      '<h3>永恒棋 · 多路回锋</h3><p>登峰、问月各赠一颗永恒棋，每局最多四颗。长青登峰就能集齐。</p></section>'+
+      '<div class="changes"><p><strong>精准回锋</strong>　登峰后，换向连五穿过上次金痕上的永恒棋，也能精准回锋。</p>'+
+      '<p><strong>换条线</strong>　同一排四子左右换头仍算同路。换线连五后恢复。一手多线仍然可以直接收下。</p>'+
       '<p><strong>续局</strong>　新开山海行或每日同盘生效。旧局沿用原规则。</p></div>'+
       '<details class="past"><summary>往期更新</summary>'+history+'</details>';
   }

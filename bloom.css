@@ -260,3 +260,6 @@
   .showtime #sceneList button{min-height:35px}
   .showtime #sceneNote{font-size:13px;min-height:3em;padding-block:2px}
 }
+.bloom-orb.eternal{background:#fff1bd;box-shadow:0 0 6px #ffdc92,0 0 12px #c78bff}
+.bloom-seal.eternal{color:#e3adff;border-radius:50%;box-shadow:0 0 12px #bf7aff}
+.bloom-seal.eternal:after{border-color:#ffe395;border-radius:50%}

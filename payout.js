@@ -50,7 +50,7 @@ const Payout = (() => {
     const trace=b.traceHit || b.secondHit;
     if (trace) {
       const label=b.traceHit && b.secondHit ? (b.starfall?'星落双回锋':'双线回锋') :
-        b.starfall?'星落回锋':b.secondHit?'星罗回锋':trace.precise?'精准回锋':'回锋';
+        b.starfall?'星落回锋':b.secondHit?'星罗回锋':trace.anchor?'永恒回锋':trace.precise?'精准回锋':'回锋';
       add('trace',label,b.traceBonus,trace.i);
     }
     out.push(...boons(b));

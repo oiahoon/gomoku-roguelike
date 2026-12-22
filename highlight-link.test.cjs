@@ -98,9 +98,9 @@ test('partial replay accepts daily and seeded adventures, prior choices, craftin
     }
     assert.equal(s.clears,3);
     const token=Link.encode(history,s.turn);
-    assert.match(token,/^t\./);
+    assert.match(token,/^u\./);
     const {before,move}=Link.decode(token);
-    assert.equal(before.rulesVersion,29);
+    assert.equal(before.rulesVersion,30);
     assert.equal(before.aiVersion,4);
     assert.equal(before.starter,starter);
     assert.equal(before.seed,seed);

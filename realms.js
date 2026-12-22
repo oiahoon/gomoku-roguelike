@@ -9,11 +9,11 @@ const Realms = (() => {
   const arrival = (i,n) => 360 + 270*i/Math.max(1,n-1);
   function plan(before,after,manual=false) {
     const {stage=0,revive=0,land=0,edge}=after.event;
-    const gift = manual ? land : stage+revive+land;
+    const gift = manual ? land : stage+revive+land+Number(!!after.event.anchor);
     // A white clear can spend a stone from the stage gift if the bag
     // would otherwise be empty. Don't display a negative count or a phantom drop.
     const count = Math.min(after.bag.length,gift);
-    return {count, start:after.bag.length-count, edge, stage:after.stage,
+    return {count, ...(after.event.anchor && !manual ? {anchor:true}:{}), start:after.bag.length-count, edge, stage:after.stage,
       last:!manual && !!stage && after.stage>=5 && before.bag.length===1,
       edgeText:edge ? direction[edge]+'扩盘 · '+after.w+' × '+after.h : ''};
   }
@@ -171,13 +171,14 @@ const Realms = (() => {
     return t=>{
       ctx.clearRect(0,0,w,h);ctx.globalCompositeOperation='lighter';
       for(let i=0;i<info.count;i++){
+        const violet=info.anchor && i===info.count-1;
         const p=(t-arrival(i,info.count)+305)/305;
         if(p<0 || p>1.34) continue;
         if(p>=1){ctx.globalAlpha=(1.34-p)*2;halo(X,Y,24*p,'#72ffc2');continue}
         const a=X-Math.min(X-9,w*(.54-i*.043))*(1-p);
         const b=Y+(h-Y-9)*(1-p)*(1-.18*p)+Math.sin(Math.PI*p)*(i%2?5:1);
-        ctx.globalAlpha=clamp(6*p);halo(a,b,16,'#57ffd4');
-        ctx.lineWidth=1.25;ctx.strokeStyle='#a6ffed';
+        ctx.globalAlpha=clamp(6*p);halo(a,b,violet?23:16,violet?'#cf85ff':'#57ffd4');
+        ctx.lineWidth=1.25;ctx.strokeStyle=violet?'#f5ddff':'#a6ffed';
         ctx.beginPath();ctx.arc(a,b,5,0,tau);ctx.stroke();
         ctx.fillStyle='#f6ffec';ctx.beginPath();ctx.arc(a-1,b-1,3,0,tau);ctx.fill();
         for(let j=1;j<6;j++)star(a-j*4,b+j*2,2.9-j*.42,clamp(6*p)*(1-j/6));

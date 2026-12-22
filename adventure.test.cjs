@@ -78,14 +78,14 @@ test('stages count scoring turns, increase white difficulty and continue beyond 
     assert.equal(u.event.stage, n === goal ? grant : 0);
     const loss = n > 28 ? 3 : n > 21 ? 2 : n > 15 ? 1 : 0;
     assert.equal(G.decay(s), loss);
-    assert.equal(u.bag.length, 24 - 1 + 3 - loss + u.event.stage);
+    assert.equal(u.bag.length, 24 - 1 + 3 - loss + u.event.stage + Number(n===10 || n===15));
     assert.equal(u.w + u.h, n === 6 || n === 10 ? 15 : 14);
   }
   assert.equal(G.supply(setup([], 200)), 1);
 });
 
 test('the new supply cap changes only new journey stock, not existing draws or endless rewards', () => {
-  assert.equal(G.adventure(1).rulesVersion, 29);
+  assert.equal(G.adventure(1).rulesVersion, 30);
   for (const [clear, legacy] of [[10,5],[15,6],[21,7],[28,6]]) {
     const s = setup([], clear - 1);
     if(clear===28) Object.assign(s,{rulesVersion:23,stage:5});
@@ -99,7 +99,7 @@ test('the new supply cap changes only new journey stock, not existing draws or e
     for (const rulesVersion of [2, 16, 17, 18]) {
       const old = move({...s, rulesVersion}, 'E1').state;
       assert.equal(old.event.stage, legacy);
-      assert.deepEqual(old.bag, now.bag.concat(Array(legacy-amount).fill('normal')));
+      assert.deepEqual(old.bag, move({...s,rulesVersion:clear===28?23:29}, 'E1').state.bag.concat(Array(legacy-amount).fill('normal')));
       assert.equal(old.rng, now.rng);
     }
     for (const patch of [{demo:true},{intro:true},{adventure:false}])
@@ -466,7 +466,7 @@ test('sustain combinations resolve without runaway inventory and replay after ea
       assert.equal(u.clears, s.clears + Number(p.lines.length > 0));
       assert.equal(u.stage, s.stage + Number(u.clears === G.target(s)));
       const {stage, land, revive} = u.event;
-      assert.equal(u.bag.length, s.bag.length + p.net + stage + land + revive
+      assert.equal(u.bag.length, s.bag.length + p.net + stage + land + revive + Number(!!u.event.anchor)
         + (r.white?.bonus ?? 0) - (r.white?.cost ?? 0));
       assert.equal(u.w * u.h, u.terrain.length);
       if (u.threat !== null) {
