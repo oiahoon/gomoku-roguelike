@@ -27,7 +27,7 @@ test('saved v23–26 links select the original deal and opponent before the firs
   }
 });
 test('v27 restores its own opening replies and cannot reinterpret the old scoring line',()=>{
-  const history=[G.adventure(1)];
+  const history=[G.adventure(1,'plain',27)];
   for(const [i,k] of [[25,0],[32,1],[31,1],[19,1],[33,2],[17,1],[30,1]]) {
     history.push(G.play(history.at(-1),i,k).state);
   }
@@ -98,9 +98,9 @@ test('partial replay accepts daily and seeded adventures, prior choices, craftin
     }
     assert.equal(s.clears,3);
     const token=Link.encode(history,s.turn);
-    assert.match(token,/^r\./);
+    assert.match(token,/^s\./);
     const {before,move}=Link.decode(token);
-    assert.equal(before.rulesVersion,27);
+    assert.equal(before.rulesVersion,28);
     assert.equal(before.aiVersion,4);
     assert.equal(before.starter,starter);
     assert.equal(before.seed,seed);

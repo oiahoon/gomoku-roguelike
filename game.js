@@ -399,7 +399,7 @@
     const r = s.receipt;
     if (!r || r.turn!==s.turn || !Number.isSafeInteger(r.points) || !Number.isInteger(r.i) ||
         !Number.isInteger(r.w) || r.w<7 || r.w>9 || r.i<0 || r.i>=9*r.w) return '';
-    const label = [coord(r.i,r.w),s.streak>1 && Number(s.streak)+' 连击',
+    const label = [coord(r.i,r.w),r.healGain===1 ? creditedSkill('heal',r) : s.streak>1 && Number(s.streak)+' 连击',
       '回收 '+Number(r.returned)+' 颗'].filter(Boolean).join(' · ');
     const more=[s.event?.reclaimed && '取回押子 +1 颗',s.event?.expired && '奇遇未成，押子已失'].filter(Boolean).join(' · ');
     return `<div class="gain"><span>${label}</span><strong>+${fmt(r.points)} 分</strong></div>`+
@@ -429,7 +429,9 @@
   const recastPending = () => Game.growth(s) && s.reward && s.clears===21;
   const greedRate = () => Game.growth(s) && own('storm') && s.bag.length<=3 ? 4 : 3;
   const rewardName = () => recastPending() ? '无尽变招' : skillPending() ? '继续选诀' : '选择改造';
-  const combo = p => p.effects.map(skillName).join(' · ');
+  const creditedSkill = (id,p) => id==='heal' && p.healGain!=null && typeof SkillFX!=='undefined'
+    ? skillName(id)+' '+SkillFX.value(id,p) : skillName(id);
+  const combo = p => p.effects.map(id=>creditedSkill(id,p)).join(' · ');
   function rewardsText(p) {
     return [Payout.boons(p).some(e=>e.tag==='risk') && '取回押子 +1 颗',p.linkBonus===150 && known(p.link) && skillName(p.link)+'联动 +150',p.pivotBonus===90 && '生根 +90',gains(p.tiles)].filter(Boolean).join(' · ');
   }
@@ -440,7 +442,7 @@
       p.goldFactor===3 && '双金 ×3',p.greedFactor===4 && '贪狼 ×4',
       p.secondHit && p.traceHit && '双痕 +'+p.traceBonus,p.starfall && '星落回锋',
       p.relayBonus && '传势 +250',p.gold && p.goldFactor!==3 && '翻倍棋',p.borrowFactor>1 && '借位 ×'+p.borrowFactor,
-      school?.label,p.lines.length>1 && p.lines.length+' 线',
+      p.healGain!=null && creditedSkill('heal',p),school?.label,p.lines.length>1 && p.lines.length+' 线',
       p.effects.includes('storm') && '破釜',p.effects.includes('greed') && p.greedFactor!==4 && '贪狼',
       p.tiles.gold>0 && '金脉',p.effects.includes('echo') && '留子',p.streakBonus && p.streak+' 连击'
     ].filter(Boolean);
@@ -455,6 +457,12 @@
   function describeSkill(id,detail=false) {
     if (Game.growth(s) && id==='spring') return codex[id][1]+' 配合生生不息，回收衰减后发动时多回收 1 颗。';
     if (id==='greed' && Game.routes(s)) return '每境一次，少回收 1 颗，本手倍率 ×3。默认开启，点下方的贪狼可跳过下一次发动。过境恢复，不累积。'+(Game.growth(s)?' 配合破釜，余子不超过 3 颗时升至 ×4。':'');
+    if (id==='heal' && Game.renewal(s)) {
+      const rule='首次回收多 1 颗。落子前余子不超过 8 颗时，每次都多收 1 颗。';
+      if (!detail) return rule;
+      const status=own(id) && !s.over ? (Game.healReady(s)?'当前可触发。':'首次加成已用。') : '';
+      return rule+status+'移走至少 2 颗黑棋才能触发，每手只加一次。回收衰减后，春回发动时再多返 1 颗。';
+    }
     if (updatedRun() && id==='heal') {
       const used=!!s.triggers?.heal;
       if(!detail) return '移走的黑棋按 75% 回收。'+(used?'移走 5 颗返 3。':'首次触发时，移走 5 颗返 4。');
@@ -658,7 +666,7 @@
   const oldOpponent = () => !s.demo && !s.intro && s.aiVersion!==Game.aiVersion;
   const legacyRun = () => oldEconomy() || oldOpponent();
   const opponentNote = () => oldEconomy() ?
-    '<p class="note">本局沿用旧版白棋和规则，成绩仅保存在本机。点「同局重试」可体验新规则。</p>' : oldOpponent() ?
+    '<p class="note">本局沿用旧版'+(oldOpponent()?'白棋和':'')+'规则，成绩仅保存在本机。点「同局重试」可体验新规则。</p>' : oldOpponent() ?
     '<p class="note">本局沿用旧版白棋。「同局重试」会从头挑战新版白棋。'+
     (s.adventure?'棋谱可按新版复盘时才能登榜。':'')+'</p>' : '';
   let shapeNotice = null, lastNotice = null, hover = null, focusAt = 24, activePointer = null;
@@ -1089,7 +1097,11 @@
     relay.textContent=relay.hidden?'':Schools.master(s)?'传势 下次 +250':'传势 '+s.relayLeft+' 手内 +250';
     const left = s.adventure && !s.over && Game.streakLeft(s);
     streak.hidden=!left;
-    streak.textContent=left?'连击 '+left+' 手内 +'+Game.streakBonus(s):'';
+    // On phones the streak timer replaces the normal receipt. Keep the
+    // extra stone visible here unless a relay also needs the space.
+    const credit=relay.hidden && s.receipt?.turn===s.turn && s.receipt?.healGain===1 ?
+      creditedSkill('heal',s.receipt)+' · ' : '';
+    streak.textContent=left?credit+'连击 '+left+' 手内 +'+Game.streakBonus(s):'';
     $('tactics').hidden=true;
   }
   $('greedToggle').onclick=()=>{
@@ -1414,7 +1426,7 @@
     const newPeak=!!peak && b.points>Math.max(peak,s.peak||0);
     if (b.points) {
       next.receipt = {turn:next.turn, i, slot, goldFactor:b.goldFactor,secondHit:b.secondHit,starfall:b.starfall,
-        forcedStreak:b.forcedStreak,springBoost:b.springBoost,recovered:b.recovered,wave:b.wave,wood:b.wood,refundType:b.refundType,
+        forcedStreak:b.forcedStreak,healGain:b.healGain,springBoost:b.springBoost,recovered:b.recovered,wave:b.wave,wood:b.wood,refundType:b.refundType,
         greedFactor:b.greedFactor, relayBonus:b.relayBonus, boons:b.boons, schoolHit:b.schoolHit, traceBonus:b.traceBonus,traceHit:b.traceHit,duets:b.duets,
         spiritBonus:b.spiritBonus,spiritHit:b.spiritHit,omenBonus:b.omenBonus,omenHit:b.omenHit,extra:b.extra, w:s.w, count:b.lines.length, flat:b.flat, pivotBonus:b.pivotBonus, link:b.link, linkBonus:b.linkBonus, points:b.points,
         gold:b.gold, borrowFactor:b.borrowFactor, effects:b.effects, streakBonus:b.streakBonus,returned:b.returned,tiles:b.tiles,decay:b.decay};
@@ -2683,7 +2695,7 @@
     }).map(state=>{
       const r = state.receipt;
       return `<div class="receipt"><strong>第 ${r.turn} 手　${coord(r.i,r.w)} <b>+${r.points}</b></strong>
-        <div>${breakdown(r)}</div>${rewardsText(r) ? `<div>${rewardsText(r)}</div>` : ''}<div>${r.effects.map(skillName).join(' · ')}${r.effects.length?' · ':''}返 ${r.returned} 颗${r.decay ? ' · 已减 '+Number(r.decay)+' 颗':''}</div></div>`;
+        <div>${breakdown(r)}</div>${rewardsText(r) ? `<div>${rewardsText(r)}</div>` : ''}<div>${combo(r)}${r.effects.length?' · ':''}返 ${r.returned} 颗${r.decay ? ' · 已减 '+Number(r.decay)+' 颗':''}</div></div>`;
     }).join('');
     return `<div class="summary"><span>单手最高 <b>${s.peak || 0}</b></span><span>炼棋 <b>${Number(s.fusions)||0}</b></span>${s.adventure ? '<span>最长连击 <b>'+Number(s.bestStreak||0)+'</b></span>' : '<span>改造 <b>'+s.upgrades.length+'</b></span>'}</div>` +
       (statuses || `<p>第 ${(s.adventure ? Game.milestonesFor(s) : Game.milestones).join('、')} 次连五各领悟一门棋诀。第 2、4 次可以改造棋子或棋盘。</p>`) +

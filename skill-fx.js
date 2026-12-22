@@ -32,6 +32,7 @@ const SkillFX = (() => {
 
   function value(id,b,e={}) {
     if (G.bonuses[id]) return '+'+G.bonuses[id];
+    if (id==='heal' && b.healGain!=null) return b.healGain===1 ? '+1颗' : '未多收';
     // Decay can consume some or all of a return bonus. In that case just
     // show the activation, and let the main total report actual recovery.
     if (id==='spring' && b.recovered) return '多收1颗';

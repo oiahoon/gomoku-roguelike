@@ -1,8 +1,9 @@
 // Newest first. Version links, the dialog and cache-key checks share this entry.
 const Updates = (() => {
   'use strict';
-  const version = '1.38.0';
+  const version = '1.39.0';
   const past = [
+    ['1.38.0','白棋新招','山海行和每日同盘从标准难度起步，白棋会拆活三、抢交叉点，高手更提防借位反击。'],
     ['1.37.0','金乌再起 · 五派大成','第 7 次连五选第四门棋诀，主修大成点亮传势。金乌首次大成补两金两普，初入无尽可变招。'],
     ['1.36.0','山海入局','六境山水与配乐一起换境，扩盘沿新边收笔，末子入无尽时星河亮起。'],
     ['1.35.0','特殊棋分批来','山海行起手一颗特殊棋，开局回收的普通棋分散放回，中后盘连续几手没有特殊棋时可补封锁棋。'],
@@ -49,10 +50,10 @@ const Updates = (() => {
     const history=past.map(([v,title,detail])=>
       '<div><b>v'+v+'　'+title+'</b><p>'+detail+'</p></div>').join('');
     return '<section class="release"><div class="release-head"><b>v'+version+'</b>当前版本</div>'+
-      '<h3>白棋新招</h3><p>山海行和每日同盘从标准难度起步。白棋开局就会拆你的连线，试试同时铺两条进攻路线。</p></section>'+
-      '<div class="changes"><p><strong>对弈</strong>　休闲会防两头连五，标准会抢占交叉点，高手更提防借位反击。</p>'+
-      '<p><strong>生生不息</strong>　点开本局棋诀，看看移走几颗棋能多回收一颗。技能效果不变。</p>'+
-      '<p><strong>续局</strong>　旧局保留原来的白棋，成绩保存在本机。新开一局即可挑战新版白棋。</p></div>'+
+      '<h3>生生不息</h3><p>学会后首次回收多 1 颗。落子前余子不超过 8 颗时，每次回收都多 1 颗。</p></section>'+
+      '<div class="changes"><p><strong>普通五连</strong>　发动时，移走 5 颗返 4 颗。两项条件都满足，也只多收 1 颗。</p>'+
+      '<p><strong>搭配</strong>　和破釜一起发动，得分翻倍还能多收一颗。后期配春回抵消衰减。</p>'+
+      '<p><strong>续局</strong>　旧局保留原规则。新开山海行或每日同盘即可体验。</p></div>'+
       '<details class="past"><summary>往期更新</summary>'+history+'</details>';
   }
   return Object.freeze({version,html});

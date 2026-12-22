@@ -19,8 +19,8 @@ const {input:daily,...playedDaily}=currentRun(20261217,'2026-12-17');
 const midnight = Date.parse('2026-12-16T16:00:00Z');
 
 // Run the local player and compare the complete result to the edge bundle.
-function currentRun(seed,board='journey') {
-  const start=G.adventure(seed);
+function playGame(seed,board,version) {
+  const start=G.adventure(seed,'plain',version);
   const states=[board==='journey'?start:F.open(start,board)];
   while(!states.at(-1).over) {
     assert(states.length<R.maxActions);
@@ -29,6 +29,10 @@ function currentRun(seed,board='journey') {
     const next=G.play(s,move.i,move.slot).state;
     states.push(next.reward?upgrade(next,true):next);
   }
+  return states;
+}
+function currentRun(seed,board='journey') {
+  const states=playGame(seed,board,G.rulesVersion), start=states[0];
   const {score,turn,clears,bestStreak:streak}=states.at(-1);
   const input={op:'submit',token,name:'测试_棋手9',starter:start.starter,rulesVersion:start.rulesVersion,
     seed,board,score,moves:R.encode(states)};
@@ -154,7 +158,7 @@ test('verified submissions derive score, turns and clears from game inputs, with
     assert.equal(JSON.stringify(calls).includes(privateValue),false);
 });
 
-test('the client posts the current opponent and refuses full histories from earlier releases',async()=>{
+test('the client posts the current rules and refuses full histories from earlier releases',async()=>{
   const {request}=fixture(),sent=[];
   const client=vm.runInNewContext(require('node:fs').readFileSync(require.resolve('./rank.js'),'utf8')+'\nRank',{
     Replay:R,AbortController,setTimeout,clearTimeout,localStorage:{getItem:()=>token},
@@ -165,24 +169,13 @@ test('the client posts the current opponent and refuses full histories from earl
       return Response.json(body,{status});
     }
   });
-  function history(version) {
-    const states=[G.adventure(journey.seed,journey.starter,version)];
-    const moves=version<27?'1f1i202l0u096u000306090f0i0l0o0r0u101316191c1l1o1r':journey.moves;
-    for(const t of moves.match(/../g)) {
-      const code=parseInt(t,36),next=R.step(states.at(-1),code);
-      assert(next);
-      if(R.isReward(code)) states.pop();
-      states.push(next);
-    }
-    assert.equal(states.at(-1).score,version<27?200:journey.score);
-    assert(states.at(-1).over);
-    return states;
+  for(const version of [24,25,26,27]) {
+    const states=playGame(journey.seed,journey.board,version);
+    assert(R.encode(states,version));
+    assert.throws(()=>client.submit(states,journey.name),/^Error: history$/);
   }
-  assert.throws(()=>client.submit(history(24),journey.name),/^Error: history$/);
-  assert.throws(()=>client.submit(history(25),journey.name),/^Error: history$/);
-  assert.throws(()=>client.submit(history(26),journey.name),/^Error: history$/);
   assert.equal(sent.length,0);
-  const result=await client.submit(history(27),journey.name);
+  const result=await client.submit(playGame(journey.seed,journey.board,G.rulesVersion),journey.name);
   assert.equal(result.mine.score,journey.score);
   assert.deepEqual(sent,[journey]);
 });
@@ -304,7 +297,8 @@ test('unsupported nicknames, unfinished runs and forged scores cannot reach the 
   for (const name of ['','字'.repeat(13),'<p>','Joey#4827'])
     assert.equal((await request({...journey,name})).status,400);
   for (const bad of [{score:0},{score:String(journey.score)},{score:journey.score+1},{seed:-1},{starter:'custom'},
-    {rulesVersion:undefined},{rulesVersion:24},{rulesVersion:25},{rulesVersion:26},{rulesVersion:28},{rulesVersion:'27'},
+    {rulesVersion:undefined},{rulesVersion:24},{rulesVersion:25},{rulesVersion:26},{rulesVersion:27},
+    {rulesVersion:G.rulesVersion+1},{rulesVersion:String(G.rulesVersion)},
     {moves:journey.moves.slice(0,-2)},{moves:'zz'},{moves:'00'.repeat(401)}]) {
     const result = await request({...journey,...bad});
     assert.equal(result.status,422);

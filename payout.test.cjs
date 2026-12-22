@@ -176,13 +176,28 @@ test('recovery respects old heal, forge conversion, first heal, terrain, decay a
   const old={...s,rulesVersion:25};
   const prior=check(old,G.play(old,4));
   assert.equal(prior.decay,5);
-  assert.deepEqual(limited.returns,prior.returns);
+  assert.deepEqual(prior.returns.map(g=>[g.label,g.count]),[['生生不息',1],['春回',1],['厚积薄发',2]]);
+  assert.deepEqual(limited.returns.map(g=>[g.label,g.count]),[['泉眼',1],['春回',1],['厚积薄发',2]]);
   assert.equal(limited.greed,0);
   s.board.fill('anchor',0,4);
   s.bag=['anchor'];
   const zero = check(s,G.play(s,4));
   assert.deepEqual(zero.returns,[]);
   assert.equal(zero.forge,false);
+});
+
+test('low-stock recovery highlights only the credited stone even with decay and a late spring',()=>{
+  const s=Object.assign(position(),{skills:['heal'],stage:4,clears:15,triggers:{heal:1}});
+  s.bag.length=9;
+  assert.deepEqual(check(s,G.play(s,4)).returns,[{label:'基础回收',count:2}]);
+  s.bag.length=8;
+  assert.deepEqual(check(s,G.play(s,4)).returns.map(g=>[g.label,g.count]),[['基础回收',2],['生生不息',1]]);
+  Object.assign(s,{stage:7,clears:29,skills:['heal','spring']});
+  s.board.fill('anchor',0,3);
+  assert.deepEqual(check(s,G.play(s,4)).returns,[{label:'春回',skill:'spring',count:1}]);
+  s.skills.push('cross');
+  s.streak=1;
+  assert.deepEqual(check(s,G.play(s,4)).returns,[{label:'生生不息',skill:'heal',count:1}]);
 });
 
 test('receipt mismatches fall back instead of showing unearned points or stones',()=>{

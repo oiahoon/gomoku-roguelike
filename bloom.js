@@ -434,6 +434,7 @@ const Bloom = (() => {
     function benefit(id) {
       const step=plan.steps.find(e=>e.skill===id);
       if(step) return (step.kind==='multiply'?'×':'+')+step.value;
+      if(id==='heal' && b.healGain===0) return '未多收';
       const group=plan.returns.find(g=>g.skill===id);
       return group?'+'+group.count+'颗':id==='forge'?'转金':'发动';
     }

@@ -71,8 +71,9 @@ test('pay white first, skip an empty conversion and preserve every remaining spe
   assert.deepEqual(protectedTurn.bag,['gold','temp']);
 });
 
-test('heal pays on the first ordinary five unless a previous clear already benefited',()=>{
+test('rules 27 heal pays on the first ordinary five unless a previous clear already benefited',()=>{
   const s=position();
+  s.rulesVersion=27;
   s.skills=['heal'];
   const {black:b,state}=G.play(s,4);
   assert.equal(b.returned,4);
@@ -85,6 +86,63 @@ test('heal pays on the first ordinary five unless a previous clear already benef
   s.board[0]='anchor';
   assert.equal(G.preview(s,4).returned,3);
   assert.equal(G.preview({...s,triggers:{heal:1}},4).returned,3);
+});
+
+test('renewal counts the hand before playing, with just one stone for the first low-stock clear',()=>{
+  const s=position();
+  s.skills=['heal','storm'];
+  for(const [stock,used,extra] of [[12,0,1],[9,1,0],[8,0,1],[8,1,1],[1,2,1],[9,3,0]]) {
+    const before={...s,bag:Array(stock).fill('normal'),triggers:{heal:used}};
+    const preview=G.preview(before,4);
+    const {black:b,state}=G.play(structuredClone(before),4);
+    assert.deepEqual(b,preview);
+    assert.equal(b.returned,3+extra);
+    assert.equal(b.effects.includes('storm'),stock<=8);
+    assert.equal(b.effects.includes('heal'),!!extra);
+    assert.equal(b.healGain,extra || undefined);
+    assert.equal(state.triggers.heal,used+extra);
+    assert.equal(state.bag.length,stock-1+b.returned);
+    assert.equal(before.triggers.heal,used);
+  }
+});
+
+test('renewal needs a base refund, ignores retained stones and pays once on a cross',()=>{
+  const s=position();
+  s.skills=['echo','heal'];
+  s.board.fill('anchor',0,3);
+  s.terrain[0]='spring';
+  const {black:b,state}=G.play(s,4);
+  assert.deepEqual(b.removed,[3]);
+  assert.equal(b.returned,1);
+  assert.equal(state.triggers.heal,undefined);
+  s.terrain[0]=null;
+  s.board[2]='normal';
+  assert.equal(G.preview(s,4).returned,2);
+  s.board.fill('normal',0,4);
+  const kept=G.preview(s,4);
+  assert.deepEqual([kept.removed.length,kept.returned],[4,3]);
+  assert.equal(G.preview({...s,triggers:{heal:1}},4).returned,2);
+  s.skills=['heal'];
+  for(let j=1;j<=4;j++) s.board[4+j*s.w]='normal';
+  const cross=G.preview(s,4);
+  assert.deepEqual([cross.lines.length,cross.removed.length,cross.returned,cross.linkBonus],[2,9,6,150]);
+});
+
+test('renewal, Spring and Greed still respect decay and deep endless caps',()=>{
+  const s=position(17);
+  s.bag=Array(8).fill('normal');
+  s.triggers.heal=1;
+  s.skills=['heal','spring','greed'];
+  const paid=G.preview(s,4);
+  assert.deepEqual([paid.returned,paid.healGain,paid.recovered,paid.greedFactor],[4,1,true,3]);
+  s.bag.push('normal');
+  const rested=G.preview(s,4);
+  assert.deepEqual([rested.returned,rested.healBonus,rested.recovered],[3,0,true]);
+  const late=position(29);
+  late.skills=s.skills;
+  late.terrain.fill('spring',0,5);
+  const capped=G.preview(late,4);
+  assert.deepEqual([capped.returned,capped.healGain,capped.recovered,capped.greedFactor],[4,0,undefined,undefined]);
 });
 
 test('cross pays one on a single streak or three for a crossing, never both',()=>{

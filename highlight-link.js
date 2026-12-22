@@ -6,8 +6,8 @@ const HighlightLink = (() => {
   const R = typeof Replay !== 'undefined' ? Replay : require('./replay.js');
   const F = typeof Festival !== 'undefined' ? Festival : require('./festival.js');
   const starters = ['plain','gold','lock','anchor'];
-  // The prefix selects both the deal and the white policy used in that game.
-  const versions = new Map([23,24,25,26,G.rulesVersion].map(v=>[v.toString(36),v]));
+  // The prefix restores the original deal, opponent and skill refunds.
+  const versions = new Map([23,24,25,26,27,G.rulesVersion].map(v=>[v.toString(36),v]));
   function encode(history,turn) {
     if (!Array.isArray(history) || !Number.isInteger(turn) || turn<1 || turn>R.maxTurns) return null;
     try {

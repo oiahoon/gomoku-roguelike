@@ -77,6 +77,13 @@ test('spring only calls out a gained stone, and a final wager shows the real mul
   assert.equal(fx.value('spring',{springBoost:true,decay:4,returned:4}),'回收');
   assert.equal(fx.value('greed',{greedFactor:4}),'×4');
 });
+test('renewal shows its real contribution after decay and preserves legacy recovery',()=>{
+  const fx=require('./skill-fx.js');
+  const result={healBonus:1,decay:1,returned:3};
+  assert.equal(fx.value('heal',{...result,healGain:1}),'+1颗');
+  assert.equal(fx.value('heal',{...result,decay:4,healGain:0}),'未多收');
+  assert.equal(fx.value('heal',result),'回收');
+});
 test('land traces the new rectangular edge, reduced motion only updates text, old cleanup is isolated',()=>{
   const {show,state,tray,host,timers}=fixture();
   state.w=8;

@@ -70,7 +70,7 @@ const Payout = (() => {
       {label:'基础回收',count:Math.floor(b.removed.length*3/5)},
       {label:'泉眼',count:b.tiles.spring}
     ];
-    for (const [skill,count] of [['heal',b.healBonus],['spring',b.recovered?2:1],['patience',2],['cross',b.crossBonus]]) {
+    for (const [skill,count] of [['heal',b.healGain ?? b.healBonus],['spring',b.recovered?2:1],['patience',2],['cross',b.crossBonus]]) {
       if (has(skill) && count) groups.push({label:names[skill],skill,count});
     }
     // The engine deducts from the combined pool. For presentation, absorb
@@ -78,11 +78,12 @@ const Payout = (() => {
     // Never animate a stone that was actually lost to greed, decay or a cap.
     const gross = groups.reduce((n,g)=>n+g.count,0);
     const greed = Number(has('greed') && gross>0);
-    // A capped spring boost appears on both sides of the engine's ledger.
-    // Exclude it from the display so it never takes credit for a base stone.
-    let loss = greed + b.decay - Number(!!b.springBoost && !b.recovered);
+    // Clipped bonuses appear in both gross recovery and deductions. Exclude
+    // both sides, then preserve each stone the engine credited to a skill.
+    let loss = greed + b.decay - Number(!!b.springBoost && !b.recovered) - Number(b.healGain===0);
     for (const group of groups) {
-      const spent = Math.min(group.count,loss);
+      const keep = group.skill==='heal' ? b.healGain ?? 0 : Number(group.skill==='spring' && !!b.recovered);
+      const spent = Math.min(group.count-keep,loss);
       group.count -= spent;
       loss -= spent;
     }

@@ -12,13 +12,17 @@ const Game = (() => {
   const AXES = [[1, 0], [0, 1], [1, 1], [1, -1]];
   const EDGES = ['N', 'E', 'S', 'W'];
   const milestones = Object.freeze([1, 3, 5]);
-  const rulesVersion = 27;
+  const rulesVersion = 28;
   const journeyMilestones = C.milestonesFor({adventure:true,rulesVersion});
   const resources = Object.freeze(['heal', 'spring', 'revive', 'wind', 'land', 'patience', 'greed', 'cross']);
   const goals = [3, 6, 10, 15, 21];
   const routes = s => s.adventure && s.rulesVersion>=24 && !s.demo && !s.intro;
   const spacedBag = s => routes(s) && s.rulesVersion >= 25;
   const growth = s => !!routes(s) && s.rulesVersion >= 26;
+  const renewal = s => !!routes(s) && s.rulesVersion >= 28;
+  // Use the same pre-move bag as 破釜, including the stone being played.
+  const lowStock = s => s.bag.length <= 8;
+  const healReady = s => !s.triggers?.heal || lowStock(s);
   const endless = [23,26,35];
   const target = s => goals[s.stage] ?? (routes(s)
     ? endless[s.stage-5] ?? (35+(s.stage-7)*7)
@@ -225,10 +229,16 @@ const Game = (() => {
       }
     }
     const ordinary = Math.floor(removed.length * 3 / 5);
-    // A standard five rounds down to 3 under both rates. Guarantee a
-    // tangible first benefit without carrying fractions into endless play.
-    const firstHeal = current(s) && !s.triggers?.heal && removed.length === 5;
-    const healed = owned.includes('heal') ? Math.floor(removed.length * 3 / 4) + Number(firstHeal) : ordinary;
+    let healed = ordinary;
+    if (owned.includes('heal') && hits.length) {
+      if (renewal(s)) {
+        if (ordinary && healReady(s)) healed++;
+      } else {
+        // Saved runs and fixed drills retain their original rounding.
+        const first = current(s) && !s.triggers?.heal && removed.length === 5;
+        healed = Math.floor(removed.length * 3 / 4) + Number(first);
+      }
+    }
     const spring = owned.includes('spring') && (s.clears + 1) % 3 === 0;
     const patience = owned.includes('patience') && s.dry >= 6;
     const master = hits.length ? C.master(s) : null;
@@ -272,7 +282,7 @@ const Game = (() => {
         j % s.w === 0 || j % s.w === s.w - 1;
       const diagonal = line => Math.abs(Math.abs(line[1] - line[0]) - s.w) === 1;
       const active = {
-        echo, moon, storm: s.bag.length <= 8, forge: returned > 0,
+        echo, moon, storm: lowStock(s), forge: returned > 0,
         heal: healed > ordinary, spring, patience, cross, greed,
         root: hits.some(retained), slant: lines.some(diagonal),
         seal: hits.some(j => piece(j) === 'lock'), edgewise: hits.some(onEdge),
@@ -313,6 +323,12 @@ const Game = (() => {
       if(springBoost) {
         b.springBoost=true;
         if(returned>Math.min(limit,Math.max(0,gross-penalty-1))) b.recovered=true;
+      }
+      if (b.healBonus && renewal(s)) {
+        // Credit the stone only if it survives the cap and decay. The late
+        // Spring synergy is applied last and has its own receipt.
+        const beforeHeal = Math.min(limit, Math.max(0, gross - penalty - Number(springBoost) - 1));
+        b.healGain = returned - Number(!!b.recovered) - beforeHeal;
       }
       if(master==='wood') {
         const j=hits.find(k=>piece(k)==='temp' && !s.spentWood?.includes(k));
@@ -1050,7 +1066,7 @@ const Game = (() => {
 
   return Object.freeze({ same, rival, aiVersion, rulesVersion, routes, greedReady, infusion, create, demo, adventure, blocked, legal, threatLines, preview, play, upgrade,
     levels, milestones, skills, bonuses, offers, fuse, target, supply, decay, streakLeft, streakBonus,
-    canExpand, resources, journeyMilestones, milestonesFor, growth });
+    canExpand, resources, journeyMilestones, milestonesFor, growth, renewal, healReady });
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Game;

@@ -17,6 +17,8 @@ const daily={rulesVersion:24,seed:20261219,starter:'plain',board:'2026-12-19',sc
   moves:'41011j2p253b0ygo1j2p3a3u6x1l2l3313gt2q1j3w222i0i2n2w2r6x1y262a6v3o3s0c3i'};
 const legacy={rulesVersion:24,seed:24,starter:'plain',board:'journey',score:200,
   moves:'1f1i202l0u096u000306090f0i0l0o0r0u101316191c1l1o1r'};
+const oldHeal={rulesVersion:27,seed:24,starter:'plain',board:'journey',score:1450,
+  moves:'201f171j2y1t2e3i6w2m6s363r6x3d1f202k11271y24296u0u0s2m2v07266x33391b1q293g1y3x6v132u1u101o2a272d6s2i2f6v2i29266s2c2f262r'};
 // The three endless branches start with the same board, hand and skills.
 const crossing='1m2s27110f6u2x162c1s3i6x3633393e3f6w07262u1j0d0a6s0i0f6x200u1f1d2p3e240y0c6v2l092c2l2jhl2x3330391o1l1r1u3l3o6s3u3x301i0s2f332c1l032y3l496u6s26242c1l3u301i1p100c2c302x37391r1o1f3l2x1r0m0a3a1a161l0u101r1i2i6u3x1f393o330r1x2c2l0n';
 const endless={rulesVersion:26,seed:70151,starter:'plain',board:'journey'};
@@ -97,7 +99,7 @@ test('v1.27 directed picks keep their tokens even if the skill was also offered'
 });
 
 test('complete games survive JSON saves, old links and level two and three scoring replays',()=>{
-  assert.equal(G.rulesVersion,27);
+  assert.equal(G.rulesVersion,28);
   for(const input of [journey,daily,legacy]) {
     const states=copy(history(input));
     assert.equal(R.encode(states,24),input.moves);
@@ -170,6 +172,31 @@ test('v26 requires school tokens for new formations, including oaths and directe
   assert.equal(states.find(s=>s.clears===7).skills.length,4);
   assert.equal(states.at(-1).skills.length,4);
   assert.throws(()=>R.verify({...formed,moves:formed.moves.replace('im','g5')},26),/Illegal action/);
+});
+
+test('the same ordinary fives grant one extra stone once in v27 and again at low stock in v28',()=>{
+  const states=copy(history(oldHeal));
+  assert.equal(R.encode(states,27),oldHeal.moves);
+  assert.deepEqual(copy(R.verify(oldHeal,27)),states.at(-1));
+  assert.throws(()=>R.encode(states),/Invalid opening/);
+  assert.throws(()=>R.verify(oldHeal),/Incompatible rules/);
+  for(const [turn,stock,extra] of [[26,9,1],[34,4,0]]) {
+    const link=Link.encode(states,turn);
+    assert.match(link,/^r\.0\.o\./);
+    const {before,move}=Link.decode(link);
+    assert.equal(before.rulesVersion,27);
+    assert.equal(before.bag.length,stock);
+    assert(before.skills.includes('heal'));
+    assert.deepEqual([move.black.removed.length,move.black.healBonus,move.black.returned],[5,extra,3+extra]);
+    // The same inputs through the second five use different refund rules.
+    const current=history({...oldHeal,rulesVersion:28,moves:link.split('.').at(-1)});
+    const shared=Link.encode(current,turn);
+    assert.equal(shared,'s'+link.slice(1));
+    const scene=Link.decode(shared);
+    assert.equal(scene.before.bag.length,stock);
+    assert.deepEqual([scene.move.black.healBonus,scene.move.black.healGain,scene.move.black.returned],[1,1,4]);
+    assert.equal(scene.move.state.bag.length,move.state.bag.length+1-extra);
+  }
 });
 
 test('endless choices use one action, only at the crossing, even if the trade forms a new school',()=>{
@@ -382,9 +409,9 @@ test('bundled ranking handler derives both boards from moves and rejects inflate
   }
   const refresh=recasts[1], actions=refresh.moves.match(/../g);
   assert(actions.includes('k1'));
-  for(const invalid of [journey,daily,legacy,unformed,{...legacy,rulesVersion:25},
-    sun,newSchool,...branches,{...sun,rulesVersion:27,aiVersion:3},
-    {...unformed,rulesVersion:27},{...formed,score:formed.score+1},
+  for(const invalid of [journey,daily,legacy,oldHeal,{...oldHeal,rulesVersion:G.rulesVersion},unformed,{...legacy,rulesVersion:25},
+    sun,newSchool,...branches,{...sun,rulesVersion:G.rulesVersion,aiVersion:3},
+    {...unformed,rulesVersion:G.rulesVersion},{...formed,score:formed.score+1},
     {...formed,moves:formed.moves.replace('im',token(671))},
     {...formed,moves:formed.moves.replace('im','g5')},
     {...guard,moves:guard.moves.replace('i5',token(603))},
