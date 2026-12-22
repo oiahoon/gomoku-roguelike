@@ -32,7 +32,8 @@ function run(seed,terrain,skill,daily) {
       } else if (s.clears===3) next=G.upgrade(s,options[skill],'risk');
       else next=G.upgrade(s,'legend');
       if (next) actions.push({before:s,after:next,kind:next.path.last.kind});
-      s=next || G.upgrade(s,options[0] || 'gold') || G.upgrade(s,'edge','E');
+      s=s.clears===21 ? G.upgrade(s,'keep') :
+        next || G.upgrade(s,options[0] || 'gold') || G.upgrade(s,'edge','E');
       assert(s && !s.reward);
     }
     history.push(s);

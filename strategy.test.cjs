@@ -16,7 +16,7 @@ function crossing() {
 
 test('expert keeps C4 closed instead of releasing an open four two black moves later', () => {
   const s = crossing();
-  assert.equal(s.aiVersion, 3);
+  assert.equal(s.aiVersion, 4);
   // White promises E4. Black gets a free setup before the clear, then
   // uses the vacated C4 to threaten both C1 and C6. Neither was a five.
   const old = play({...s, aiVersion:2}, 'G7').state;

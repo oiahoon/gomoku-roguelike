@@ -89,7 +89,7 @@ const Replay = (() => {
     if (isFormation(code)) return formation(s,code);
     return null;
   }
-  // Only local playback can request an older deal. A network payload must
+  // Only local playback can request an older deal or opponent. A payload must
   // never select the rules under which its score is checked.
   function verify(input,version=G.rulesVersion) {
     const moves = input?.moves;
@@ -110,7 +110,7 @@ const Replay = (() => {
 
   // A saved history contains the final undo branch. Fusion gets a separate
   // entry, while an upgrade replaces the just-played entry in the UI.
-  const fields = ['seed','starter','rulesVersion','turn','score','clears','lines','w','h','level',
+  const fields = ['seed','starter','rulesVersion','aiVersion','turn','score','clears','lines','w','h','level',
     'stage','over','reward','rng','threat','lastBlack','lastWhite','fusions','fused'];
   const arrays = ['board','bag','skills','upgrades','terrain','bans','borrow'];
   // Two ordinary stones can differ by spirit identity. Validate the

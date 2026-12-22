@@ -452,11 +452,16 @@
     const base = p.flat ? `(${lineScore} + ${p.flat})` : String(lineScore);
     return [base, p.gold && (p.goldFactor===3?'×3 双金':'×2 翻倍'), p.borrowFactor > 1 && '×'+p.borrowFactor+' 借位',p.effects.includes('storm') && '×2 破釜',p.effects.includes('greed') && '×'+(p.greedFactor||2)+' 贪狼', p.streakBonus && '+ '+Number(p.streakBonus)+' 连击',echoText(p)].filter(Boolean).join(' ');
   }
-  function describeSkill(id) {
+  function describeSkill(id,detail=false) {
     if (Game.growth(s) && id==='spring') return codex[id][1]+' 配合生生不息，回收衰减后发动时多回收 1 颗。';
     if (id==='greed' && Game.routes(s)) return '每境一次，少回收 1 颗，本手倍率 ×3。默认开启，点下方的贪狼可跳过下一次发动。过境恢复，不累积。'+(Game.growth(s)?' 配合破釜，余子不超过 3 颗时升至 ×4。':'');
-    if (updatedRun() && id==='heal') return '移走的黑棋按 75% 回收，向下取整。'+
-      (s.triggers?.heal ? '首次加成已用。' : '若尚未触发，移走 5 颗按返 4 颗计算。');
+    if (updatedRun() && id==='heal') {
+      const used=!!s.triggers?.heal;
+      if(!detail) return '移走的黑棋按 75% 回收。'+(used?'移走 5 颗返 3。':'首次触发时，移走 5 颗返 4。');
+      return '基础回收从 60% 提至 75%，向下取整。只算实际移走的黑棋。移走 4 颗返 3，6 颗返 4，都多 1 颗。'+
+        (used?'首次加成已用，移走 5 颗返 3。':'首次触发时，移走 5 颗返 4，之后返 3。')+
+        (Game.growth(s)?'回收衰减后，春回发动时再多返 1 颗。':'');
+    }
     if (updatedRun() && id==='cross') return '单线连击多回收 1 颗，多线连五多回收 3 颗。两者取高。';
     if (id==='patience') return codex[id][1]+` 已积 ${Math.min(6,s.dry)} / 6 手。`;
     if (id==='revive' && s.revived) return '本局已经触发，补回了 4 颗。';
@@ -570,10 +575,11 @@
   const wardrobe=Wardrobe.create(load,save);
   const newSets=new WeakMap();
   const levels = {
-    casual: ['休闲', '白棋偏好进攻，留出更多空间练习连五。'],
-    standard: ['标准', '白棋会拆双活三，冲四前也会先看你能否抢先连五。'],
-    expert: ['高手', '白棋会算到清线之后，防你借位得分、做活四或同时威胁两条线。']
+    casual: ['休闲', '白棋偏好进攻，也会防你从两头连五。'],
+    standard: ['标准', '白棋会提前拆解交叉进攻，冲四前先判断你能否抢先连五。'],
+    expert: ['高手', '白棋还会推演清线后的棋形，防你借位反击、做活四或同时威胁两条线。']
   };
+  const standardOpening = state => !state.adventure || state.rulesVersion>=27;
   const levelName = state => state.demo ? '试炼' : state.intro ? '教学' : state.adventure ? state.daily ? '每日' : '冒险' : levels[state.level][0];
   const recordKey = level => level === 'casual' ? 'record' : 'record.' + level;
   const records = Object.fromEntries(Game.levels.map(id => [id, Number(load(recordKey(id),0)) || 0]));
@@ -594,7 +600,8 @@
   let preference = Game.levels.includes(preferred) ? preferred : 'standard';
 
   function intro() {
-    let start = Game.create(14793, 'casual');
+    // Keep the four scripted replies and the lock drill on their original AI.
+    let start = Game.create(14793, 'casual', 3);
     for (const [i, slot] of [[24,1],[18,0],[30,0],[12,0]]) start = Game.play(start, i, slot).state;
     start.intro = true;
     return start;
@@ -636,25 +643,22 @@
   // A v0.1 continuation retains the board, high score, and undo history.
   // Compute its best move, but don't invent skill choices or retroactive gains.
   let runningPeak = 0;
-  const untouched=states.length===1 && states[0].turn===0 && !states[0].fused;
   states.forEach((state,i) => {
     const gain = state.score - (states[i-1]?.score ?? 0);
     runningPeak = Math.max(runningPeak,gain);
     state.peak = runningPeak;
-    // Old saves keep their original opponent and record, even after undo.
+    // Even a zero-move save keeps its original opponent, including after undo.
     if (!Game.levels.includes(state.level)) state.level = 'casual';
-    // Even a zero-move adventure has already dealt its versioned opening.
-    if (untouched && !state.adventure) state.aiVersion=Game.aiVersion;
     state.skills ??= [];
     state.triggers ??= {};
     state.fusions ??= 0;
     state.fused ??= false;
   });
   let s = states.at(-1), trialHistory = [], slot = 0, busy = false, mode = '', isMuted = load('mute',false);
-  const oldOpponent = () => !s.demo && s.aiVersion!==Game.aiVersion && (s.adventure || s.level!=='casual');
+  const oldOpponent = () => !s.demo && !s.intro && s.aiVersion!==Game.aiVersion;
   const legacyRun = () => oldEconomy() || oldOpponent();
   const opponentNote = () => oldEconomy() ?
-    '<p class="note">本局沿用旧版发棋和计分，成绩仅保存在本机。点「同局重试」可体验新规则。</p>' : oldOpponent() ?
+    '<p class="note">本局沿用旧版白棋和规则，成绩仅保存在本机。点「同局重试」可体验新规则。</p>' : oldOpponent() ?
     '<p class="note">本局沿用旧版白棋。「同局重试」会从头挑战新版白棋。'+
     (s.adventure?'棋谱可按新版复盘时才能登榜。':'')+'</p>' : '';
   let shapeNotice = null, lastNotice = null, hover = null, focusAt = 24, activePointer = null;
@@ -1941,7 +1945,7 @@
     if (!s.adventure || busy) return;
     const route = ['初入松间','听泉','过涧','登峰','问月','无尽'];
     const opponent=rivals[Game.rival(s)];
-    const levelsAt = ['休闲','标准','标准','高手','高手','高手'];
+    const levelsAt = [standardOpening(s)?'标准':'休闲','标准','标准','高手','高手','高手'];
     const rows = [0,3,6,10,15,21].map((at,i) => {
       const current = Math.min(5,s.stage)===i;
       const gift = i ? `补 ${Game.supply({...s,stage:i-1})} 颗${i===2 || i===3 ? ' · 扩盘':''}` : states[0].bag.length+' 颗';
@@ -1952,7 +1956,7 @@
       festivalNote(s.daily)+`<p>${s.daily || '种子 '+s.seed}　·　${Festival.rule(s.daily)?.name || starterName(s)+'棋袋'}　·　${s.w} × ${s.h}</p>
       ${opponent?'<p class="opponent"><strong>白棋 · '+opponent[0]+' · '+levels[s.level][0]+'</strong>　'+opponent[1]+'</p>':''}
       <ol class="route-list"><li><span>境界</span><span>连五</span><span>补给</span><span>白棋</span></li>${rows}</ol>
-      ${opponent?'<p>对手每过一境按攻势、截路、稳守轮换。听泉起升至标准，登峰起为高手。</p>':''}
+      ${opponent?'<p>每过一境按攻势、截路、稳守轮换。'+(standardOpening(s)?'松间起为标准，听泉起更重封堵':'听泉起升至标准')+'，登峰起为高手。</p>':''}
       <p>下一次补给在第 ${Game.target(s)} 次连五，额外获得 ${Game.supply(s)} 颗。${Game.routes(s)?'进入无尽后，累计连五 23、26、35 次获得补给，之后每 7 次补给一次。':'进入无尽后，每 7 次连五补给一次。'}累计连五 15、21、28 次后，每次回收分别减少 1、2、3 颗。</p>
       <p>每次过境都会补充金脉与泉眼。连五经过金脉，基础分加 100，经过泉眼多拿 1 颗。每处用一次，白棋不消耗。</p>`+
       supplyPlan()+opponentNote()+row(action('share','分享战绩'),action('back','继续本局',true)),{share:shareDialog,back:close});
@@ -2449,7 +2453,7 @@
     ${['normal','gold','anchor','lock','temp'].map(t => `<div>${stone(t)}<strong>${names[t]}</strong><span>${powers[t]}</span></div>`).join('')}
     <div><i class="ban black"></i>禁黑<i class="ban white"></i>禁白<i class="ward"></i>封锁禁白</div>
     </div>
-    <p><strong>山海行</strong>　冒险从休闲开始，第 3 次连五后升至标准，第 10 次后升至高手。第 3、6、10、15、21 次连五会补给，第 6、10 次还会自动扩盘。满 21 次进入无尽。</p>
+    <p><strong>山海行</strong>　${standardOpening(s)?'山海行和每日同盘从标准开始，第 3 次连五后白棋更重封堵':'本局从休闲开始，第 3 次连五后升至标准'}，第 10 次后升至高手。第 3、6、10、15、21 次连五会补给，第 6、10 次还会自动扩盘。满 21 次进入无尽。</p>
     <details><summary>冒险新招 · 回锋、合鸣、灵棋与异象</summary>
     <p><strong>回锋</strong>　连五后留下 4 手金痕。下一次连五换方向穿过金痕，加上次得分的一半，最多 300 分。收尾正落在交点则加全额，最多 500 分。回锋加分不会传给下一条线。</p>
     <p><strong>合鸣</strong>　选诀时可看配对提示。点「棋诀」查看四对合鸣和本局印记。特殊奖励都在倍率之后加分。</p>
@@ -2467,7 +2471,7 @@
     <p><strong>解锁</strong>　冒险单局连五 1、3、6 次，分别解锁流光、守势和长青。每日同盘按北京时间换盘，大家面对相同的奇局规则。点境界进度可重看开局提示。</p>
     </details><details class="manual"><summary>排行、复盘与白棋难度</summary>
     <p><strong>在线排行</strong>　山海行终局提交，同时参加北京时间提交当天的今日榜和历史总榜。每日同盘单独排名，周一到周日取最高三天之和参加七日论剑。默认手动，首次勾选并提交成功后可自动登榜，点排行可关闭。局中名次按最近榜单估算，终局经服务器复盘后确认。同榜重名自动追加编号。各榜保留最佳，同分手数少者在前。可悔棋，服务器复盘最终走法。自由对局只记本机。超出 320 手或 400 个操作的棋局只在本地结算。</p>
-    <p><strong>白棋难度</strong>　标准会提前拆双活三，冲四前先判断你能否抢先连五。高手还会推演清线后的棋形，防你借位做活四或同时威胁两条线。白棋只看公开局面，不看手牌和棋袋。自由对局可换难度「同盘重开」。从手机菜单或桌面最高分查看棋手生涯。教学局固定为休闲，随时可返回原局。教学和试炼均不计入纪录。</p>
+    <p><strong>白棋难度</strong>　新局中，休闲会防两头连五，标准会提前拆解交叉进攻，高手还会推演清线后的借位反击。白棋只看公开局面，不看手牌和棋袋。自由对局可换难度「同盘重开」。从手机菜单或桌面最高分查看棋手生涯。教学局固定为休闲，随时可返回原局。教学和试炼均不计入纪录。</p>
     ${supplyPlan()}${opponentNote()}
     <p><strong>重练</strong>　结算复盘发现具体的改进机会时，点「重练」回到当时的棋盘，试试另一种走法。重练保留原局分数和进度，不会登榜。</p>
     <p><strong>手记</strong>　打开「对局手记」，查看最近 8 手。白棋没有合法位置时会自动跳过。</p>
@@ -2667,7 +2671,7 @@
   }
   function pastChoices() {
     const statuses = (s.skills || []).map(id => `<div class="skill-stat">${sigil(id)}
-      <div><strong>${skillName(id)}</strong><span>触发 ${Number(s.triggers?.[id])||0} 次</span><p>${describeSkill(id)}</p></div></div>`).join('');
+      <div><strong>${skillName(id)}</strong><span>触发 ${Number(s.triggers?.[id])||0} 次</span><p>${describeSkill(id,true)}</p></div></div>`).join('');
     const old = states.filter(({receipt:r, turn}) => r && r.turn===turn &&
       [r.i,r.w,r.count,r.flat,r.points,r.borrowFactor,r.returned].every(Number.isInteger) &&
       r.i>=0 && r.w>=7 && r.w<=9 && r.i<r.w*9 && r.count>=1 && r.count<=4 &&
@@ -2699,7 +2703,7 @@
       row(action('all','棋诀图鉴'),action('share','分享战绩'),action('close','返回棋局',true)),{all:allArts,share:shareDialog,best:()=>review(items,top,showBuild),close});
   }
   function allArts() {
-    const list = (s.adventure ? allSkills : Game.skills).map(id => `<div class="skill-stat">${sigil(id)}<div><strong>${skillName(id)}</strong><span>${own(id)?'已习得':codex[id][2]}</span><p>${describeSkill(id)}</p></div></div>`);
+    const list = (s.adventure ? allSkills : Game.skills).map(id => `<div class="skill-stat">${sigil(id)}<div><strong>${skillName(id)}</strong><span>${own(id)?'已习得':codex[id][2]}</span><p>${describeSkill(id,true)}</p></div></div>`);
     modal('棋诀图鉴',`<p>每次选一门，本局最多${s.adventure ? '六' : '三'}门。同一棋诀在一手中只触发一次，先加基础分，再计算倍率。</p>${s.adventure?study.manual(s)+duetBook():''}${list.join('')}`+row(action('back','本局棋诀'),action('close','返回棋局',true)),{back:showBuild,close});
   }
   function fuseDialog() {

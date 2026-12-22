@@ -35,9 +35,9 @@ test('display the stock that survives white and never repay an earlier gift on m
   assert.equal(R.plan({bag:Array(2)},b).last,false);
 });
 
-test('one continuous game covers both expansions, last-stone entry and the next endless supply',()=>{
+test('one continuous v26 game covers both expansions, last-stone entry and the next endless supply',()=>{
   const {select,upgrade}=require('./scripts/adventure.cjs');
-  let s=G.adventure(13);
+  let s=G.adventure(13,'plain',26);
   const notes=[];
   while(s.turn<106 && !s.over) {
     const {s:a,move:m}=select(s,true);

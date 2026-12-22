@@ -1,8 +1,9 @@
 // Newest first. Version links, the dialog and cache-key checks share this entry.
 const Updates = (() => {
   'use strict';
-  const version = '1.37.0';
+  const version = '1.38.0';
   const past = [
+    ['1.37.0','金乌再起 · 五派大成','第 7 次连五选第四门棋诀，主修大成点亮传势。金乌首次大成补两金两普，初入无尽可变招。'],
     ['1.36.0','山海入局','六境山水与配乐一起换境，扩盘沿新边收笔，末子入无尽时星河亮起。'],
     ['1.35.0','特殊棋分批来','山海行起手一颗特殊棋，开局回收的普通棋分散放回，中后盘连续几手没有特殊棋时可补封锁棋。'],
     ['1.34.0','星落、泉涌、金翼','合鸣连起星线，末子续局涌出青泉，单手破万时金翼再度展开。'],
@@ -48,10 +49,10 @@ const Updates = (() => {
     const history=past.map(([v,title,detail])=>
       '<div><b>v'+v+'　'+title+'</b><p>'+detail+'</p></div>').join('');
     return '<section class="release"><div class="release-head"><b>v'+version+'</b>当前版本</div>'+
-      '<h3>金乌再起 · 五派大成</h3><p>新冒险第 7 次连五就能选第四门棋诀。主修集齐三门，下一次连五直接加 250 分。</p></section>'+
-      '<div class="changes"><p><strong>金乌</strong>　首次大成补两颗翻倍棋、两颗普通棋。两颗以上翻倍棋一起连五，倍率升至 ×3。</p>'+
-      '<p><strong>合鸣</strong>　留场、封锁、回锋和贪狼都有新配合。点棋诀栏查看，落子预览直接算好。</p>'+
-      '<p><strong>无尽</strong>　首次入境有机会换一门棋诀或补一次绝学，也可保留原搭配。旧局仍按原规则继续。</p></div>'+
+      '<h3>白棋新招</h3><p>山海行和每日同盘从标准难度起步。白棋开局就会拆你的连线，试试同时铺两条进攻路线。</p></section>'+
+      '<div class="changes"><p><strong>对弈</strong>　休闲会防两头连五，标准会抢占交叉点，高手更提防借位反击。</p>'+
+      '<p><strong>生生不息</strong>　点开本局棋诀，看看移走几颗棋能多回收一颗。技能效果不变。</p>'+
+      '<p><strong>续局</strong>　旧局保留原来的白棋，成绩保存在本机。新开一局即可挑战新版白棋。</p></div>'+
       '<details class="past"><summary>往期更新</summary>'+history+'</details>';
   }
   return Object.freeze({version,html});

@@ -5,7 +5,7 @@ const G = require('./engine.js');
 const T = require('./turns.js');
 
 function trial() {
-  let s = G.create(14793,'casual');
+  let s = G.create(14793,'casual',3);
   for (const [i,k] of [[24,1],[18,0],[30,0],[12,0],[36,1]]) s = G.play(s,i,k).state;
   return G.upgrade(s,'echo');
 }

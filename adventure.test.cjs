@@ -19,7 +19,7 @@ function setup(skills = [], clears = 0) {
   s.skills = skills;
   s.clears = s.lines = clears;
   while (G.target(s) <= clears) s.stage++;
-  s.level = clears >= 10 ? 'expert' : clears >= 3 ? 'standard' : 'casual';
+  s.level = clears >= 10 ? 'expert' : 'standard';
   return s;
 }
 
@@ -41,7 +41,8 @@ test('starters share a seeded board and trade ordinary stones for one extra anch
     assert.equal(base.adventure, true);
     assert.equal(base.starter, 'plain');
     assert.equal(base.stage, 0);
-    assert.equal(base.level, 'casual');
+    assert.equal(base.level, 'standard');
+    assert.equal(G.adventure(seed,'plain',26).level, 'casual');
     assert.deepEqual(base, G.adventure(seed, 'plain'));
     assert.deepEqual(base, G.adventure(seed, 'unknown'));
     assert.deepEqual(base.bag.slice().sort(), G.create(seed).bag.slice().sort());
@@ -73,7 +74,7 @@ test('stages count scoring turns, increase white difficulty and continue beyond 
     const {state:u} = move(s, 'E1');
     assert.equal(u.clears, n);
     assert.equal(u.stage, s.stage + Number(n === goal));
-    assert.equal(u.level, n >= 10 ? 'expert' : n >= 3 ? 'standard' : 'casual');
+    assert.equal(u.level, n >= 10 ? 'expert' : 'standard');
     assert.equal(u.event.stage, n === goal ? grant : 0);
     const loss = n > 28 ? 3 : n > 21 ? 2 : n > 15 ? 1 : 0;
     assert.equal(G.decay(s), loss);
@@ -84,7 +85,7 @@ test('stages count scoring turns, increase white difficulty and continue beyond 
 });
 
 test('the new supply cap changes only new journey stock, not existing draws or endless rewards', () => {
-  assert.equal(G.adventure(1).rulesVersion, 26);
+  assert.equal(G.adventure(1).rulesVersion, 27);
   for (const [clear, legacy] of [[10,5],[15,6],[21,7],[28,6]]) {
     const s = setup([], clear - 1);
     if(clear===28) Object.assign(s,{rulesVersion:23,stage:5});

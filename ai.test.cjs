@@ -20,8 +20,8 @@ function position(level, { black, white, lock, banWhite, banBlack }) {
   return s;
 }
 
-test('seed 255: on casual the old five-move sequence remains replayable', () => {
-  let s = G.create(255, 'casual');
+test('seed 255: on v3 casual the old five-move sequence remains replayable', () => {
+  let s = G.create(255, 'casual',3);
   for (const [point, slot] of [['D4', 0], ['C4', 0], ['E4', 0], ['B4', 1], ['F4', 2]]) {
     s = G.play(s, pos(point), slot).state;
   }

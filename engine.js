@@ -12,7 +12,7 @@ const Game = (() => {
   const AXES = [[1, 0], [0, 1], [1, 1], [1, -1]];
   const EDGES = ['N', 'E', 'S', 'W'];
   const milestones = Object.freeze([1, 3, 5]);
-  const rulesVersion = 26;
+  const rulesVersion = 27;
   const journeyMilestones = C.milestonesFor({adventure:true,rulesVersion});
   const resources = Object.freeze(['heal', 'spring', 'revive', 'wind', 'land', 'patience', 'greed', 'cross']);
   const goals = [3, 6, 10, 15, 21];
@@ -66,14 +66,16 @@ const Game = (() => {
   }
 
   const levels = Object.freeze(['casual', 'standard', 'expert']);
-  const aiVersion = 3;
+  const aiVersion = 4;
+  const tactical = s => s.aiVersion >= 4 && !s.demo && !s.intro &&
+    (!s.adventure || s.rulesVersion >= 27);
   // Saves before 1.4 lack this field. Keep the entire branch, including
   // undo and pending rewards, on its original economy.
   const current = s => s.adventure && s.rulesVersion >= 2;
-  function create(seed = Date.now(), level = 'standard') {
+  function create(seed = Date.now(), level = 'standard', opponent = aiVersion) {
     const s = {
       level: levels.includes(level) ? level : 'standard',
-      seed: seed >>> 0, rng: seed >>> 0, w: 7, h: 7, aiVersion,
+      seed: seed >>> 0, rng: seed >>> 0, w: 7, h: 7, aiVersion:opponent,
       board: Array(49).fill(null), bans: Array(49).fill(null),
       bag: [...Array(18).fill('normal'), 'gold', 'gold', 'anchor', 'anchor', 'lock', 'lock'],
       turn: 0, score: 0, clears: 0, lines: 0, borrow: [],
@@ -122,7 +124,7 @@ const Game = (() => {
   }
 
   function adventure(seed, starter = 'plain', version = rulesVersion) {
-    const s = create(seed, 'casual');
+    const s = version>=27 ? create(seed,'standard') : create(seed,'casual',3);
     if (!['gold', 'lock', 'anchor'].includes(starter)) starter = 'plain';
     if (starter !== 'plain') {
       // A permanent pivot is reusable. Grant only one extra anchor.
@@ -142,7 +144,7 @@ const Game = (() => {
   // Training puzzle after the fourteenth white move. All replies and scoring
   // use the regular engine. No rewards interrupt either two-move route.
   function demo() {
-    const s = create(15, 'casual');
+    const s = create(15, 'casual',3);
     Object.assign(s, {
       demo: true, turn: 14, score: 100, clears: 1, lines: 1,
       lastBlack: 39, lastWhite: 32, threat: 40,
@@ -367,12 +369,11 @@ const Game = (() => {
     expert:   {attack:[1, 7, 45, 300], defend:[0, 9, 75, 550]},
   };
 
-  // Keep the attack-first casual opening. After the first crossing, switch
-  // positional preferences while keeping the same cuts and forecast rules.
+  // In v4 the attacking rival uses its own positional play from move one.
   const rivals = ['attack', 'guard', 'steady'];
   const rival = s => s.adventure && s.rulesVersion >= 18 && !s.demo && !s.intro
     ? rivals[s.stage % rivals.length] : null;
-  const policy = s => s.stage > 0 ? rival(s) : null;
+  const policy = s => (s.stage > 0 || (tactical(s) && s.level === 'standard')) ? rival(s) : null;
   const pressure = [1, 11, 115, 520];
   // Steady white favors a clean four, but first prices the borrow it gives up.
   const cleanFour = [1, 7, 45, 400];
@@ -380,6 +381,7 @@ const Game = (() => {
 
   function patterns(s, level, forecastOnly, style) {
     const n = s.board.length;
+    const active = tactical(s);
     // A run predating v1.2 keeps its original policy, including after undo.
     const search = !forecastOnly && (level === 'expert' ||
       (level === 'standard' && s.aiVersion >= 2));
@@ -387,7 +389,10 @@ const Game = (() => {
     const score = new Int32Array(n), wins = new Int16Array(n), blocks = new Int16Array(n);
     const pairs = [], triples = [], seen = new Set();
     let {attack, defend} = styles[level];
+    if (active && level === 'casual') defend = [0,0,3,32];
     if (style === 'attack') attack = pressure;
+    // Punish open threes but give the player room to build a second line.
+    if (active && style === 'attack' && level === 'standard') defend = [0,1,6,70];
     if (style === 'steady' && level === 'standard') attack = cleanFour;
     if (style === 'guard') defend = intercept[level] ?? defend;
     const threats = [];
@@ -408,7 +413,7 @@ const Game = (() => {
         for (const i of gaps) {
           if (white === 4) wins[i]++;
           else score[i] += attack[white];
-          if (white === 3 && !forecastOnly && (level === 'expert' || (level === 'standard' && s.aiVersion === 3))) {
+          if (white === 3 && !forecastOnly && (level === 'expert' || (level === 'standard' && s.aiVersion >= 3))) {
             (threats[i] ??= new Set()).add(i === gaps[0] ? gaps[1] : gaps[0]);
           }
         }
@@ -416,7 +421,7 @@ const Game = (() => {
       if (!white && !noBlack && black) {
         if (black === 4) blocks[gaps[0]]++;
         else for (const i of gaps) score[i] += defend[black];
-        if (!forecastOnly && level !== 'casual' && black === 3) {
+        if (!forecastOnly && (level !== 'casual' || active) && black === 3) {
           const key = gaps[0] * n + gaps[1];
           if (!seen.has(key)) { seen.add(key); pairs.push(gaps); }
         } else if (search && black === 2) triples.push(gaps);
@@ -425,7 +430,15 @@ const Game = (() => {
     // For competing blocks, compare real lines through the gap. Overlapping
     // windows on a six count once. Never inspect black's hand or draw order.
     if (!forecastOnly && level !== 'casual' && !wins.some(Boolean)) {
-      for (let i = 0; i < n; i++) if (blocks[i]) blocks[i] = visibleGain(s, i);
+      for (let i = 0; i < n; i++) if (blocks[i]) {
+        blocks[i] = visibleGain(s,i);
+        // Compare public marks on competing finishes. Use an unmarked
+        // ordinary stone, never the player's hand or the next draw.
+        if (active && level==='expert' && s.trace) {
+          const {lines} = scan(s,i,false);
+          blocks[i] += A.preview({...s,bag:neutralBag},{i,lines,type:'normal'}).traceBonus;
+        }
+      }
       for (const [a,b] of pairs) {
         // A lock on one adjacent gap can make the other unblockable.
         if (sideBySide(s, a, b)) {
@@ -533,7 +546,7 @@ const Game = (() => {
       }
       // Include the companion line even if it was open before the
       // clear. Only a new route through a released point counts here.
-      if (before.aiVersion === 3 && black === 2 && gaps.length === 3) {
+      if (before.aiVersion >= 3 && black === 2 && gaps.length === 3) {
         for (const i of gaps) {
           if (removed.includes(i) || scan(before, i, false).lines.length) continue;
           const [a,b] = gaps.filter(j => j !== i);
@@ -573,7 +586,7 @@ const Game = (() => {
     // A counter that still needs a setup move is less certain than
     // one ready on the board. Never collect both from the same clear.
     // V3 gives a setup more weight because white is committed to W2.
-    return setup ? Math.max(risk, preparedCounter(s, after, removed) / (s.aiVersion === 3 ? 1.4 : 2)) : risk;
+    return setup ? Math.max(risk, preparedCounter(s, after, removed) / (s.aiVersion >= 3 ? 1.4 : 2)) : risk;
   }
 
   // If W1 makes a four, even the safest promised W2 clear might give
@@ -590,6 +603,8 @@ const Game = (() => {
     const level = levels.includes(s.level) ? s.level : 'casual';
     const expert = level === 'expert';
     const steady = style === 'steady';
+    const active = tactical(s);
+    const classic = active && !style;
     const p = patterns(s, level, forecastOnly, style);
     const {canWhite, score, wins, blocks, pairs} = p;
     const winning = wins.some(Boolean);
@@ -606,11 +621,12 @@ const Game = (() => {
     for (let i = 0; i < n; i++) {
       if (!canWhite[i] || (winning && !wins[i]) || (mustBlock && !blocks[i])) continue;
       let value = score[i];
-      if (level === 'casual') {
+      if (level === 'casual' && !active) {
         value += wins[i] * (1e7 + 2400) + blocks[i] * 1e5;
       } else if (winning) {
         value += wins[i]*10000 + (s.bans[i] === 'black' ? 50000 : 0);
-        value -= exposedPoints(s, i, (expert || steady) && forecastOnly && s.aiVersion >= 2)*1000;
+        value -= exposedPoints(s, i, (expert || steady) &&
+          forecastOnly && s.aiVersion >= 2)*1000;
       } else {
         degree.fill(0);
         let danger = 0, paths = 0;
@@ -626,10 +642,11 @@ const Game = (() => {
         const announced = p.threats[i];
         if (announced) {
           // Committing to a clear leaves one turn without defense. All
-          // standard players account for this. Steady white also checks
+          // standard players account for this. Steady and v4 classic players also check
           // borrow counters, at a lower weight than a full expert.
-          if (paths) value -= expert ? 6000 : 300;
-          if (expert || steady) {
+          if (paths) value -= expert ? 6000 : classic ? 750 : 300;
+          if (active && announced.size>1 && !paths) value += 100;
+          if (expert || steady || classic) {
             const weight = expert ? (steady ? 6 : 3) : 1;
             borrowPenalty = Math.min(20000, forecastRisk(s, i, announced) * weight);
           }
@@ -643,7 +660,10 @@ const Game = (() => {
           if (expert || risk === forcedFork) dangerLater += risk;
         }
         value -= Math.min(26000, dangerLater);
-        if (press && announced && !danger && dangerLater < forcedFork) value += 10000;
+        // Don't force a clear while conceding both a live three and a
+        // strong borrow. A normal expert prices a 200-point counter at 600.
+        const counter = active && paths && borrowPenalty >= 600;
+        if (press && announced && !danger && dangerLater < forcedFork && !counter) value += 10000;
         // Explain an avoided four only when the counter alone made the
         // difference. Do not sample the RNG to reconstruct an alternative.
         if (borrowPenalty) {

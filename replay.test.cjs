@@ -24,7 +24,8 @@ function finish(seed, starter, kind, direction, craft, skillIndex) {
     if (next.reward) {
       const skill = G.offers(next)[skillIndex];
       const target = kind === 'edge' ? direction : next.board.indexOf('normal');
-      next = G.upgrade(next,skill ?? kind,target) ?? G.upgrade(next,'gold') ?? G.upgrade(next,'edge','S');
+      next = next.clears===21 ? G.upgrade(next,'keep') :
+        G.upgrade(next,skill ?? kind,target) ?? G.upgrade(next,'gold') ?? G.upgrade(next,'edge','S');
     }
     states.push(next);
     assert.ok(states.length <= Replay.maxActions+1);
@@ -32,11 +33,25 @@ function finish(seed, starter, kind, direction, craft, skillIndex) {
   return copy(states);
 }
 
-test('a 24-turn replay recomputes the score and refuses fabricated results', () => {
-  const s = Replay.verify({...sample, peak:9999, clears:100, stage:9, score:200});
+test('a 24-turn v26 replay stays local and uses its original opponent', () => {
+  const s = Replay.verify({...sample, rulesVersion:26, peak:9999, clears:100, stage:9, score:200},26);
   assert.deepEqual([s.score,s.peak,s.turn,s.clears,s.level,s.over],[200,200,24,1,'casual','empty']);
-  assert.throws(() => Replay.verify({...sample,score:9999}));
-  assert.throws(() => Replay.verify({...sample,rulesVersion:24}),/Incompatible rules/);
+  assert.equal(s.aiVersion,3);
+  assert.throws(() => Replay.verify({...sample,score:9999},26),/Score mismatch/);
+  for (const rulesVersion of [24,25,26]) assert.throws(() => Replay.verify({...sample,rulesVersion}),/Incompatible rules/);
+});
+
+test('v27 derives the opponent on the server and rejects mixed-policy local checkpoints', () => {
+  const states=finish(24,'plain','edge','W',null,0);
+  const end=states.at(-1), moves=Replay.encode(states);
+  const entry={...sample,rulesVersion:27,moves,score:end.score,aiVersion:3,level:'casual'};
+  const actual=Replay.verify(entry);
+  assert.equal(actual.aiVersion,4);
+  assert.equal(actual.score,end.score);
+  assert.deepEqual(actual.board,end.board);
+  assert.throws(()=>Replay.verify({...entry,score:end.score+1}),/Score mismatch/);
+  states[1].aiVersion=3;
+  assert.throws(()=>Replay.encode(states),/Incompatible history/);
 });
 
 test('editing a saved run cannot lengthen or reset the ordinary hand count',()=>{
@@ -55,15 +70,20 @@ test('editing a saved run cannot lengthen or reset the ordinary hand count',()=>
 });
 
 test('replay rejects malformed openings, oversized payloads, illegal inputs, and unfinished games', () => {
+  const states=finish(sample.seed,sample.starter,'edge','W',null,0);
+  const complete=Replay.encode(states);
+  const reward=complete.match(/../g).findIndex(t=>Replay.isReward(parseInt(t,36)))*2;
+  assert(reward>0);
+  assert.equal(Replay.verify({...sample,moves:complete}).score,states.at(-1).score);
   for (const seed of [null,-1,1.5,2**32,'24',NaN,Infinity]) {
-    assert.throws(() => Replay.verify({...sample,seed}));
+    assert.throws(() => Replay.verify({...sample,moves:complete,seed}),/Invalid opening/);
   }
   for (const starter of [null,'normal','constructor','__proto__',[],{}]) {
-    assert.throws(() => Replay.verify({...sample,starter}));
+    assert.throws(() => Replay.verify({...sample,moves:complete,starter}),/Invalid opening/);
   }
   for (const moves of [null, {}, [], true, 123, '', '00'.repeat(Replay.maxActions+1), '0', '0\n',
-    sample.moves.slice(2), sample.moves.slice(0,-2), sample.moves + '00', 'zz', '00'.repeat(4),
-    sample.moves.toUpperCase(), sample.moves.slice(0,12) + sample.moves.slice(14),
+    complete.slice(2), complete.slice(0,-2), complete + '00', 'zz', '00'.repeat(4),
+    complete.toUpperCase(), complete.slice(0,reward) + complete.slice(reward+2),
     token(3*22), token(246), token(249), token(250), token(255)]) {
     assert.throws(() => Replay.verify({...sample,moves}),String(moves).slice(0,30));
   }

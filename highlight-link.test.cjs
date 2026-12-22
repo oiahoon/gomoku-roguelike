@@ -6,24 +6,46 @@ const {choose} = require('./scripts/balance.cjs');
 
 // Keep the marked stone until G4. The three apparent normals there have
 // two canonical actions, with different awakening results but equal scores.
-function first(slot=0,version=G.rulesVersion) {
+function first(slot=0,version=26) {
   const history=[G.adventure(1,'plain',version)];
   const gold=version>=25?0:1;
   for (const [i,k] of [[25,gold],[18,1],[24,1],[23,1],[26,2],[27,slot]])
     history.push(G.play(history.at(-1),i,k).state);
   return history;
 }
-test('the link selects the deal before placing the first stone, including saved v23–25 runs',()=>{
+test('saved v23–26 links select the original deal and opponent before the first stone',()=>{
   for(const [version,prefix] of [[23,'n'],[24,'o'],[25,'p'],[26,'q']]) {
     const history=first(0,version);
     const token=Link.encode(history,6);
     assert.equal(token,prefix+'.0.1.'+(version>=25?'231j211y2829':'241j211y2829'));
     const scene=Link.decode(token);
+    assert.equal(scene.before.aiVersion,3);
     assert.deepEqual(scene.before,history.at(-2));
     assert.deepEqual(scene.move.state,history.at(-1));
     history[3].rulesVersion=version===25?24:25;
     assert.equal(Link.encode(history,6),null);
   }
+});
+test('v27 restores its own opening replies and cannot reinterpret the old scoring line',()=>{
+  const history=[G.adventure(1)];
+  for(const [i,k] of [[25,0],[32,1],[31,1],[19,1],[33,2],[17,1],[30,1]]) {
+    history.push(G.play(history.at(-1),i,k).state);
+  }
+  assert.notEqual(history[1].replyAt,first()[1].replyAt);
+  assert.equal(Link.decode('r.0.1.231j211y2829'),null);
+  const before=history.at(-1);
+  const links=[0,1,2].map(slot=>{
+    const move=G.play(before,34,slot);
+    const shared=Link.encode([...history,move.state],move.state.turn);
+    assert.match(shared,/^r\.0\.1\./);
+    const replay=Link.decode(shared);
+    assert.deepEqual(replay.before,before);
+    assert.equal(!!replay.move.black.spiritHit,slot===0);
+    assert.deepEqual(replay.move.state,move.state);
+    return shared;
+  });
+  assert.notEqual(links[0],links[1]);
+  assert.equal(links[1],links[2]);
 });
 test('share preserves the played spirit slot, including its unmarked alternative',()=>{
   const marked=first(), plain=first(1);
@@ -50,7 +72,7 @@ test('only the prefix through the scoring placement is shared, without future ac
   const copy=structuredClone(history);
   assert.equal(Link.encode(history,6),original);
   assert.deepEqual(history,copy);
-  assert.equal(original.split('.').at(-1),R.encode(first()));
+  assert.equal(original.split('.').at(-1),R.encode(first(),26));
   const scene=Link.decode(original);
   assert.deepEqual(scene.move.state,s);
   assert.doesNotMatch(JSON.stringify(scene),/private-player|private-token|87543210/);
@@ -76,7 +98,10 @@ test('partial replay accepts daily and seeded adventures, prior choices, craftin
     }
     assert.equal(s.clears,3);
     const token=Link.encode(history,s.turn);
+    assert.match(token,/^r\./);
     const {before,move}=Link.decode(token);
+    assert.equal(before.rulesVersion,27);
+    assert.equal(before.aiVersion,4);
     assert.equal(before.starter,starter);
     assert.equal(before.seed,seed);
     assert.equal(before.score,history.at(-2).score);

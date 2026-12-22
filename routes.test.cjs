@@ -106,35 +106,33 @@ test('a rooted pivot contributes once per scoring turn, before multipliers, and 
 });
 
 test('leaderboard replays the no-target pivot choice and rejects invented targets',()=>{
-  for (let seed = 1; seed <= 40; seed++) {
-    const history = [G.adventure(seed)];
-    let prepared=false;
-    while (!history.at(-1).over) {
-      const s=history.at(-1);
-      const {i,slot}=choose(G,s);
-      let t=G.play(s,i,slot).state;
-      if (t.reward) {
-        if (t.clears===4) {
-          t=G.upgrade(t,'temp');
-          if (!t) break;
-          prepared=true;
-        } else {
-          t=G.upgrade(t,G.offers(t)[0] || 'gold') ?? G.upgrade(t,'edge','N');
-        }
+  // At clear four this opening can only convert a stone in reserve.
+  const seed = 44;
+  const history = [G.adventure(seed)];
+  let prepared=false;
+  while (!history.at(-1).over) {
+    const s=history.at(-1);
+    const {i,slot}=choose(G,s);
+    let t=G.play(s,i,slot).state;
+    if (t.reward) {
+      if (t.clears===4) {
+        t=G.upgrade(t,'temp');
+        assert(t, 'no normal stone remains on the board at the fourth clear');
+        prepared=true;
+      } else {
+        t=G.upgrade(t,G.offers(t)[0] || 'gold') ?? G.upgrade(t,'edge','N');
       }
-      history.push(t);
-      assert(history.length < Replay.maxActions);
     }
-    if (!prepared) continue;
-    const moves=Replay.encode(history);
-    const input={seed,starter:'plain',moves,score:history.at(-1).score};
-    assert.deepEqual(Replay.verify(input), history.at(-1));
-    const actions = moves.match(/../g);
-    const index = actions.indexOf((254+81).toString(36));
-    assert(index>=0);
-    actions[index]=(254+80).toString(36);
-    assert.throws(()=>Replay.verify({...input,moves:actions.join('')}),/Illegal action/);
-    return;
+    history.push(t);
+    assert(history.length < Replay.maxActions);
   }
-  assert.fail('No empty-board pivot test case was reached');
+  assert(prepared);
+  const moves=Replay.encode(history);
+  const input={seed,starter:'plain',moves,score:history.at(-1).score};
+  assert.deepEqual(Replay.verify(input), history.at(-1));
+  const actions = moves.match(/../g);
+  const index = actions.indexOf((254+81).toString(36));
+  assert(index>=0);
+  actions[index]=(254+80).toString(36);
+  assert.throws(()=>Replay.verify({...input,moves:actions.join('')}),/Illegal action/);
 });

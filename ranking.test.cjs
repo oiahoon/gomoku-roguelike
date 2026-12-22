@@ -14,10 +14,8 @@ const origin = 'https://oiahoon.github.io';
 const token = '01'.repeat(32);
 const hash = value => createHash('sha256').update(value).digest('hex');
 const player = hash('yijing.player.'+token);
-const journey = {op:'submit',board:'journey',token,name:'测试_棋手9',seed:24,rulesVersion:26,
-  starter:'plain',moves:'1f1i202l0u096u000306090f0i0l0o0r0u101316191c1l1o1r',score:200};
-const daily = {...journey,board:'2026-12-17',seed:20261217,
-  moves:'202o231x261u6u000306090f0i0l0o0u0x101316191o1r1u1x'};
+const {input:journey,...played}=currentRun(24);
+const {input:daily,...playedDaily}=currentRun(20261217,'2026-12-17');
 const midnight = Date.parse('2026-12-16T16:00:00Z');
 
 // Run the local player and compare the complete result to the edge bundle.
@@ -32,7 +30,9 @@ function currentRun(seed,board='journey') {
     states.push(next.reward?upgrade(next,true):next);
   }
   const {score,turn,clears,bestStreak:streak}=states.at(-1);
-  return {input:{...journey,seed,board,score,moves:R.encode(states)},score,turn,clears,streak};
+  const input={op:'submit',token,name:'测试_棋手9',starter:start.starter,rulesVersion:start.rulesVersion,
+    seed,board,score,moves:R.encode(states)};
+  return {input,score,turn,clears,streak};
 }
 
 function fixture({now=midnight,limit=0,unavailable=false,legacy=false,rankResult}={}) {
@@ -135,15 +135,16 @@ test('reading a leaderboard uses a hashed guest ID, without a write or a quota c
 
 test('verified submissions derive score, turns and clears from game inputs, without persisting raw guest data', async () => {
   const {request,calls} = fixture();
-  const res = await request({...journey,turn:1,clears:999,streak:999,p:'someone else',withdraw:true});
+  const res = await request({...journey,turn:1,clears:999,streak:999,p:'someone else',withdraw:true,
+    aiVersion:3,level:'casual'});
   assert.equal(res.status,200);
-  assert.equal(res.body.mine.score,200);
+  assert.equal(res.body.mine.score,played.score);
   assert.equal(res.body.mine.rank,1);
   assert.equal(res.body.today.board,'day:2026-12-17');
   assert.equal(res.body.today.count,1);
   assert.equal(res.body.today.previousRank,null);
-  assert.equal(res.body.today.mine.score,200);
-  const entry = {name:journey.name,score:200,turn:24,clears:1,streak:1,seed:24,starter:'plain'};
+  assert.equal(res.body.today.mine.score,played.score);
+  const entry = {name:journey.name,...played,seed:24,starter:'plain'};
   assert.deepEqual(calls.map(c=>c.args),[
     {k:hash('network.2026-12-17.192.0.2.1'),ceiling:30},
     {k:player,ceiling:10},
@@ -153,7 +154,7 @@ test('verified submissions derive score, turns and clears from game inputs, with
     assert.equal(JSON.stringify(calls).includes(privateValue),false);
 });
 
-test('the client posts the new deal and refuses old saves even when the same actions still score identically',async()=>{
+test('the client posts the current opponent and refuses full histories from earlier releases',async()=>{
   const {request}=fixture(),sent=[];
   const client=vm.runInNewContext(require('node:fs').readFileSync(require.resolve('./rank.js'),'utf8')+'\nRank',{
     Replay:R,AbortController,setTimeout,clearTimeout,localStorage:{getItem:()=>token},
@@ -166,19 +167,22 @@ test('the client posts the new deal and refuses old saves even when the same act
   });
   function history(version) {
     const states=[G.adventure(journey.seed,journey.starter,version)];
-    for(const t of journey.moves.match(/../g)) {
+    const moves=version<27?'1f1i202l0u096u000306090f0i0l0o0r0u101316191c1l1o1r':journey.moves;
+    for(const t of moves.match(/../g)) {
       const code=parseInt(t,36),next=R.step(states.at(-1),code);
+      assert(next);
       if(R.isReward(code)) states.pop();
       states.push(next);
     }
-    assert.equal(states.at(-1).score,journey.score);
+    assert.equal(states.at(-1).score,version<27?200:journey.score);
     assert(states.at(-1).over);
     return states;
   }
   assert.throws(()=>client.submit(history(24),journey.name),/^Error: history$/);
   assert.throws(()=>client.submit(history(25),journey.name),/^Error: history$/);
+  assert.throws(()=>client.submit(history(26),journey.name),/^Error: history$/);
   assert.equal(sent.length,0);
-  const result=await client.submit(history(26),journey.name);
+  const result=await client.submit(history(27),journey.name);
   assert.equal(result.mine.score,journey.score);
   assert.deepEqual(sent,[journey]);
 });
@@ -189,7 +193,7 @@ test('daily boards switch at UTC+8 midnight and accept only the matching plain o
   const res = await request(daily);
   assert.equal(res.status,200);
   assert.deepEqual(calls.at(-1).args,{b:daily.board,p:player,withdraw:false,
-    entry:{name:daily.name,score:200,turn:24,clears:1,streak:1,seed:20261217,starter:'plain'}});
+    entry:{name:daily.name,...playedDaily,seed:20261217,starter:'plain'}});
   for (const bad of [{...daily,seed:24},{...daily,starter:'gold'},{...daily,board:'2026-12-16'}]) {
     const result = await request(bad);
     assert.equal(result.status,400);
@@ -240,8 +244,8 @@ test('both date namespaces reject invalid or future dates before making an RPC',
 test('one verified adventure submission can improve today while keeping a stronger all-time result',async()=>{
   const mine={rank:2,name:'棋手',baseName:'棋手',score:2400,turn:40,player,seed:98,starter:'gold',clears:6,streak:2};
   const ahead={rank:1,name:'棋客',score:2800,turn:39,player:'hidden'};
-  const first={rank:1,score:journey.score,name:journey.name,baseName:journey.name,turn:24,player,
-    seed:journey.seed,starter:journey.starter,clears:1,streak:1};
+  const first={rank:1,...played,name:journey.name,baseName:journey.name,player,
+    seed:journey.seed,starter:journey.starter};
   const rankResult={board:'journey',leaders:[ahead,mine],mine,count:34,previousRank:2,
     changed:false,ahead,token,player,
     today:{board:'day:2026-12-17',leaders:[first],mine:first,
@@ -251,7 +255,7 @@ test('one verified adventure submission can improve today while keeping a strong
   assert.equal(status,200);
   assert.equal(calls.filter(c=>c.url.endsWith('/yijing_rank_v2')).length,1);
   assert.equal(calls.at(-1).args.b,'journey');
-  assert.equal(calls.at(-1).args.entry.score,200);
+  assert.equal(calls.at(-1).args.entry.score,played.score);
   assert.deepEqual(body.ahead,{rank:1,score:2800,turn:39});
   assert.equal(body.previousRank,2);
   assert.equal(body.mine.score,2400);
@@ -259,12 +263,12 @@ test('one verified adventure submission can improve today while keeping a strong
   assert.equal(body.changed,false);
   assert.equal(body.today.board,'day:2026-12-17');
   assert.equal(body.today.changed,true);
-  assert.equal(body.today.mine.score,200);
+  assert.equal(body.today.mine.score,played.score);
   assert.equal(body.today.mine.baseName,journey.name);
   assert.equal(body.today.mine.seed,journey.seed);
   assert.equal(body.today.mine.starter,journey.starter);
-  assert.equal(body.today.mine.clears,1);
-  assert.equal(body.today.mine.streak,1);
+  assert.equal(body.today.mine.clears,played.clears);
+  assert.equal(body.today.mine.streak,played.streak);
   assert.equal(body.today.previousRank,null);
   for(const value of [player,token,'hidden','2026-01-01']) {
     assert(!JSON.stringify(body).includes(value));
@@ -299,8 +303,8 @@ test('unsupported nicknames, unfinished runs and forged scores cannot reach the 
   const {request,calls} = fixture();
   for (const name of ['','字'.repeat(13),'<p>','Joey#4827'])
     assert.equal((await request({...journey,name})).status,400);
-  for (const bad of [{score:0},{score:'200'},{score:201},{seed:-1},{starter:'custom'},
-    {rulesVersion:undefined},{rulesVersion:24},{rulesVersion:25},{rulesVersion:27},{rulesVersion:'26'},
+  for (const bad of [{score:0},{score:String(journey.score)},{score:journey.score+1},{seed:-1},{starter:'custom'},
+    {rulesVersion:undefined},{rulesVersion:24},{rulesVersion:25},{rulesVersion:26},{rulesVersion:28},{rulesVersion:'27'},
     {moves:journey.moves.slice(0,-2)},{moves:'zz'},{moves:'00'.repeat(401)}]) {
     const result = await request({...journey,...bad});
     assert.equal(result.status,422);
