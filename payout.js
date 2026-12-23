@@ -56,7 +56,9 @@ const Payout = (() => {
     out.push(...boons(b));
     const hit=school(b);
     if (hit) out.push(hit);
-    if(b.relayBonus===250) add('relay','传势',250,b.i);
+    if(b.tideBonus===180) out.push({tag:'school',school:'tide',level:2,label:'逐浪初潮',value:180,i:b.i});
+    if(b.relayBonus===400) add('relay','强化传势',400,b.i);
+    else if(b.relayBonus===250) add('relay','传势',250,b.i);
     return out;
   }
   const names = {

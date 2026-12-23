@@ -7,7 +7,7 @@ const HighlightLink = (() => {
   const F = typeof Festival !== 'undefined' ? Festival : require('./festival.js');
   const starters = ['plain','gold','lock','anchor'];
   // Replay older deals, opponents, refunds and line restrictions as played.
-  const versions = new Map([23,24,25,26,27,28,29,G.rulesVersion].map(v=>[v.toString(36),v]));
+  const versions = new Map([23,24,25,26,27,28,29,30,G.rulesVersion].map(v=>[v.toString(36),v]));
   function encode(history,turn) {
     if (!Array.isArray(history) || !Number.isInteger(turn) || turn<1 || turn>R.maxTurns) return null;
     try {

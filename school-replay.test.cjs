@@ -106,7 +106,7 @@ test('v1.27 directed picks keep their tokens even if the skill was also offered'
 });
 
 test('complete games survive JSON saves, old links and level two and three scoring replays',()=>{
-  assert.equal(G.rulesVersion,30);
+  assert.equal(G.rulesVersion,31);
   for(const input of [journey,daily,legacy]) {
     const states=copy(history(input));
     assert.equal(R.encode(states,24),input.moves);

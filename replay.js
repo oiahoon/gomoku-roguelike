@@ -116,7 +116,7 @@ const Replay = (() => {
   // Two ordinary stones can differ by spirit identity. Validate the
   // complete state so choosing the wrong slot cannot silently change a replay.
   const layers = ['trace','echoes','spirit','omen','greedStage','heldAt','relayLeft','relays',
-    'goldGift','secondTrace','spentWood','pendingLock','wave','recast','refreshed','lineRun'];
+    'goldGift','secondTrace','spentWood','pendingLock','wave','strongRelay','tideReady','tidePaid','recast','refreshed','lineRun'];
   function matches(s, saved) {
     return s && saved?.adventure && JSON.stringify(s.path)===JSON.stringify(saved.path) &&
       (s.ordinaryHands??0)===(saved.ordinaryHands??0) &&

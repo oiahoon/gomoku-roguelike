@@ -1,8 +1,9 @@
 // Newest first. Version links, the dialog and cache-key checks share this entry.
 const Updates = (() => {
   'use strict';
-  const version = '1.41.0';
+  const version = '1.42.0';
   const past = [
+    ['1.41.0','永恒棋 · 多路回锋','登峰、问月赠永恒棋。登峰后，换向穿过金痕上的永恒棋可精准回锋。'],
     ['1.40.0','势尽 · 换线再起','白棋封不住的同一条线，连收三次后暂时势尽。换线连五后恢复。'],
     ['1.39.0','生生不息','首次回收多 1 颗。落子前余子不超过 8 颗时，每次回收都多 1 颗。'],
     ['1.38.0','白棋新招','山海行和每日同盘从标准难度起步，白棋会拆活三、抢交叉点，高手更提防借位反击。'],
@@ -52,9 +53,9 @@ const Updates = (() => {
     const history=past.map(([v,title,detail])=>
       '<div><b>v'+v+'　'+title+'</b><p>'+detail+'</p></div>').join('');
     return '<section class="release"><div class="release-head"><b>v'+version+'</b>当前版本</div>'+
-      '<h3>永恒棋 · 多路回锋</h3><p>登峰、问月各赠一颗永恒棋，每局最多四颗。长青登峰就能集齐。</p></section>'+
-      '<div class="changes"><p><strong>精准回锋</strong>　登峰后，换向连五穿过上次金痕上的永恒棋，也能精准回锋。</p>'+
-      '<p><strong>换条线</strong>　同一排四子左右换头仍算同路。换线连五后恢复。一手多线仍然可以直接收下。</p>'+
+      '<h3>回锋传势</h3><p>星罗、镇岳大成后，回锋能点亮传势，下次连五 +400。领取当手不会再点亮。</p></section>'+
+      '<div class="changes"><p><strong>逐浪初潮</strong>　逐浪成型还没发动？白棋连五后，下次连五可反击一次，额外 +180。</p>'+
+      '<p><strong>云海</strong>　无尽第 28 次连五提前补 1 颗。第 30 次见云海，第 35 次再补 2 颗。</p>'+
       '<p><strong>续局</strong>　新开山海行或每日同盘生效。旧局沿用原规则。</p></div>'+
       '<details class="past"><summary>往期更新</summary>'+history+'</details>';
   }

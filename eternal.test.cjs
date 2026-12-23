@@ -64,9 +64,9 @@ test('only the latest trace gets an eternal precise hit after reaching the summi
 
 test('four-anchor game replays three alternating bursts and verifies its final score',()=>{
   const input={"seed":510756,"starter":"anchor","board":"journey","rulesVersion":30,"score":10726,"moves":"1x1c1f0x0r100u0o6u1k6s1o1l6x232o3b3v6u1f2r1l2l1c197x392o201u27ib201u2639126w1l031r1u1k1r183i30103o3o101n3c3v2r1f1c290x3nib2r25430u103c333u110v0y2s11312g3m19"};
-  assert.equal(R.verify(input).score,10726);
-  assert.throws(()=>R.verify({...input,score:10727}));
-  let s=G.adventure(input.seed,input.starter);
+  assert.equal(R.verify(input,30).score,10726);
+  assert.throws(()=>R.verify({...input,score:10727},30));
+  let s=G.adventure(input.seed,input.starter,30);
   const history=[s];
   for(const action of input.moves.match(/../g)){
     const code=parseInt(action,36);
@@ -74,7 +74,7 @@ test('four-anchor game replays three alternating bursts and verifies its final s
     if(R.isReward(code))history.pop();
     history.push(s);
   }
-  assert.equal(R.encode(JSON.parse(JSON.stringify(history))),input.moves);
+  assert.equal(R.encode(JSON.parse(JSON.stringify(history)),30),input.moves);
   for(const [turn,points] of [[57,1210],[59,1785],[61,1620]]){
     const {move}=Link.decode(Link.encode(history,turn));
     assert.equal(move.black.points,points);

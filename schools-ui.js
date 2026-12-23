@@ -26,7 +26,7 @@ const SchoolUI=(()=>{
   };
   function mastery(id,s) {
     if(!Object.hasOwn(powers,id)) return '';
-    return powers[id]+(id==='gold' && !s?.goldGift?'，首次补两金两普':'');
+    return powers[id]+(s?.rulesVersion>=31 && (id==='star'||id==='guard')?'，回锋可点亮传势 +400':'')+(id==='gold' && !s?.goldGift?'，首次补两金两普':'');
   }
   // Ordinary picks always take priority. Even a skill shared by two
   // schools gets a single button. The engine decides if a major is needed.

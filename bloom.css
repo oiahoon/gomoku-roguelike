@@ -263,3 +263,15 @@
 .bloom-orb.eternal{background:#fff1bd;box-shadow:0 0 6px #ffdc92,0 0 12px #c78bff}
 .bloom-seal.eternal{color:#e3adff;border-radius:50%;box-shadow:0 0 12px #bf7aff}
 .bloom-seal.eternal:after{border-color:#ffe395;border-radius:50%}
+
+/* One existing beat, no added pause between the trace and the next move. */
+.bloom-seal.cascade{color:#fff3a3;box-shadow:0 0 10px #ffb452,inset 0 0 9px #ffcc6f}
+.bloom-seal.cascade:after{border-color:#8fffea;border-radius:50%}
+#relay.charged{color:#ffdf87;text-shadow:0 0 8px #ffa43f88;font-weight:700}
+#relay.surge{color:#9af5ee}
+#landscape.cloud-sea:after{content:"";position:absolute;inset:0 -10%;background:radial-gradient(ellipse 55% 9% at 27% 19%,#ffda9780,transparent),radial-gradient(ellipse 60% 12% at 72% 68%,#94ede957,transparent);pointer-events:none}
+#runSummary.cloud-mark strong{color:#ffe6a0;text-shadow:0 0 8px #ffb55688}
+@media(prefers-reduced-motion:no-preference){
+  #landscape.cloud-sea:after{animation:clouds-arrive 1.5s ease-out}
+  @keyframes clouds-arrive{from{opacity:0;transform:translateX(-8%)}45%{opacity:1;transform:translateX(4%)}to{transform:none}}
+}

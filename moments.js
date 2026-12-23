@@ -134,7 +134,7 @@ const Moments = (() => {
       ({peak:b.points>=2000?'天元':'一手千钧',rescue:'绝境续局',cross:['','','双线齐发','三线齐发','四线齐发'][b.lines.length],
       borrow:b.wave?'逐浪反击':'借位反击',streak:b.streak+' 连击'})[tone] || gifts[0]?.label ||
       trace || (b.traceHit ? b.traceHit.precise?'精准回锋':'回锋' : b.duetBonus ? '棋诀合鸣' : b.spiritHit?.awake ? '灵棋觉醒' : '五子连珠');
-    const marks=[...names,b.relayBonus===250 && '传势 +250',
+    const marks=[...names,b.relayBonus && '传势 +'+b.relayBonus,b.tideBonus && '逐浪初潮 +180',
       b.traceBonus && (trace||'回锋')+' +'+b.traceBonus,b.duetBonus && '合鸣 +'+b.duetBonus,
       b.spiritBonus && '灵棋 +'+b.spiritBonus,b.omenBonus && '异象 +'+b.omenBonus,b.linkBonus && '联动 +'+b.linkBonus, b.pivotBonus && '生根 +'+b.pivotBonus,
       rescued && tone!=='rescue' && '末子续局',cross && tone!=='cross' && b.lines.length+' 线齐发',

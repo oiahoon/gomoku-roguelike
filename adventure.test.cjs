@@ -63,7 +63,7 @@ test('starters share a seeded board and trade ordinary stones for one extra anch
 
 test('stages count scoring turns, increase white difficulty and continue beyond the fifth goal', () => {
   const stages = [3, 6, 10, 15, 21, 23, 26, 35, 42];
-  const grants = [3, 4, 4, 4, 4, 4, 4, 3, 2];
+  const grants = [3, 4, 4, 4, 4, 4, 4, 2, 2];
   for (let n = 1; n <= 42; n++) {
     const s = setup([], n - 1);
     const goal = stages[s.stage];
@@ -78,14 +78,14 @@ test('stages count scoring turns, increase white difficulty and continue beyond 
     assert.equal(u.event.stage, n === goal ? grant : 0);
     const loss = n > 28 ? 3 : n > 21 ? 2 : n > 15 ? 1 : 0;
     assert.equal(G.decay(s), loss);
-    assert.equal(u.bag.length, 24 - 1 + 3 - loss + u.event.stage + Number(n===10 || n===15));
+    assert.equal(u.bag.length, 24 - 1 + 3 - loss + u.event.stage + Number(n===28) + Number(n===10 || n===15));
     assert.equal(u.w + u.h, n === 6 || n === 10 ? 15 : 14);
   }
   assert.equal(G.supply(setup([], 200)), 1);
 });
 
 test('the new supply cap changes only new journey stock, not existing draws or endless rewards', () => {
-  assert.equal(G.adventure(1).rulesVersion, 30);
+  assert.equal(G.adventure(1).rulesVersion, 31);
   for (const [clear, legacy] of [[10,5],[15,6],[21,7],[28,6]]) {
     const s = setup([], clear - 1);
     if(clear===28) Object.assign(s,{rulesVersion:23,stage:5});

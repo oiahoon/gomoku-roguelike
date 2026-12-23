@@ -93,10 +93,13 @@
   function summaryUI(s) {
     const stage = s.drill ? Moments.drills[s.drill].name : s.adventure ? Campaign.stage(s.stage) : levelName(s);
     const detail = s.over ? '查看本局' : s.demo ? '切换试炼' :
-      s.adventure ? '再连五 '+(Game.target(s)-s.clears)+' 次补 '+Game.supply(s)+' 颗' :
+      s.adventure ? '再连五 '+(Game.nextGift(s)-s.clears)+' 次补 '+Game.giftSize(s)+' 颗' :
       '第 '+(s.turn+1)+' 手 · 连五 '+s.clears+' 次';
-    $('runSummary').innerHTML='<strong>'+stage+'<i class="inspect"></i></strong><span>'+detail+'</span>';
-    $('runSummary').setAttribute('aria-label',stage+'，'+detail+'，'+(s.demo?'选择试炼':'查看本局详情'));
+    const clouds=Game.cascade(s) && s.clears>=30;
+    $('landscape').classList.toggle('cloud-sea',!!clouds);
+    $('runSummary').classList.toggle('cloud-mark',!!clouds);
+    $('runSummary').innerHTML='<strong>'+stage+(clouds?' · 云海':'')+'<i class="inspect"></i></strong><span>'+detail+'</span>';
+    $('runSummary').setAttribute('aria-label',stage+(clouds?' · 云海':'')+'，'+detail+'，'+(s.demo?'选择试炼':'查看本局详情'));
     $('score').classList.toggle('long-score',s.score>=1000000);
     $('score').parentElement.dataset.goal=s.goal?'目标 '+fmt(s.goal):'';
   }
@@ -110,7 +113,7 @@
     const keys = Array.from($('legend').children).filter(el=>!el.hidden).map(el=>
       '<span>'+el.firstElementChild.outerHTML+tips[el.dataset.key]+'</span>').join('');
     const facts=[
-      s.adventure && '下次补给在第 '+Game.target(s)+' 次连五，补 '+Game.supply(s)+' 颗。',
+      s.adventure && '下次补给在第 '+Game.nextGift(s)+' 次连五，补 '+Game.giftSize(s)+' 颗。',
       s.adventure && Game.decay(s) && '本境每次回收减少 '+Game.decay(s)+' 颗。',
       s.goal && $('duel').textContent, $('signs').textContent,
       s.adventure && !s.goal && tables.get(rankBoard())?.count && labelOf(rankBoard())+' · '+outlook(rankBoard(),true),
@@ -161,14 +164,14 @@
       $('stageDifficulty').textContent='';
       return;
     }
-    const target = Game.target(s);
-    const previous = s.stage ? Game.target({...s,stage:s.stage-1}) : 0;
+    const target = Game.nextGift(s);
+    const previous = Game.cascade(s) && s.stage===7 && s.clears>=28 ? 28 : s.stage ? Game.target({...s,stage:s.stage-1}) : 0;
     const fraction = Math.max(0,Math.min(1,(s.clears-previous)/(target-previous)));
     const decay = Game.decay(s);
     $('route').innerHTML = `<span class="summit">${icon('mountain')}${Campaign.stage(s.stage)}</span>
       <span class="progress"><span style="width:${100*fraction}%"></span></span>
-      <span class="pace">${Game.routes(s)&&s.stage>=5?'再连五 '+(target-s.clears)+' 次':s.clears+'/'+target} · 补 ${Game.supply(s)} 颗</span><i class="inspect"></i>`;
-    $('route').setAttribute('aria-label',`${Campaign.stage(s.stage)}，连五 ${s.clears} / ${target} 次，补给 ${Game.supply(s)} 颗，查看历程`);
+      <span class="pace">${Game.routes(s)&&s.stage>=5?'再连五 '+(target-s.clears)+' 次':s.clears+'/'+target} · 补 ${Game.giftSize(s)} 颗</span><i class="inspect"></i>`;
+    $('route').setAttribute('aria-label',`${Campaign.stage(s.stage)}，连五 ${s.clears} / ${target} 次，补给 ${Game.giftSize(s)} 颗，查看历程`);
     const style=rivalName(s);
     $('stageDifficulty').title=style?'白棋 · '+style+'　'+rivals[Game.rival(s)][1]:'';
     $('stageDifficulty').textContent=(legacyRun()?'旧版':style || '白棋')+' · '+levels[s.level][0]+(decay?'　回收 −'+decay:'');
@@ -268,31 +271,33 @@
   function nextGoal() {
     const n = s.clears+1;
     const piece = Game.infusion(s,n);
-    if (piece) return '下次连五'+(Game.target(s)===n?'补 '+Game.supply(s)+' 颗，':'')+'可将一颗普通棋转为'+names[piece]+'。';
-    if (n === Game.target(s)) return `再连五 1 次，补 ${Game.supply(s)} 颗${n===6 || n===10?'并自动扩盘':''}。`;
+    if (n===28 && Game.cascade(s)) return '再连五 1 次，提前补 1 颗。';
+    if (piece) return '下次连五'+(Game.nextGift(s)===n?'补 '+Game.giftSize(s)+' 颗，':'')+'可将一颗普通棋转为'+names[piece]+'。';
+    if (n === Game.nextGift(s)) return `再连五 1 次，补 ${Game.giftSize(s)} 颗${n===6 || n===10?'并自动扩盘':''}。`;
     if (Game.milestonesFor(s).includes(n)) return '下次连五可领悟棋诀，试试续航路线。';
     if (n===2 || n===4) return '下次连五可改造棋子或扩张棋盘。';
     if (own('patience') && s.dry>=6) return '厚积薄发已就绪，下一次连五额外补给。';
     if (own('storm') && s.bag.length<=8) return '破釜已生效，连五得分翻倍。';
+    if(Game.cascade(s) && s.stage===7 && s.clears<30) return s.clears<28?'再连五 2 次，提前补 1 颗。':'再连五 '+(30-s.clears)+' 次，见云海。';
     return `再连五 ${Game.target(s)-s.clears} 次，进入${Campaign.stage(s.stage+1)}。`;
   }
   function displayBonus(state) {
     const e = state.event;
-    return [e?.stage && state.omen && Omens.names[state.omen.kind]+' · 6 手',e?.stage && '过境 +'+Number(e.stage)+' 颗',e?.anchor && '永恒棋 +1',e?.land && '开源 +'+Number(e.land)+' 颗',
+    return [e?.advance && '余势未尽 +1 颗',e?.stage && state.omen && Omens.names[state.omen.kind]+' · 6 手',e?.stage && '过境 +'+Number(e.stage)+' 颗',e?.anchor && '永恒棋 +1',e?.land && '开源 +'+Number(e.land)+' 颗',
       infusionName(state) && '转为'+infusionName(state),e?.revive && '绝处逢生 +'+Number(e.revive)+' 颗',e?.edge && `扩盘 ${state.w}×${state.h}`].filter(Boolean).join(' · ');
   }
   async function celebrate(state, beforeExpand, manual=false) {
     const e=state.event;
-    if ((!e?.stage && !e?.revive && !manual) || typeof Realms==='undefined') return;
+    if ((!e?.stage && !e?.advance && !e?.revive && !manual) || typeof Realms==='undefined') return;
     const from=beforeExpand || s;
     const info=Realms.plan(from,state,manual);
-    const name=manual ? info.edgeText : e.stage ? '进入'+Campaign.stage(state.stage) : '绝处逢生';
+    const name=manual ? info.edgeText : e.advance ? '余势未尽' : e.stage ? '进入'+Campaign.stage(state.stage) : '绝处逢生';
     const title=name+(info.count?' · 补给 '+info.count+' 颗':'');
     const omen=state.omen && Omens.names[state.omen.kind]+' · 6 手';
-    const detail=e.anchor && !manual ? '获永恒棋 · 放在交点可精准回锋' : manual ? (e.prepared==='lock'?'一颗普通棋转为封锁棋。':'新边可接长原有棋形。') : info.edgeText || (info.last?'末子连五 · 星河初开':omen ||
+    const detail=e.advance ? '再连五 2 次，见云海' : e.anchor && !manual ? '获永恒棋 · 放在交点可精准回锋' : manual ? (e.prepared==='lock'?'一颗普通棋转为封锁棋。':'新边可接长原有棋形。') : info.edgeText || (info.last?'末子连五 · 星河初开':omen ||
       (infusionName(state)?'普通棋转为'+infusionName(state):'余子 '+state.bag.length+' 颗'));
     const cue=lineNotice(state);
-    if(!manual) lastNotice=[title,cue || (e.anchor ? detail : omen || detail),'mountain',!!cue];
+    if(!manual) lastNotice=[title,cue || (e.anchor || e.advance ? detail : omen || detail),'mountain',!!cue || !!e.advance];
     phase(title,detail,manual?'expand':'mountain');
     if(e.stage && !manual) {
       syncStageMusic(state);
@@ -329,6 +334,7 @@
       cards.push([(t.empowered?'星落回锋':'回锋')+' · '+duration,'换方向连五穿过金痕 +'+factor*Math.min(300,Math.floor(t.points/2))+
         ' 分。收尾正落在交点改为 +'+factor*Math.min(500,t.points)+' 分。']);
     }
+    if(Game.tideReady(s)) cards.push(['逐浪初潮','下次连五可反击 +180，借位成功则正常发动绝学。']);
     if(s.wave) cards.push(['逐浪已就绪','下次连五可触发逐浪和回春联动。借位倍率仍须落在白棋腾出的点。']);
     if(s.pendingLock) cards.push(['镇岳已就绪','下次连五至少二连。']);
     if(o) cards.push([Omens.names[o.kind]+' · 还剩 '+o.left+' 手',Omens.describe(o)+
@@ -442,7 +448,7 @@
     const highlights=[
       p.goldFactor===3 && '双金 ×3',p.greedFactor===4 && '贪狼 ×4',
       p.traceHit?.anchor && '永恒回锋 +'+p.traceBonus,!p.traceHit?.anchor && p.secondHit && p.traceHit && '双痕 +'+p.traceBonus,p.starfall && '星落回锋',
-      p.relayBonus && '传势 +250',p.gold && p.goldFactor!==3 && '翻倍棋',p.borrowFactor>1 && '借位 ×'+p.borrowFactor,
+      p.tideBonus && '逐浪初潮 +180',p.relayBonus && '传势 +'+p.relayBonus,p.gold && p.goldFactor!==3 && '翻倍棋',p.borrowFactor>1 && '借位 ×'+p.borrowFactor,
       p.healGain!=null && creditedSkill('heal',p),school?.label,p.lines.length>1 && p.lines.length+' 线',
       p.effects.includes('storm') && '破釜',p.effects.includes('greed') && p.greedFactor!==4 && '贪狼',
       p.tiles.gold>0 && '金脉',p.effects.includes('echo') && '留子',p.streakBonus && p.streak+' 连击'
@@ -894,6 +900,9 @@
       return phase((chain>1?'连续阻断 ×'+chain:'成功阻断')+' · 再落一子','白棋停一手。下一颗照常消耗余子。','spark');
     }
     if (s.reply==='blocked') return phase('白棋无处可下','本手跳过白棋，轮到你落子。','hint');
+    if (Game.tideReady(s) && !lastNotice?.[3]) return phase('逐浪初潮 · 下次连五 +180','借位成功时改为发动绝学。','spark');
+    if (s.strongRelay && !lastNotice && !Game.lineStatus(s)?.closed)
+      return phase('回锋已蓄势','下次连五 +400','spark',false,true);
     if (s.borrow.length && !lastNotice) return phase('白棋已清线',coach ?
       (holes.length ? '新空位暂不能连五，可以继续布局。' : '新空位都禁黑，试试其他方向。') :
       '在新空位连五并连上上一手，可获借位加倍。','hint');
@@ -1118,8 +1127,11 @@
     button.setAttribute('aria-pressed',String(!!ready && !s.holdGreed));
     button.textContent=!ready?'贪狼 · 已使用':s.holdGreed?'贪狼 · 已保留':'贪狼 ×'+greedRate()+' · 少返 1';
     button.title=!ready?'过境后恢复':s.holdGreed?'点击开启贪狼':'点击保留，这次连五不发动';
-    relay.hidden=!(live && s.relayLeft);
-    relay.textContent=relay.hidden?'':Schools.master(s)?'传势 下次 +250':'传势 '+s.relayLeft+' 手内 +250';
+    const tide=Game.tideReady(s);
+    relay.hidden=!(live && (s.relayLeft || tide));
+    relay.classList.toggle('charged',!!s.strongRelay);
+    relay.classList.toggle('surge',tide);
+    relay.textContent=relay.hidden?'':s.strongRelay?'传势 下次 +400':tide?'逐浪 下次 +180':Schools.master(s)?'传势 下次 +250':'传势 '+s.relayLeft+' 手内 +250';
     const left = s.adventure && !s.over && Game.streakLeft(s);
     streak.hidden=!left;
     // On phones the streak timer replaces the normal receipt. Keep the
@@ -1259,11 +1271,12 @@
       const other=Game.play({...s,holdGreed:!s.holdGreed},p.i,slot);
       const choice=({state,black})=>(black.greedFactor>=3?'发动':'保留')+' +'+fmt(black.points)+' · 余 '+state.bag.length+
         (state.over?' · 结束':s.bag.length===1?' · 可续局':'');
-      const note=next.event?.stage?' · 含过境补给':'';
+      const note=next.event?.advance?' · 提前补 1 颗':next.event?.stage?' · 含过境补给':'';
       return [at+choice(move),choice(other)+(again||note)];
     }
     if(next.over) info=next.over==='stuck'?'无处落子，本局结束':'余子耗尽，本局结束';
     else if(next.event?.revive) info='可续局 · 绝处逢生补 4 颗';
+    else if(next.event?.advance) info='余势未尽 · 提前补 1 颗';
     else if(next.event?.stage) info=(s.bag.length===1?'可续局 · ':'')+'过境补 '+next.event.stage+' 颗'+
       (next.event.anchor?' · 另获永恒棋':'')+(next.event.land?' · 扩盘补 '+next.event.land+' 颗':'');
     else if(s.bag.length===1) info='可续局 · '+info;
@@ -1464,7 +1477,7 @@
     if (b.points) {
       next.receipt = {turn:next.turn, i, slot, lineOpened:reopened||undefined, goldFactor:b.goldFactor,secondHit:b.secondHit,starfall:b.starfall,
         forcedStreak:b.forcedStreak,healGain:b.healGain,springBoost:b.springBoost,recovered:b.recovered,wave:b.wave,wood:b.wood,refundType:b.refundType,
-        greedFactor:b.greedFactor, relayBonus:b.relayBonus, boons:b.boons, schoolHit:b.schoolHit, traceBonus:b.traceBonus,traceHit:b.traceHit,duets:b.duets,
+        greedFactor:b.greedFactor, relayBonus:b.relayBonus, tideBonus:b.tideBonus, boons:b.boons, schoolHit:b.schoolHit, traceBonus:b.traceBonus,traceHit:b.traceHit,duets:b.duets,
         spiritBonus:b.spiritBonus,spiritHit:b.spiritHit,omenBonus:b.omenBonus,omenHit:b.omenHit,extra:b.extra, w:s.w, count:b.lines.length, flat:b.flat, pivotBonus:b.pivotBonus, link:b.link, linkBonus:b.linkBonus, points:b.points,
         gold:b.gold, borrowFactor:b.borrowFactor, effects:b.effects, streakBonus:b.streakBonus,returned:b.returned,tiles:b.tiles,decay:b.decay};
     } else delete next.receipt;
@@ -1497,7 +1510,8 @@
       stockUI(before.bag.length - 1);
       if (b.points) {
         const award=Moments.explain(b,before,next);
-        lastNotice=[award.title+' · +'+fmt(b.points),keyGains(b)+' · 返 '+b.returned+' 颗','spark'];
+        const title=b.tideBonus?'逐浪初潮':b.relayBonus===400?'强化传势':award.title;
+        lastNotice=[title+' · +'+fmt(b.points),keyGains(b)+' · 返 '+b.returned+' 颗','spark'];
         // Don't reveal the final total in the notice before the last beat.
         phase('连五计分',b.lines.length>1 ? b.lines.length+' 条线 · 交点只回收一次' :
           '连成 '+b.lines[0].length+' 子 · 每条线 100 分','spark');
@@ -1565,6 +1579,8 @@
         if(infusionName(next) && !next.event.stage && lastNotice)
           lastNotice[1]='普通棋转为'+infusionName(next)+' · '+lastNotice[1];
         await celebrate(next,move.beforeExpand);
+        if (Game.cascade(next) && b.points && next.clears===30 && !next.over)
+          lastNotice=['云海初开 · 连五 30 次',lineNotice(next) || '再连五 5 次，补 2 颗','mountain',!!lineNotice(next)];
       }
     } finally {
       if (move.beforeExpand) focusAt = Math.floor(i/before.w)*next.w+i%before.w;
@@ -1572,6 +1588,11 @@
       slot = 0;
       busy = false;
       render();
+      if (!next.over && (b.lightsRelay || (!Game.tideReady(before) && Game.tideReady(next)))) {
+        const el=$('relay');
+        if (!reduce.matches && el.getClientRects().length)
+          el.animate([{transform:'scale(.9)',opacity:.4},{transform:'scale(1.08)',offset:.42},{transform:'scale(1)',opacity:1}],{duration:quick?240:470});
+      }
       if ((next.defense || next.reply==='redirected') && next.lastWhite!==null && !reduce.matches) cell(next.lastWhite)?.classList.add('counter');
       if (reopened && !s.over && !s.reward && !s.event?.stage) {
         Sfx.play('three',quick);
@@ -2015,7 +2036,7 @@
       ${opponent?'<p class="opponent"><strong>白棋 · '+opponent[0]+' · '+levels[s.level][0]+'</strong>　'+opponent[1]+'</p>':''}
       <ol class="route-list"><li><span>境界</span><span>连五</span><span>补给</span><span>白棋</span></li>${rows}</ol>
       ${opponent?'<p>每过一境按攻势、截路、稳守轮换。'+(standardOpening(s)?'松间起为标准，听泉起更重封堵':'听泉起升至标准')+'，登峰起为高手。</p>':''}
-      <p>下一次补给在第 ${Game.target(s)} 次连五，额外获得 ${Game.supply(s)} 颗。${Game.routes(s)?'进入无尽后，累计连五 23、26、35 次获得补给，之后每 7 次补给一次。':'进入无尽后，每 7 次连五补给一次。'}累计连五 15、21、28 次后，每次回收分别减少 1、2、3 颗。</p>
+      <p>下一次补给在第 ${Game.nextGift(s)} 次连五，额外获得 ${Game.giftSize(s)} 颗。${Game.cascade(s)?'无尽在第 23、26 次补给，第 28 次提前补 1 颗，第 30 次见云海，第 35 次补 2 颗，此后每 7 次补给。':Game.routes(s)?'进入无尽后，累计连五 23、26、35 次获得补给，之后每 7 次补给一次。':'进入无尽后，每 7 次连五补给一次。'}累计连五 15、21、28 次后，每次回收分别减少 1、2、3 颗。</p>
       <p>每次过境都会补充金脉与泉眼。连五经过金脉，基础分加 100，经过泉眼多拿 1 颗。每处用一次，白棋不消耗。</p>`+
       supplyPlan()+opponentNote()+row(action('share','分享战绩'),action('back','继续本局',true)),{share:shareDialog,back:close});
   }
@@ -2526,6 +2547,7 @@
     <p><strong>金脉与泉眼</strong>　黑棋连五经过金脉，每处加 100 基础分，经过泉眼，每处多回收 1 颗。触发后消失，过境会补充。白棋不消耗地形。</p>
     <p><strong>贪狼</strong>　新冒险中每境可用一次，少回收 1 颗，倍率 ×3。点贪狼可保留这次机会。无棋可扣时不会消耗，过境恢复。${Game.growth(s)?"配合破釜，余子不超过 3 颗时贪狼升至 ×4。":""}</p>
     <p><strong>传势</strong>　新冒险中触发流派绝学或棋诀共鸣后，4 手内再次连五加 250 分。每局最多两次。${Game.growth(s)?"主修大成时立即开启，此后不限手数和次数。":""}领取的这一手不再开启传势。</p>
+    ${Game.cascade(s)?'<p><strong>回锋传势</strong>　星罗、镇岳大成后，回锋可以点亮传势，下次连五 +400。与普通传势不叠加。</p><p><strong>逐浪初潮</strong>　逐浪成型尚未发动时，白棋连五后，下次连五可反击一次 +180。不占绝学次数，借位成功则优先发动绝学。</p>':''}
     <p><strong>回收衰减</strong>　冒险到达 15、21、28 次连五后，从下一手起回收分别减少 1、2、3 颗，最低为零。连五 28 次后，每手回收还会限制在实际移除数减一以内。过境补给不受影响。</p>
     <p><strong>棋袋</strong>　山海行新局起手有 1 颗特殊棋，其余分批出现。中后盘连续几手全是普通棋，后面也没有特殊棋时，新补的一颗会变成封锁棋，余子总数不变。</p>
     <p><strong>解锁</strong>　冒险单局连五 1、3、6 次，分别解锁流光、守势和长青。每日同盘按北京时间换盘，大家面对相同的奇局规则。点境界进度可重看开局提示。</p>
@@ -2629,7 +2651,7 @@
   // Same inventory and next supply as the board, even after a stage change.
   function choicePosition() {
     const cue=lineNotice(s);
-    const next=cue?' · '+cue:s.adventure?' · 再连五 '+(Game.target(s)-s.clears)+' 次补 '+Game.supply(s)+' 颗':'';
+    const next=cue?' · '+cue:s.adventure?' · 再连五 '+(Game.nextGift(s)-s.clears)+' 次补 '+Game.giftSize(s)+' 颗':'';
     return '<p class="choice-stock">余 '+s.bag.length+' 颗'+next+'</p>';
   }
   function lineNotice(state) {

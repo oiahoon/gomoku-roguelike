@@ -427,3 +427,17 @@ test('first festival day replays the shared opening and cannot transfer its gain
   assert.equal(forged.status,422);
   assert.equal(calls.filter(c=>c.url.endsWith('/yijing_rank_v2')).length,1);
 });
+
+test('v31 verifies real relay and deep endless runs and rejects a one-point change or old version',async()=>{
+  for(const run of [{"board":"journey","seed":937110,"starter":"anchor","score":8672,"rulesVersion":31,"moves":"2u291o6s130j6w2x1k0u10201x2t1l3e266x1f0x0r6s13106v2c161r3j6z2u3f1i3j46i53l2x490x3x2gi53x0x2f132u2a2f3x336s4f53562q2r0k2i2g443a4y413x3u6w3x1b20193u506s40446s2r2119031d13161f135e33430f3u"},
+    {"board":"journey","seed":921024,"starter":"gold","score":11795,"rulesVersion":31,"moves":"2p1j243b352n1x2k2d2f6w201r1u6x2i3j0b1t0k252q2e162x6w2m2c2g6z0c2f2i2l6w2c0x2f26232x2d124q0w0r0o6w0f061650544x43595616362h3x6s1o0x4x394r4u4q4lhf3x131d1f4r3c0u2o4o415c2u5i5l5s5p5u3l2n2c2c2c6u4l4d5u532c2ck22c5r0i0c411r2c2c2c492s4h2z52305m3i2c2c2c2p2t2c2c2c5v3c50462c2c2c1c2u3l230l2c2c2c271c2u"}]){
+    const {request,calls}=fixture();
+    const input={...run,op:'submit',token,name:'回锋'};
+    const res=await request(input);
+    assert.equal(res.status,200);
+    assert.equal(res.body.mine.score,run.score);
+    assert.equal((await request({...input,score:run.score+1})).status,422);
+    assert.equal((await request({...input,rulesVersion:30})).status,422);
+    assert.equal(calls.filter(c=>c.url.endsWith('/yijing_rank_v2')).length,1);
+  }
+});

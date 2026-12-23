@@ -50,7 +50,7 @@ function move(s,value,i=4) {
 }
 
 test('directed study occupies one legal journey or daily skill pick, even when offered normally',()=>{
-  assert.equal(G.rulesVersion,30);
+  assert.equal(G.rulesVersion,31);
   assert.deepEqual(C.list.map(t=>t.id),['gold','wood','tide','guard','star']);
   const s=prompt();
   assert(C.valid(s));

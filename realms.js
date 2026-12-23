@@ -9,7 +9,7 @@ const Realms = (() => {
   const arrival = (i,n) => 360 + 270*i/Math.max(1,n-1);
   function plan(before,after,manual=false) {
     const {stage=0,revive=0,land=0,edge}=after.event;
-    const gift = manual ? land : stage+revive+land+Number(!!after.event.anchor);
+    const gift = manual ? land : stage+revive+land+(after.event.advance||0)+Number(!!after.event.anchor);
     // A white clear can spend a stone from the stage gift if the bag
     // would otherwise be empty. Don't display a negative count or a phantom drop.
     const count = Math.min(after.bag.length,gift);
@@ -217,7 +217,7 @@ const Realms = (() => {
             height:Math.min(90,innerHeight-r.bottom)+'px'},trash);
           tween(pool,[{opacity:0},{opacity:1,offset:.38},{opacity:0}],{delay:830,duration:320});
         }
-        if(info.last || info.stage>=5 && !manual) {
+        if(info.last || info.stage>=5 && !manual && !after.event.advance) {
           const rim=overlay('star-tide',{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'},trash);
           tween(rim,[{opacity:0},{opacity:info.last?1:.55,offset:.5},{opacity:0}],{delay:750,duration:400});
         }

@@ -1,8 +1,15 @@
-# 弈境 · 血战五子棋 v1.41.0
+# 弈境 · 血战五子棋 v1.42.0
 
 [开始游戏](https://gomoku.miaowu.org/) · [结算演示](https://gomoku.miaowu.org/?showcase=skills) · [绝境借位](https://gomoku.miaowu.org/?tutorial=last) · [借势回春](https://gomoku.miaowu.org/?tutorial=link) · [棋手生涯](https://gomoku.miaowu.org/?career=1) · [版本更新](https://gomoku.miaowu.org/?updates=1) · [顺水推舟](https://gomoku.miaowu.org/?tutorial=tide) · [棋诀共鸣](https://gomoku.miaowu.org/?tutorial=skills) · [山海行](https://gomoku.miaowu.org/?mode=adventure) · [今日挑战](https://gomoku.miaowu.org/?daily=today) · [今日榜](https://gomoku.miaowu.org/?rank=today) · [历史总榜](https://gomoku.miaowu.org/?rank=journey) · [每日同盘](https://gomoku.miaowu.org/?rank=daily) · [教学局](https://gomoku.miaowu.org/?tutorial=1)
 
 一款浏览器里的单人五子棋 Roguelike。你执黑棋，连成五子就能得分、清线、回收棋子。白棋也会连五。你可以提前封住它，或者等它清线，借腾出的空位反击。棋子耗尽且无法补充，或轮到你时无处可下，本局结束。
+
+## v1.42.0 · 回锋传势
+
+- 星罗、镇岳大成后，回锋可以点亮传势，下一次连五 +400。与普通传势互斥，领取当手不续传。
+- 逐浪成型后尚未发动时，白棋连五后可获得一次初潮反击 +180。借位成功优先发动绝学，初潮不占绝学次数。
+- 第 28 次连五提前补 1 颗，第 30 次见云海，第 35 次再补 2 颗。提前补给不刷新过境能力。
+- 山海行和每日同盘新局使用规则 31，核分服务同步重放。旧局、旧高光保留原规则。
 
 ## v1.41.0 · 永恒回锋
 

@@ -421,7 +421,7 @@ const Bloom = (() => {
     // Keep the new payoff readable after the last, fastest beat. A converted
     // stone belongs to the return count, never a separate credit.
     const trace=(b.secondHit || b.starfall || b.traceHit?.anchor) && plan.steps.find(e=>e.tag==='trace');
-    const growth=[trace && trace.label+' +'+trace.value,b.forcedStreak && '镇岳二连',
+    const growth=[b.lightsRelay && '下次 +400',b.relayBonus===400 && '传势 +400',trace && trace.label+' +'+trace.value,b.forcedStreak && '镇岳二连',
       b.wave && b.linkBonus && '逐浪回春',b.goldFactor===3 && '双金 ×3',b.greedFactor===4 && '贪狼 ×4',
       b.refundType==='temp' && '转留场',b.refundType==='lock' && '转封锁',
       Number.isInteger(b.wood) && '青木续留',b.recovered && '春回多收1颗'].filter(Boolean);
@@ -689,6 +689,7 @@ const Bloom = (() => {
             if(hit.anchor) stamp(hit.i,'eternal',true);
           }
         }
+        if(e.tag==='relay' && e.value===400) stamp(b.i,'cascade',true);
         if(e.goldCells) for(const i of e.goldCells) if(i!==e.i) ping(i,'',false);
         if(e.tag==='omen') converge(before.omen.marks.filter(i=>ids.includes(i)),b.i,'omen');
         if(e.tag==='spirit') converge([e.i],b.i,'spirit');

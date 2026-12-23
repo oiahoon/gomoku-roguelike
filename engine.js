@@ -12,7 +12,7 @@ const Game = (() => {
   const AXES = [[1, 0], [0, 1], [1, 1], [1, -1]];
   const EDGES = ['N', 'E', 'S', 'W'];
   const milestones = Object.freeze([1, 3, 5]);
-  const rulesVersion = 30;
+  const rulesVersion = 31;
   const journeyMilestones = C.milestonesFor({adventure:true,rulesVersion});
   const resources = Object.freeze(['heal', 'spring', 'revive', 'wind', 'land', 'patience', 'greed', 'cross']);
   const goals = [3, 6, 10, 15, 21];
@@ -30,7 +30,16 @@ const Game = (() => {
     : 21+(s.stage-4)*7);
   const greedReady = s => routes(s) && s.skills.includes('greed') && s.greedStage!==s.stage;
   const lateGamePacing = s => s.adventure && s.rulesVersion >= 19 && !s.demo && !s.intro;
+  const cascade = s => routes(s) && s.rulesVersion >= 31;
+  // The advance is a supply stop only. It must not reset stage powers or the opponent.
+  const early = s => cascade(s) && s.stage===7 && s.clears<28;
+  const nextGift = s => early(s) ? 28 : target(s);
+  const giftSize = s => early(s) ? 1 : supply(s);
+  const firstWave = s => cascade(s) && !s.tidePaid && s.school?.id==='tide' &&
+    !s.school.hits && C.info(s).level===2;
+  const tideReady = s => !!s.tideReady && firstWave(s);
   function supply(s) {
+    if (cascade(s) && s.stage===7) return 2;
     if (s.stage >= goals.length) return routes(s)
       ? Math.min(4,Math.max(1,10-s.stage)) : Math.max(1,11-s.stage);
     return lateGamePacing(s) ? Math.min(4, s.stage + 3) : s.stage + 3;
@@ -418,9 +427,17 @@ const Game = (() => {
         }
       }
       if (routes(s) && s.relayLeft>0 && (master || (s.relays||0)<2)) {
-        b.relayBonus=250;
+        b.relayBonus=cascade(s) && s.strongRelay ? 400 : 250;
         b.extra+=b.relayBonus;
       }
+      // A normal school hit wins. The introduction spends no school charge
+      // and cannot create a multiplier, a relay or transferable trace value.
+      if (!b.schoolHit && tideReady(s)) {
+        b.tideBonus=180;
+        b.extra+=b.tideBonus;
+      }
+      if (!b.relayBonus && b.traceBonus && cascade(s) && (master==='star' || master==='guard'))
+        b.lightsRelay=true;
       b.points += b.extra;
     }
     if (lines.length===1 && lineRules(s) && s.lineRun) {
@@ -835,6 +852,10 @@ const Game = (() => {
       s.bag.push(...Array(s.event.stage).fill('normal'));
       s.stage++;
     }
+    if (black.lines.length && cascade(s) && s.clears===28) {
+      s.bag.push('normal');
+      s.event.advance=1;
+    }
     P.advance(s,black);
     // A stage gift saves the final move before even consuming a revival.
     if (!s.bag.length && !s.revived && s.skills.includes('revive')) {
@@ -890,6 +911,10 @@ const Game = (() => {
       if (black.relayBonus) {
         s.relays=(state.relays||0)+1;
         s.relayLeft=0;
+        delete s.strongRelay;
+      } else if (black.lightsRelay) {
+        s.strongRelay=true;
+        s.relayLeft=4;
       } else if ((black.schoolHit || black.duets?.length) && (master || (s.relays||0)<2)) {
         s.relayLeft=4;
       } else if (state.relayLeft && !master) s.relayLeft--;
@@ -906,6 +931,7 @@ const Game = (() => {
       s.clears++;
       s.lines += black.lines.length;
       s.score += black.points;
+      if (black.tideBonus) s.tidePaid=true;
       if (black.schoolHit) s.school={...state.school,hits:state.school.hits+1,
         bonus:state.school.bonus+black.schoolHit.value};
       s.peak = Math.max(s.peak ?? 0, black.points);
@@ -941,7 +967,7 @@ const Game = (() => {
           if(master==='star' && state.trace && !black.traceHit) s.secondTrace=state.trace;
           else delete s.secondTrace;
           s.trace = {lines:black.lines.map(l=>l.slice()),left:4,
-            points:black.points-(black.relayBonus||0)-black.traceBonus-(black.schoolHit?.value??0)};
+            points:black.points-(black.tideBonus||0)-(black.relayBonus||0)-black.traceBonus-(black.schoolHit?.value??0)};
           if(growth(s) && black.duets.includes('starfall')) s.trace.empowered=true;
           s.echoes = (state.echoes || []).filter(j=>!black.lines.some(l=>l.includes(j)));
           if (black.effects.includes('echo')) s.echoes.push(i);
@@ -961,6 +987,8 @@ const Game = (() => {
     // This reply belongs to the stage on which black placed. Only the
     // forecast for the following turn belongs to the new opponent.
     const white = s.over ? null : whiteMove(s, black, policy(state));
+    if (black.points) delete s.tideReady;
+    if (white?.lines.length && firstWave(s)) s.tideReady=true;
     if(master==='tide' && white?.lines.length) s.wave=true;
     else if(black.points) delete s.wave;
     // Take the white tax first. A conversion must still be in the bag
@@ -1154,7 +1182,7 @@ const Game = (() => {
   }
 
   return Object.freeze({ same, rival, aiVersion, rulesVersion, routes, greedReady, infusion, create, demo, adventure, blocked, legal, threatLines, preview, play, upgrade,
-    levels, milestones, skills, bonuses, offers, fuse, target, supply, decay, streakLeft, streakBonus,
+    levels, milestones, skills, bonuses, offers, fuse, target, supply, nextGift, giftSize, tideReady, cascade, decay, streakLeft, streakBonus,
     canExpand, resources, journeyMilestones, milestonesFor, growth, renewal, healReady, lineStatus, exhausted, validLineRun });
 })();
 
