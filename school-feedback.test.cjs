@@ -3,6 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const G=require('./engine.js'), Schools=require('./schools.js');
 const P=require('./payout.js'), M=require('./moments.js'), B=require('./bloom.js');
+const vm=require('node:vm'), fs=require('node:fs');
 
 function scene(id,level,path) {
   const before=G.adventure(123);
@@ -88,4 +89,64 @@ test('receipt text is rebuilt from known schools and old moves stay unaltered',(
   assert(!B.timeline(plan,review).school);
   assert(!review.title.includes('星罗'));
   assert.equal(plan.total+schoolHit.value,points);
+});
+
+function ornaments() {
+  const element=()=>({
+    style:{},children:[],classList:{add(){}},setAttribute(){},
+    append(node){this.children.push(node)}
+  });
+  const images=[],calls=[];
+  const fx=vm.runInNewContext(fs.readFileSync(require.resolve('./radiance.js'),'utf8')+';Radiance',{
+    document:{createElement:element}, Image:class {constructor(){images.push(this)}}
+  });
+  const animate=(node,frames,ms)=>calls.push({node,frames,ms});
+  return {fx,images,calls,element,animate};
+}
+
+test('school sheet loads once on demand and a cold or broken atlas keeps the fallback',async()=>{
+  const {fx,images,element}=ornaments(),root=element();
+  const {plan}=scene('guard',3),step=plan.steps.find(e=>e.tag==='school');
+  const show=()=>fx.charm({root,step});
+  assert(!images.some(i=>i.src==='school-charms.webp'));
+  fx.prepareSchools();fx.prepareSchools();
+  const sheets=images.filter(i=>i.src==='school-charms.webp');
+  assert.equal(sheets.length,1);
+  assert(!show());
+  sheets[0].decode=async()=>{throw Error('decode failed')};
+  await sheets[0].onload();
+  assert(!show());
+  assert.equal(root.children.length,0);
+});
+
+test('school ornaments share one beat, never duplicate a dial, and clear by the painted finale',async()=>{
+  const {fx,images,calls,element,animate}=ornaments();
+  fx.prepareSchools();
+  await Promise.all(images.map(i=>i.onload()));
+  const silhouettes=new Set();
+  for(const {id} of Schools.list) for(const level of [2,3]) {
+    const {plan,award}=scene(id,level);
+    for(const options of [{},{slow:true},{quick:true}]) {
+      const clock=B.timeline(plan,award,options);
+      const step=clock.items.find(e=>e.tag==='school');
+      const root=element(),art=clock.route && {focusY:27},focus=art || clock.accent;
+      calls.length=0;
+      assert(fx.charm({root,clock,step,art,focus,animate,top:82}));
+      assert.equal(root.children.length,1);
+      const children=root.children[0].children;
+      const brush=children.find(c=>c.className.startsWith('charm-brush'));
+      if(focus) assert(!brush);
+      else {
+        assert.equal(brush.textContent,step.label);
+        assert.equal(brush.children[0].textContent,'+'+step.value);
+      }
+      assert.equal(children.filter(c=>c.className.startsWith('charm-icon')).length,id==='gold'?2:1);
+      silhouettes.add(children.find(c=>c.className==='charm-wake').innerHTML);
+      for(const {frames,ms} of calls) {
+        assert(ms>0 && step.at+ms*clock.speed<=(art?clock.climax:clock.duration));
+        assert.equal(frames.at(-1).opacity,0);
+      }
+    }
+  }
+  assert.equal(silhouettes.size,5);
 });

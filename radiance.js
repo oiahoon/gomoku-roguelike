@@ -15,12 +15,89 @@ const Radiance = (() => {
   };
   art.src='auras.webp';
 
+  // Most first moves cannot earn a school. Defer the sheet until a school
+  // exists, or the opening beats of a replay if it starts on a paid move.
+  let charms,schoolReady=false;
+  function prepareSchools() {
+    if(charms)return;
+    charms=new Image();
+    charms.decoding='async';
+    charms.fetchPriority='low';
+    charms.onload=async()=>{
+      try {await charms.decode?.();schoolReady=true} catch { /* keep the cell seal */ }
+    };
+    charms.src='school-charms.webp';
+  }
+
   function add(parent,tag,cls,content) {
     const el=document.createElement(tag);
     el.className=cls;
     if(content!=null) el.textContent=content;
     parent.append(el);
     return el;
+  }
+  // The school is a real contribution, independent of the move's finale.
+  // Unfold the ornament around the active amount, even for an ordinary clear.
+  // Use Bloom's animations so speed, skipping and replay share one lifecycle.
+  const gestures={
+    gold:['scale(.19,.32) rotate(42deg)','scale(1.08) rotate(-7deg)','rotate(2deg)','translate(22%,-24%) rotate(-18deg)'],
+    wood:['translate(-36%,29%) rotate(41deg) scale(.16)','rotate(-8deg) scale(1.05)','rotate(2deg)','translate(-4%,-27%) rotate(-18deg)'],
+    tide:['translate(-80%,45%) rotate(-59deg) scale(.52)','rotate(8deg) scale(1.04)','rotate(-6deg)','translate(-54%,28%) rotate(-40deg) scale(.6)'],
+    guard:['translateY(-54%) rotate(-14deg) scale(1.6)','rotate(-5deg) scale(.9)','rotate(-7deg)','translateY(5%) rotate(-7deg) scale(1.23)'],
+    star:['rotate(-120deg) scale(.16)','rotate(-23deg) scale(1.09)','rotate(12deg)','rotate(95deg) scale(.38)']
+  };
+  // Shapes underneath the brush extend the motif without repeating the
+  // ornament. All paths and pigments are fixed here, never taken from a save.
+  const wakes={
+    gold:['#ffa52a','M8 9Q22 29 42 29Q24 28 8 9M92 9Q78 29 58 29Q76 28 92 9M43 12A10 10 0 0 1 57 12A8 8 0 0 0 43 12',
+      'M23 8Q34 30 51 29T77 8M40 15A11 11 0 0 1 60 15M39 28Q29 28 19 33M61 28Q71 28 81 33'],
+    wood:['#42d792','M12 22Q4 21 4 14Q11 14 12 22M21 26Q13 18 20 10Q24 17 21 26M19 26Q10 25 7 31Q12 33 19 26M28 28Q30 23 35 23Q34 27 28 28',
+      'M5 15Q16 33 46 27T82 20M21 26Q14 21 20 10M20 26Q10 26 8 30M15 23Q14 17 9 11M12 12h.2M26 12h.3M29 9h.5M25 31h.6'],
+    tide:['#3abfea','M2 25Q10 15 16 23Q9 15 5 21Q13 8 27 21T58 26Q38 34 19 23Q10 18 2 25',
+      'M3 21Q10 10 20 18T47 28T86 20M11 25Q14 20 20 26T49 30T87 25M6 15h.5M14 12h.8M21 15h.3M24 24h.2'],
+    guard:['#ae491b','M31 27L56 19L63 23L73 14L78 17L85 9L97 27L81 24L67 29L57 26Z',
+      'M34 27L57 20L63 23L73 14L77 18L85 9L97 27M74 23L85 9L83 18L86 16L89 23M55 29Q70 24 82 27T98 26M29 31Q56 27 86 30'],
+    star:['#cda7ff','M6 22Q15 21 15 12Q16 21 24 22Q16 22 15 31Q15 22 6 22M22 11L23 8L24 11L27 12L24 13L23 16L22 13L19 12Z',
+      'M5 27C1 11 91 5 94 15C99 31 6 37 5 27M8 14L15 22L23 12L37 18M6 14h2M14 22h2M22 12h2M27 30h1']
+  };
+  function charm({root,clock,top,art,animate,step,focus}) {
+    if(!schoolReady || !Object.hasOwn(gestures,step.school))return;
+    const {school,level,label,value}=step;
+    const y=art?.focusY ?? (top<50?59:41);
+    const layer=add(root,'div','school-charm');
+    layer.style.top=y+'%';
+    layer.setAttribute('aria-hidden','true');
+    const master=level===3;
+    if(master) layer.classList.add('master');
+    const span=art?Math.min(670,(clock.climax-step.at)/clock.speed):master?640:540;
+    // Duet medallions sit at upper right and lower left. Let the ornament
+    // unfold at the opposite end of the same brush on a crowded board.
+    const left=clock.route==='duet'?y<50:school==='guard';
+    if(left!==(school==='guard'))layer.classList.add('reflect');
+    const [ink,body,line]=wakes[school];
+    const wake=add(layer,'div','charm-wake');
+    wake.innerHTML='<svg viewBox="0 0 100 40" fill="'+ink+'" stroke-linecap="round" stroke-linejoin="round">'+
+      '<path d="'+body+'" stroke="'+ink+'" stroke-width=".45"/>'+
+      '<path d="'+line+'" fill="none" stroke="#fff6bd" stroke-width=".46"/></svg>';
+    animate(wake,[{opacity:0,transform:'scale(.28,.06)'},
+      {offset:.37,opacity:1,transform:'scale(.98,1.08)'},
+      {offset:.71,opacity:.94,transform:'scale(1)'},{opacity:0,transform:'scale(1.1,.48)'}],span);
+    // Without a dial this replaces the small floating caption, keeping it
+    // clear of the credit flying from the winning point to the score.
+    if(!focus) {
+      const brush=add(layer,'span','charm-brush'+(ready?' inked':''),label);
+      if(school!=='gold')brush.style.left=left?'53%':'47%';
+      add(brush,'b','', '+'+value);
+      animate(brush,[{opacity:0,scale:'.7'},{opacity:1,offset:.18,scale:'1.06'},
+        {opacity:1,offset:.8,scale:'1'},{opacity:0,scale:'.92'}],span);
+    }
+    const [from,hit,rest,to]=gestures[school];
+    for(const side of school==='gold'?['left','right']:[left?'left':'right']) {
+      const figure=add(layer,'i','charm-icon '+side);
+      animate(figure,[{opacity:0,transform:from},{opacity:1,offset:.23,transform:hit},
+        {opacity:1,offset:.68,transform:rest},{opacity:0,transform:to}],span);
+    }
+    return true;
   }
   // Prepaint gradients once. Reusing these tiny textures also avoids a
   // blur, a filter or an extra compositor layer for each flying spark.
@@ -133,6 +210,7 @@ const Radiance = (() => {
       }
     }
     function trigger(item) {
+      if(clock.school && item.at<=final) focus.classList.toggle('school-ink',item.tag==='school');
       const slot=slots.get(item);
       if(!slot)return;
       if(!strip.isConnected) {
@@ -327,7 +405,7 @@ const Radiance = (() => {
         {offset:.29,transform:'scale(.994)'},{offset:.49,transform:'scale('+(1+power*.4)+')'},
         {transform:'scale(1)'}],big?410:292,{easing:'linear'});
     }
-    return {draw,strike,start,impact,trigger,dispose:()=>strip?.remove()};
+    return {draw,strike,start,impact,trigger,focusY,dispose:()=>strip?.remove()};
   }
-  return Object.freeze({create});
+  return Object.freeze({create,charm,prepareSchools});
 })();

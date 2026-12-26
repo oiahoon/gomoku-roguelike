@@ -348,6 +348,7 @@ const Bloom = (() => {
       if(plan.skills.length>5) chain.classList.add('compact');
     }
     if(school) {
+      if(!reduce && typeof Radiance!=='undefined') Radiance.prepareSchools?.();
       const badge=node(card.name.parentElement,'b','bloom-school');
       text(badge,(title===school.label?'':school.label+' ')+'+'+school.value);
     }
@@ -726,7 +727,9 @@ const Bloom = (() => {
         if(accent) text(card.name,focus?heading:e.label+' '+amount);
         else text(card.foot,e.label+' '+amount);
         if(accent && !stacked) text(card.foot,e.label+' '+amount);
-        ping(e.i??b.i,focus?'':e.label+' '+amount,true);
+        const ornament=e.tag==='school' && typeof Radiance!=='undefined' &&
+          Radiance.charm?.({root,clock,top,art,animate,step:e,focus});
+        ping(e.i??b.i,focus || ornament?'':e.label+' '+amount,true);
         pop(mult?card.mult:e.kind==='bonus'?card.extra:card.base,1.24);
       }
       kickGain(ms);

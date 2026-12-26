@@ -57,13 +57,13 @@ test('choosing one part preserves other parts and resetting never deletes earned
   actions.kittitle(); actions.wearstars();
   assert.equal(kit.title(),'摘星人');
   assert.equal(db.open().title(),'摘星人');
-  assert.match(db.open().panel().html,/青金棋盘 · 秋枫棋子/);
+  assert.match(db.open().panel().html,/青金棋盘.*秋枫棋子 · 摘星人/);
   assert.deepEqual(Object.keys(db.port.get('wardrobe')).sort(),['board','owned','stones','title']);
   actions.wear();
   assert.equal(kit.title(),'');
-  assert.match(kit.panel().html,/青金棋盘 · 秋枫棋子/);
+  assert.match(kit.panel().html,/青金棋盘.*秋枫棋子 · 无称号/);
   actions.kitReset();
-  assert.match(db.open().panel().html,/原木棋盘 · 墨玉棋子/);
+  assert.match(db.open().panel().html,/原木棋盘.*墨玉棋子 · 无称号/);
   assert.match(db.open().panel().html,/已收藏 4 \/ 6 套/);
 });
 
@@ -85,14 +85,19 @@ test('corrupt storage and blocked writes cannot inject display text or break the
   }
 });
 
-test('browser panel applies immediately, previews mixed choices and leaves other main attributes intact',()=>{
+function cabinet(db) {
   const main={dataset:{mode:'play'}}, dialog={dataset:{}}, preview={}, note={}, grid={contains:()=>false};
   const tabs=['kitboard','kitstones','kittitle'].map(act=>({dataset:{act},setAttribute(k,v){this[k]=v}}));
   const box={querySelector:selector=>({'.kit-preview':preview,'.kit-note':note,'.kit-grid':grid})[selector],
     querySelectorAll:()=>tabs};
   const document={querySelector:id=>id==='main'?main:null,getElementById:id=>id==='wardrobe'?box:id==='dialog'?dialog:null};
   const browser=vm.runInNewContext(fs.readFileSync(require.resolve('./wardrobe.js'),'utf8')+';Wardrobe',{document,Campaign:C});
-  const db=store(), kit=browser.create(db.load,db.save);
+  const kit=browser.create(db.load,db.save);
+  return {main,dialog,grid,tabs,preview,kit};
+}
+
+test('browser panel applies immediately, previews mixed choices and leaves other main attributes intact',()=>{
+  const {main,dialog,grid,tabs,preview,kit}=cabinet(store());
   kit.record(end({score:8500,clears:10,bestStreak:4}));
   const {actions}=kit.panel();
   actions.wearbamboo();actions.kitstones();actions.wearlacquer();
@@ -106,6 +111,51 @@ test('browser panel applies immediately, previews mixed choices and leaves other
   assert.deepEqual(main.dataset,{mode:'play'});
   assert.deepEqual(dialog.dataset,{});
   assert.match(preview.innerHTML,/无称号.*原木棋盘 · 墨玉棋子/);
+});
+
+test('locked previews stay local to one tab, without writes, title changes or board repaint',()=>{
+  const saved={owned:['lapis','maple'],board:'lapis',stones:'maple',title:'maple'};
+  const db=store(saved), {main,dialog,grid,preview,kit}=cabinet(db);
+  const {actions}=kit.panel();
+  actions.wearstars();
+  assert.match(preview.innerHTML,/data-inlay="stars" data-jade="maple".*仅预览.*星河棋盘.*秋枫棋子 · 登峰客/);
+  assert.match(grid.innerHTML,/wearstars" aria-pressed="false" class="kit-locked kit-trial".*结束预览/);
+  actions.wearstars();
+  assert.match(preview.innerHTML,/使用中.*青金棋盘.*秋枫棋子 · 登峰客/);
+  actions.wearlacquer();actions.kitstones();
+  assert.match(preview.innerHTML,/使用中.*秋枫棋子.*青金棋盘 · 登峰客/);
+  actions.wearsnow();
+  assert.match(preview.innerHTML,/data-inlay="lapis" data-jade="snow".*仅预览.*初雪棋子/);
+  actions.kittitle();actions.wearsnow();
+  assert.match(preview.innerHTML,/仅预览.*踏雪人.*青金棋盘 · 秋枫棋子/);
+  assert.equal(kit.title(),'登峰客');
+  assert.deepEqual(main.dataset,{mode:'play',inlay:'lapis',jade:'maple'});
+  assert.deepEqual(dialog.dataset,{inlay:'lapis',jade:'maple'});
+  assert.equal(db.writes(),0);
+  assert.deepEqual(db.port.get('wardrobe'),saved);
+  assert.doesNotMatch(kit.panel().html,/仅预览/);
+  actions.wearlapis();
+  assert.equal(kit.title(),'破云者');
+  assert.equal(db.writes(),1);
+  assert.doesNotMatch(preview.innerHTML,/仅预览/);
+});
+
+test('cabinet art has independent rows for every unlocked mix and a live fallback',()=>{
+  const css=fs.readFileSync(require.resolve('./wardrobe.css'),'utf8');
+  const owned=['bamboo','snow','lacquer','lapis','maple','stars'];
+  const set=['',...owned];
+  for(const [i,id] of owned.entries()) {
+    const row=Number(((i+1)*100/6).toFixed(4))+'%';
+    assert.ok(css.includes('.kit-scene[data-inlay="'+id+'"]{--board-row:'+row+'}'));
+    assert.ok(css.includes('.kit-scene[data-jade="'+id+'"]{--stone-row:'+row+'}'));
+  }
+  assert.ok(css.includes('wardrobe-art.webp'));
+  assert.ok(fs.statSync(require.resolve('./wardrobe-art.webp')).size<128*1024);
+  for(const board of set) for(const stones of set) {
+    const {html}=store({owned,board,stones}).open().panel();
+    assert.ok(html.includes('class="kit-preview" role="status"><span class="kit-scene" data-inlay="'+board+'" data-jade="'+stones+'"'));
+    assert.ok(html.includes('class="kit-swatch" aria-hidden="true" data-inlay="'+board+'" data-jade="'+stones+'"'));
+  }
 });
 
 test('themes keep move markers and special effects intact and introduce no motion',()=>{

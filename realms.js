@@ -23,6 +23,7 @@ const Realms = (() => {
     const r=$('frame').getBoundingClientRect(), el=$('landscape');
     el.style.setProperty('--crest',Math.round(r.top+scrollY)+'px');
     el.style.setProperty('--foot',Math.round(r.bottom+scrollY)+'px');
+    el.style.setProperty('--rim',Math.round(r.right)+'px');
   }
   function scene(stage,ms=0) {
     const host=$('landscape'),prev=host.lastElementChild;
@@ -38,12 +39,20 @@ const Realms = (() => {
     const layer=document.createElement('div');
     layer.className='realm';
     layer.dataset.view=view;
-    layer.innerHTML='<div class="realm-ground"></div><div class="realm-sky"></div>';
+    layer.innerHTML='<div class="realm-ground"></div><div class="realm-sky"><i class="realm-mist"></i></div>';
     host.replaceChildren(layer);
     if(!ms || !prev || !layer.animate) return;
     host.prepend(prev);
-    layer.animate([{opacity:0},{opacity:1}],{duration:ms,easing:'ease-out'});
-    return ()=>prev.remove();
+    // The wash arrives first, then the foreground drifts across the ridge.
+    // All movement ends within the existing stock handoff. No idle loop.
+    const sky=layer.lastElementChild, mist=sky.firstElementChild;
+    const move=(el,from,to,duration)=>el.animate([from,to],{duration,easing:'cubic-bezier(.2,.55,.28,1)'});
+    const motions=[
+      move(layer,{opacity:0},{opacity:1},ms),
+      move(sky,{transform:'scale(1.055)'},{transform:'none'},ms*1.75),
+      move(mist,{transform:'translateX(-12%)',opacity:1},{transform:'none'},ms*2.7)
+    ];
+    return ()=>{for(const a of motions) a.cancel(); prev.remove()};
   }
 
   // Inverse of the engine's remap. A single transform moves the new grid,
@@ -69,11 +78,14 @@ const Realms = (() => {
     // Its parent shares the inverse transform with the stones.
     const step=unit(to), length=((vertical?to.h:to.w)-1)*step;
     const line=document.createElement('span');
-    line.className='opening-line';
+    line.className=vertical?'opening-line opening-column':'opening-line';
     const margin=inset-step;
     line.style.cssText=vertical ?
       'width:1.5px;height:'+length+'%;top:'+(50-length/2)+'%;'+(dx>0?'right:':'left:')+margin+'%' :
       'height:1.5px;width:'+length+'%;left:'+(50-length/2)+'%;'+(dy>0?'bottom:':'top:')+margin+'%';
+    // Illuminate the intersections along the opening edge as one strip.
+    // The CSS percentage tracks rectangular grids without a per-cell effect.
+    line.style.setProperty('--nodes',vertical?to.h:to.w);
     $('board').prepend(line);
     trash.push(()=>line.remove());
     const shift=(dx>0||dy>0?-1:1)*step*$('board').clientWidth/100;
@@ -114,24 +126,20 @@ const Realms = (() => {
       {transform:'scale'+axis+'(1)',opacity:1,offset:.6},{opacity:0}],{delay:start+150,duration:500});
   }
 
-  // Small transparent canvas above the wood. It is never full-screen and is
-  // discarded on handoff. All positions are CSS pixels measured once.
-  function skyEffects(r,stock,info,trash) {
-    const portrait=r.top>48 && stock.bottom<=r.top;
-    const x=stock.left+stock.width*.5, y=stock.top+stock.height*.5;
-    const left=portrait?Math.max(0,r.left-16):Math.max(0,x-200);
-    const w=portrait?Math.min(innerWidth-left,r.width+32):Math.min(innerWidth-left,330);
-    const top=portrait?Math.max(0,y-44):Math.max(0,y-74);
-    const h=portrait?r.top-top:155;
+  // Two local surfaces, both discarded on handoff. Gifts fly over the HUD.
+  // The last stone breaks inside the painted sky, behind controls and pieces.
+  function surface(host,cls,left,top,w,h,trash) {
+    if(w<=0 || h<=0) return;
     const ctx=document.createElement('canvas').getContext('2d');
-    if(!ctx) return ()=>{};
+    if(!ctx) return;
     const c=ctx.canvas,d=Math.min(devicePixelRatio,2);
-    c.className='crossing-sky';
+    c.className=cls;
     c.setAttribute('aria-hidden','true');
     c.width=w*d;c.height=h*d;
     c.style.cssText='left:'+left+'px;top:'+top+'px;width:'+w+'px;height:'+h+'px';
-    document.body.append(c);trash.push(()=>c.remove());ctx.scale(d,d);
-    const X=x-left,Y=y-top, tau=Math.PI*2;
+    host.append(c);trash.push(()=>c.remove());ctx.scale(d,d);
+    ctx.globalCompositeOperation='lighter';
+    const tau=Math.PI*2;
     const halo=(a,b,size,color)=>{
       const light=ctx.createRadialGradient(a,b,0,a,b,size);
       light.addColorStop(0,color);light.addColorStop(1,'transparent');
@@ -146,30 +154,61 @@ const Realms = (() => {
       }
       ctx.closePath();ctx.fill();
     };
-    function burst(t) {
-      // A streak climbs the painted Milky Way and breaks over the summit.
-      const p=clamp((t-620)/330), age=clamp((t-950)/200);
-      const a=w*(.16+.55*p),b=h-(h-Y)*(.14+.43*p);
-      ctx.globalAlpha=p*(1-age);
-      halo(a,b,22+age*70,'#ffcf64');
+    return {ctx,halo,star};
+  }
+  function starfall(trash) {
+    const sky=$('landscape').lastElementChild.lastElementChild;
+    const w=Math.min(640,sky.offsetWidth),h=Math.min(220,sky.offsetHeight);
+    const left=Math.min(sky.offsetWidth-w,sky.offsetWidth*.6-w*.5);
+    const paint=surface(sky,'realm-starfall',left,0,w,h,trash);
+    if(!paint) return;
+    const {ctx,halo,star}=paint;
+    return t=>{
+      if(t<620) return;
+      ctx.clearRect(0,0,w,h);
+      // Contact at 950 ms is the existing low drum. The light skims along
+      // the mountain silhouettes instead of vanishing above a short screen.
+      const p=clamp((t-620)/330),age=clamp((t-950)/200);
+      const a=w*(.13+.46*p),b=h*(1-.63*p),fade=1-age*age;
+      ctx.globalAlpha=p*fade;
+      halo(a,b,18+age*68,'#ffbd56');
       ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(w*.11,h);
       ctx.quadraticCurveTo(w*.36,h*.64,a,b);
       ctx.strokeStyle='#ffdc90';ctx.stroke();
-      star(a,b,3+10*p+12*age,p*(1-age));
+      star(a,b,3+8*p+11*age,p*fade);
       if(t<950) return;
-      // The scatter follows the horizon. Faint tails fade into the fixed stars.
-      for(let i=0;i<52;i++){
-        const theta=i*2.4,v=(1-Math.pow(1-age,2))*(.2+(i*13%19)/23);
-        const dx=Math.cos(theta)*v*w*.48,dy=Math.sin(theta)*v*(h-Y)*.52;
-        const alpha=(1-age*age)*(.7+.3*Math.cos(i+age*3));
+      const spread=1-(1-age)**3;
+      ctx.lineWidth=1.2;ctx.strokeStyle='#ffebac';ctx.globalAlpha=fade*.83;
+      ctx.beginPath();ctx.ellipse(a,b,w*.38*spread,h*.31*spread,-.08,0,Math.PI*2);ctx.stroke();
+      for(let i=0;i<48;i++){
+        const theta=i*2.4,v=spread*(.21+(i*13%19)/23);
+        const dx=Math.cos(theta)*v*w*.41,dy=Math.sin(theta)*v*h*.55;
+        const alpha=fade*(.7+.3*Math.cos(i+age*3));
         ctx.globalAlpha=alpha;ctx.lineWidth=i%3?.8:1.6;
-        ctx.beginPath();ctx.moveTo(a+dx*.56,b+dy*.56);ctx.lineTo(a+dx,b+dy);
+        ctx.beginPath();ctx.moveTo(a+dx*.57,b+dy*.57);ctx.lineTo(a+dx,b+dy);
         ctx.strokeStyle=i%3?'#ffdf97':'#c4ffff';ctx.stroke();
         star(a+dx,b+dy,1.2+i%4,alpha);
       }
-    }
+    };
+  }
+  function giftBounds(r,stock,viewport) {
+    const portrait=stock.bottom<=r.top;
+    const x=stock.left+stock.width*.5, y=stock.top+stock.height*.5;
+    // On desktops start in the gap beside the frame, clear of its last file.
+    const left=portrait?Math.max(0,r.left-16):Math.max(0,r.right,x-200);
+    const w=Math.min(viewport-left,portrait?r.width+32:330);
+    const top=portrait?Math.max(0,y-44):Math.max(0,y-74);
+    const h=portrait?r.top-top:155;
+    return {left,top,w,h,X:x-left,Y:y-top};
+  }
+  function skyEffects(r,stock,info,trash) {
+    const {left,top,w,h,X,Y}=giftBounds(r,stock,innerWidth);
+    const burst=info.last?starfall(trash):null;
+    const paint=surface(document.body,'crossing-sky',left,top,w,h,trash);
+    if(!paint) return burst;
+    const {ctx,halo,star}=paint,tau=Math.PI*2;
     return t=>{
-      ctx.clearRect(0,0,w,h);ctx.globalCompositeOperation='lighter';
+      ctx.clearRect(0,0,w,h);
       for(let i=0;i<info.count;i++){
         const violet=info.anchor && i===info.count-1;
         const p=(t-arrival(i,info.count)+305)/305;
@@ -183,7 +222,7 @@ const Realms = (() => {
         ctx.fillStyle='#f6ffec';ctx.beginPath();ctx.arc(a-1,b-1,3,0,tau);ctx.fill();
         for(let j=1;j<6;j++)star(a-j*4,b+j*2,2.9-j*.42,clamp(6*p)*(1-j/6));
       }
-      if(info.last && t>620) burst(t);
+      burst?.(t);
     };
   }
   async function cross({before,after,manual=false,unit,stockUI,reduced,quick}) {
@@ -260,6 +299,6 @@ const Realms = (() => {
       document.body.classList.remove('crossing-active');
     }
   }
-  return Object.freeze({realm,scene,arrival,plan,expansion,cross});
+  return Object.freeze({realm,scene,arrival,plan,expansion,giftBounds,cross});
 })();
 if(typeof module!=='undefined' && module.exports) module.exports=Realms;

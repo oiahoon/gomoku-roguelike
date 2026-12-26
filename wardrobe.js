@@ -16,6 +16,9 @@ const Wardrobe = (() => {
   const label=(kind,set)=>set ? (kind==='title'?set.title:set.name) : base[kind];
   const swatch=(board,stones)=>'<span class="kit-swatch" aria-hidden="true" data-inlay="'+board+'" data-jade="'+stones+'">'+
     '<i class="stone normal"></i><i class="stone white"></i></span>';
+  // The two columns of the atlas share a camera, so any pair fits any board.
+  const scene=(board,stones)=>'<span class="kit-scene" data-inlay="'+board+'" data-jade="'+stones+'" aria-hidden="true">'+
+    swatch(board,stones)+'</span>';
   const lock='<svg aria-hidden="true" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="8" rx="1.5"/><path d="M5 7V4a3 3 0 0 1 6 0v3M8 10v2"/></svg>';
 
   function create(load,save) {
@@ -66,19 +69,27 @@ const Wardrobe = (() => {
     function panel() {
       sync();
       apply();
-      let tab='board';
+      let tab='board', trial=null;
       const actions={};
-      const preview=()=>swatch(worn.board,worn.stones)+'<span><b>'+label('title',selected('title'))+'</b><small>'+
-        label('board',selected('board'))+'棋盘 · '+label('stones',selected('stones'))+'棋子</small></span>';
-      const note=()=>temporary?'存储不可用，改动仅本页有效。':'在一局山海行或每日同盘中达成目标，终局解锁。可自由混搭，不影响得分。';
+      function preview() {
+        const pick=kind=>trial && kind===tab?trial:selected(kind);
+        const board=pick('board'), stones=pick('stones');
+        const captions={board:label('board',board)+'棋盘',stones:label('stones',stones)+'棋子',title:label('title',pick('title'))};
+        const detail=Object.keys(kinds).filter(key=>key!==tab).map(key=>captions[key]).join(' · ');
+        return scene(board?.id||'',stones?.id||'')+
+          '<span class="kit-caption"><small class="kit-label">'+(trial?'仅预览':'使用中')+'</small>'+
+          '<b>'+captions[tab]+'</b><small>'+detail+'</small></span>';
+      }
+      const note=()=>temporary?'存储不可用，改动仅本页有效。':owned.size===sets.length?'已集齐，可自由混搭，不影响得分。':
+        '点锁预览，可自由混搭。\n山海行或每日同盘终局解锁，不影响得分。';
       function button(set) {
         const id=set?.id || '', name=label(tab,set);
         const locked=id && !owned.has(id), active=worn[tab]===id;
         const status=locked?set.goal:active?'使用中':'已收藏';
         return '<button data-act="wear'+id+'" aria-pressed="'+active+'"'+
-          (locked?' disabled aria-label="'+name+'，未解锁，'+status+'"':'')+'>'+
+          (locked?' class="kit-locked'+(trial===set?' kit-trial':'')+'" aria-label="'+name+'，未解锁，'+status+'，'+(trial===set?'结束预览':'点按预览')+'"':'')+'>'+
           (tab==='title'?'<span class="kit-stamp" aria-hidden="true">'+(set?name[0]:'一')+'</span>':
-            swatch(tab==='board'?id:worn.board,tab==='stones'?id:worn.stones))+
+            scene(tab==='board'?id:worn.board,tab==='stones'?id:worn.stones))+
           '<span><strong>'+name+(locked?lock:'')+'</strong><small>'+status+'</small></span></button>';
       }
       const rows=()=>button(null)+'<button data-act="kitReset">全部恢复默认</button>'+sets.map(button).join('');
@@ -95,8 +106,14 @@ const Wardrobe = (() => {
         for(const btn of box.querySelectorAll('.kit-tabs button')) btn.setAttribute('aria-pressed',btn.dataset.act==='kit'+tab);
       }
       function wear(id) {
-        if(id && !owned.has(id)) return;
+        // Looking at a locked item never applies it, even for the current session.
+        if(id && !owned.has(id)) {
+          trial=trial?.id===id?null:sets.find(set=>set.id===id);
+          show();
+          return;
+        }
         sync();
+        trial=null;
         if(id===null) worn=fresh();
         else worn[tab]=id;
         store();
@@ -107,7 +124,7 @@ const Wardrobe = (() => {
       actions.wear=()=>wear('');
       for(const {id} of sets) actions['wear'+id]=()=>wear(id);
       const tabs=Object.entries(kinds).map(([key,name])=>{
-        actions['kit'+key]=()=>{tab=key;show()};
+        actions['kit'+key]=()=>{tab=key;trial=null;show()};
         return '<button data-act="kit'+key+'" aria-pressed="'+(tab===key)+'">'+name+'</button>';
       }).join('');
       const html='<section id="wardrobe"><div class="kit-preview" role="status">'+preview()+'</div>'+

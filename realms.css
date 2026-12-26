@@ -4,12 +4,18 @@ body[data-realm]:not(.showtime)::before{background:#061c21}
 body[data-realm]:not(.showtime)::after{content:none}
 #landscape{position:fixed;z-index:-1;inset:0;pointer-events:none;user-select:none;overflow:hidden}
 .showtime #landscape{display:none}
-.realm{position:absolute;inset:0;--sky:clamp(210px,25vw,46svh);--wash:#031d20;--far:0.4%;--bank:0.8%;--near:0.6%}
-.realm[data-view="1"]{--far:20.24%;--bank:99.2%;--wash:#04262a}
-.realm[data-view="2"]{--far:40.08%;--near:50%;--wash:#07242a}
-.realm[data-view="3"]{--far:59.92%;--near:50%;--bank:99.2%;--wash:#19252c}
-.realm[data-view="4"]{--far:79.76%;--near:99.4%;--wash:#081f2b}
-.realm[data-view="5"]{--far:99.6%;--near:99.4%;--bank:99.2%;--wash:#05192b}
+.realm{position:absolute;inset:0;--sky:clamp(210px,25vw,46svh);--wash:#031d20;--row:0;--offset:calc(.004 + var(--row)*.1984);--far:calc(var(--offset)*100%);--bank:0.8%;--near:0.6%;
+  --mist:#b6ead2;--light:#ffd17b;--focus:.58;--lift:-14%}
+.realm[data-view="1"]{--row:1;--bank:99.2%;--wash:#04262a;
+  --mist:#cefff5;--light:#99f5ed;--focus:.63;--lift:-9%}
+.realm[data-view="2"]{--row:2;--near:50%;--wash:#07242a;
+  --mist:#c3f6fe;--light:#aff5ff;--focus:.38;--lift:-5%}
+.realm[data-view="3"]{--row:3;--near:50%;--bank:99.2%;--wash:#19252c;
+  --mist:#ffd59f;--light:#ffba67;--focus:.37;--lift:2%}
+.realm[data-view="4"]{--row:4;--near:99.4%;--wash:#081f2b;
+  --mist:#f9eace;--light:#ffedca;--focus:.32;--lift:-2%}
+.realm[data-view="5"]{--row:5;--near:99.4%;--bank:99.2%;--wash:#05192b;
+  --mist:#8cd4ff;--light:#ffda88;--focus:.37;--lift:-1%}
 .realm-sky,.realm-ground{position:absolute;left:0;width:100%;overflow:hidden}
 .realm-sky{top:0;height:var(--sky);background:
   linear-gradient(#02171de6, #031b2040 39%,transparent 62%,var(--wash)),
@@ -18,15 +24,43 @@ body[data-realm]:not(.showtime)::after{content:none}
   linear-gradient(var(--wash), transparent 27%, #01161a99 91%),
   linear-gradient(90deg,#00182245,#031c20b8 35% 68%,#00182245),
   url(foothills.webp) var(--bank) var(--near)/203% 306% no-repeat}
+/* Each light is registered to a landmark in the original panorama. The
+   foreground is a single transparent Blender render tinted by the view. */
+.realm-mist,.realm-ground::before{position:absolute;left:-8%;width:116%;height:68%;bottom:var(--lift);
+  background:linear-gradient(90deg,transparent,var(--mist) 31% 63%,transparent);
+  mask:url(realm-mist.webp) center / 100% 100% no-repeat;opacity:.62}
+.realm-ground::before{content:"";left:-5%;width:110%;height:min(39%,15vw);top:2%;bottom:auto;
+  background:linear-gradient(90deg,var(--light),transparent 41% 66%,var(--mist));opacity:.36}
+[data-view="1"] .realm-mist{height:42%}
+[data-view="2"] .realm-mist{height:83%;opacity:.86}
+[data-view="3"] .realm-mist{opacity:.8}
 .realm-sky::before{content:"";position:absolute;inset:0;
-  background:radial-gradient(ellipse 30% 40% at 36% 86%,#fff4bc30,transparent);
-  animation:mist 9s ease-in-out alternate infinite}
+  background:radial-gradient(ellipse 11% 47% at 22% 59%,#ffbb515c,transparent),
+  radial-gradient(ellipse 4% 14% at 12% 77%,#ffa8479e,transparent)}
+[data-view="1"] .realm-sky::before{background:
+  radial-gradient(ellipse 24% 26% at 46% 82%,#b5fff565,transparent),
+  radial-gradient(ellipse 15% 5% at 18% 88%,#ffdc969c,transparent)}
+[data-view="2"] .realm-sky::before{background:
+  radial-gradient(ellipse 5% 46% at 46% 87%,#adfbff59,transparent),
+  radial-gradient(ellipse 23% 33% at 44% 32%,#ffefca42,transparent)}
+[data-view="3"] .realm-sky::before{background:
+  linear-gradient(110deg,transparent 20%,#ffcb7142 31%,transparent 32%,#ffba4c29 34%,transparent 43%),
+  radial-gradient(ellipse 23% 43% at 36% 29%,#ffe2a583,transparent)}
+[data-view="4"] .realm-sky::before{background:
+  radial-gradient(ellipse 18% 66% at 60% 35%,#fff2cd7a,transparent),
+  radial-gradient(ellipse 5% 23% at 20% 59%,#ffad56a3,transparent)}
 [data-view="5"] .realm-sky::before{background:
   radial-gradient(ellipse 40% 10% at 63% 30%,#ffce7a3d,transparent),
   radial-gradient(circle at 73% 23%,#fffae0 1px,#ffe3a038 2px,transparent 6px),
   radial-gradient(circle at 42% 39%,#fff 1px,transparent 2px)}
-@keyframes mist{from{opacity:.12}to{opacity:.89}}
-body:has(#board:is(.aiming,.counting)) .realm-sky::before,.crossing-active .realm-sky::before{animation-play-state:paused}
+@media(min-width:861px) and (min-height:745px){
+  /* Keep the focal landmark in the open space over the side panel. */
+  .realm-sky{left:calc(var(--rim) - 6vw);right:0;top:36px;width:auto;
+    height:calc((106vw - var(--rim)) * .25);
+    mask-image:radial-gradient(ellipse 85% 54% at 72% 46%,#000 63%,transparent);
+    background-image:linear-gradient(var(--wash),transparent 31% 75%,var(--wash)),url(horizons.webp)}
+  .realm-ground{top:0}
+}
 @media(max-width:860px) and (min-height:611px),(max-width:559px) and (max-height:610px){
   /* The two art planes are anchored to the actual frame, including safe
      insets and browser bars. Neither illustration participates in layout. */
@@ -44,6 +78,7 @@ body:has(#board:is(.aiming,.counting)) .realm-sky::before,.crossing-active .real
     url(foothills.webp) var(--bank) var(--near)/203% 306% no-repeat}
   .realm-sky{mask-image:linear-gradient(transparent,#000 14%,#000 95%,transparent)}
   .realm-ground{mask-image:linear-gradient(transparent,#000 6%)}
+  .realm-ground::before{height:min(37%,23vw);top:-4%}
   #table .numbers{text-shadow:0 1px 4px #00151a,0 0 8px #00151a}
   #table .actions button{text-shadow:0 1px 4px #001519}
 }
@@ -71,6 +106,9 @@ body[data-realm]:not([data-realm="0"]) #table:not([data-inlay]) .corners{--metal
 .crossing-active #stock{color:#94ffdf;text-shadow:0 0 12px #54ffd5}
 .crossing-sky,.rim-light,.star-tide{position:fixed;pointer-events:none;z-index:9}
 .opening-line{position:absolute;pointer-events:none;background:#fff0aa;box-shadow:0 0 3px #ffbd4e,0 0 9px 2px #ffba487a}
+.opening-line::before{content:"";position:absolute;inset:-5px calc(-50% / (var(--nodes) - 1));
+  background:radial-gradient(circle,#fffef0 1.6px,#ffdb67 2px,transparent 5px) 0 0 / calc(100% / var(--nodes)) 100%}
+.opening-column::before{inset:calc(-50% / (var(--nodes) - 1)) -5px;background-size:100% calc(100% / var(--nodes))}
 .star-reflection{position:fixed;pointer-events:none;z-index:1;
   background:radial-gradient(ellipse 45% 72% at 50% 0%,#fed27d96,transparent),
     radial-gradient(ellipse 75% 98% at 50% 0%,#48e0ff55,transparent);
@@ -79,15 +117,18 @@ body[data-realm]:not([data-realm="0"]) #table:not([data-inlay]) .corners{--metal
 .rim-light:after{content:"";position:absolute;top:0;left:0;width:10px;height:10px;transform:translate(-42%,-42%) rotate(45deg);
   background:#ffffea;box-shadow:0 0 8px 3px #ffda74}
 .star-tide{border:1px solid #fff1ba;border-radius:12px;box-shadow:inset 0 0 12px #ffd37a99,0 0 8px 2px #ffcc57,0 0 26px 4px #78e6ff}
-@media(prefers-reduced-motion:reduce){.realm-sky::before{animation:none}}
-@media(max-width:860px) and (min-aspect-ratio:27/50) and (orientation:portrait){
-  /* Keep the moon round even when only a sliver of sky is visible. */
-  .realm[data-view="4"] .realm-sky{
-    background-size:100% 100%,119% 149vw;
-    background-position:0 0,right calc(-99.7vw + (var(--sky) - 24vw)*.32)}
+@media(max-width:860px) and (min-height:611px),(max-width:559px) and (max-height:610px){
+  /* Crop, don't flatten, on short phones. Keep the bridge, the sun and
+     the Milky Way in the narrow strip above the board. */
+  .realm-sky{
+    --slice:max(var(--sky),24vw);
+    background-size:100% 100%,119% calc(var(--slice)*6.24);
+    background-position:0 0,right calc(var(--far) + (var(--sky) - var(--slice)) * (var(--focus) - var(--offset)))}
 }
 @media(min-width:560px) and (max-height:610px){
   .realm{--sky:max(26vw,50svh)}
   .realm::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 29%,#00171dcc 51%,#00171d82)}
   #table .numbers,#table .actions button{text-shadow:0 1px 4px #00151a,0 0 7px #00151a}
 }
+
+.realm-starfall{position:absolute;pointer-events:none}

@@ -989,6 +989,8 @@
   }
   const cell = i => board.querySelector(`[data-i="${i}"]`);
   function paint(state = s, animate = null, committed = false) {
+    // Start decoding when a school is chosen, ahead of its first payout.
+    if(state.school && !reduce.matches && typeof Radiance!=='undefined') Radiance.prepareSchools?.();
     rays.classList.remove('muted-threat');
     board.classList.remove('aiming');
     const size = unit(state), soul=liveSpirit(state);

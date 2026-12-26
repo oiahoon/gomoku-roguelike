@@ -25,6 +25,8 @@
   --timber:linear-gradient(132deg,transparent 24%,#fbe5ef55 46%,transparent 59%),radial-gradient(ellipse at 17% 11%,#f1e8fb,transparent 82%),linear-gradient(123deg,#b1a2da,#ddc5e4 70%,#b2aedc)
 }
 main[data-inlay] #wood{background:var(--timber)}
+main[data-inlay] #wood::before{content:"";position:absolute;inset:0;z-index:-2;border-radius:inherit;pointer-events:none;
+  background:url("kaya.webp") center/cover;mix-blend-mode:luminosity;opacity:.24}
 main[data-inlay] .frame{background:linear-gradient(142deg,var(--tint),var(--edge) 25% 72%,var(--tint));border-color:var(--rim)}
 main[data-inlay] .corners{--metal:var(--rim)}
 main[data-inlay] #board .axis{color:#5e4934}
@@ -35,13 +37,14 @@ main[data-inlay] #board .axis{color:#5e4934}
 [data-jade="maple"]{--ink-top:#995030;--ink-low:#36181a;--pearl:#f6c688;--glint:#ffbc66}
 [data-jade="stars"]{--ink-top:#6e4395;--ink-low:#1c0d33;--pearl:#d7c3f5;--glint:#f5d8ff}
 :is(main[data-jade] :is(#board,#hand),dialog[data-jade] :is(.review-board,.practice-hand),.kit-swatch:not([data-jade=""])) .stone.normal{
-  background:radial-gradient(ellipse 39% 23% at 30% 18%,#fff5,transparent),
-    radial-gradient(circle at 46% 38%,transparent 49%,#0004 64%,var(--glint) 80%),
-    radial-gradient(ellipse at 45% 32%,var(--ink-top),var(--ink-low) 65%)
+  background:radial-gradient(ellipse at 41% 29%,var(--ink-top),var(--ink-low) 67%,var(--glint)),
+    var(--stone) center/cover,var(--ink-low);
+  background-blend-mode:color,normal
 }
 :is(main[data-jade] #board,dialog[data-jade] .review-board,.kit-swatch:not([data-jade=""])) .stone.white{
-  background:radial-gradient(ellipse 46% 27% at 30% 21%,#fff,transparent),
-    radial-gradient(ellipse at 40% 34%,white,#fffcf3 41%,var(--pearl) 69%,#fffcee 84%)
+  background:radial-gradient(ellipse at 40% 34%,transparent 25%,var(--pearl) 77%,transparent),
+    var(--stone) center/cover,#fffcee;
+  background-blend-mode:multiply,normal
 }
 
 .kit-link{width:100%;padding:6px 9px;margin-top:9px;justify-content:flex-start;
@@ -51,20 +54,44 @@ main[data-inlay] #board .axis{color:#5e4934}
 .kit-link .inspect{flex:none;margin-right:3px}
 #wardrobe{--kit-gold:#f7d593;--kit-line:#f4d3943b;--kit-green:#a4e4cd}
 .kit-preview,.kit-grid button{display:flex;text-align:left;border:1px solid var(--kit-line);border-radius:8px}
-.kit-preview{align-items:center;gap:16px;padding:13px 16px;background:linear-gradient(103deg,#071e21,#0b23257d),url('mountains.webp') center 48%/cover}
-.kit-preview b{font:600 21px/1.4 var(--serif);letter-spacing:.12em;color:var(--kit-gold)}
+.kit-preview{position:relative;align-items:center;overflow:hidden;min-height:126px;
+  background:linear-gradient(100deg,#08202115,#082325 52%,#0b232590),url('mountains.webp') center 48%/cover}
+.kit-caption{flex:1;text-align:center;padding:7px 2px}
+.kit-preview b{display:block;font:600 23px/1.5 var(--serif);letter-spacing:.12em;color:var(--kit-gold)}
 #wardrobe small{display:block;font:13px/1.4 system-ui;color:var(--dim);margin-top:3px}
-/* The default tile must not inherit the equipped board from the dialog. */
+#wardrobe .kit-label{color:var(--kit-green);letter-spacing:.12em;margin-top:0}
+#wardrobe:has(.kit-trial) .kit-label{color:var(--kit-gold)}
+/* One optional, two-column atlas. Rows are independently selected for the
+   board with its contact shadows and for the two stones. The smaller live
+   swatch underneath remains visible if the atlas has not loaded. */
+.kit-scene{position:relative;display:block;flex:none;aspect-ratio:3/2;overflow:hidden;
+  width:65px;--board-row:0%;--stone-row:0%;border-radius:4px}
+.kit-scene[data-inlay="bamboo"]{--board-row:16.6667%}
+.kit-scene[data-inlay="snow"]{--board-row:33.3333%}
+.kit-scene[data-inlay="lacquer"]{--board-row:50%}
+.kit-scene[data-inlay="lapis"]{--board-row:66.6667%}
+.kit-scene[data-inlay="maple"]{--board-row:83.3333%}
+.kit-scene[data-inlay="stars"]{--board-row:100%}
+.kit-scene[data-jade="bamboo"]{--stone-row:16.6667%}
+.kit-scene[data-jade="snow"]{--stone-row:33.3333%}
+.kit-scene[data-jade="lacquer"]{--stone-row:50%}
+.kit-scene[data-jade="lapis"]{--stone-row:66.6667%}
+.kit-scene[data-jade="maple"]{--stone-row:83.3333%}
+.kit-scene[data-jade="stars"]{--stone-row:100%}
+.kit-scene:after{content:"";position:absolute;inset:-1.5%;
+  background:url('wardrobe-art.webp') 100% var(--stone-row)/200% 700% no-repeat,
+             url('wardrobe-art.webp') 0% var(--board-row)/200% 700% no-repeat}
+.kit-preview .kit-scene{width:56%;margin-block:-3%;border-radius:0;
+  mask-image:linear-gradient(93deg,#000 79%,transparent 98%)}
 .kit-swatch[data-inlay=""]{--timber:initial;--edge:initial;--rim:initial}
-.kit-swatch{position:relative;flex:none;width:48px;height:40px;overflow:hidden;border-radius:5px;
-  background:var(--timber,url("kaya.webp") center/cover #efc788);border:2px solid var(--edge,#224644);
+.kit-swatch{position:absolute;inset:14% 17% 20%;overflow:hidden;border-radius:5px;
+  background:var(--timber,url("kaya.webp") center/cover #efc788);border:1px solid var(--edge,#224644);
   box-shadow:0 0 0 1px var(--rim,#ffe4a5)}
 .kit-swatch:before{content:"";position:absolute;inset:0;
   background:linear-gradient(90deg,#69452288 1px,transparent 1px) center/33% 100%,
     linear-gradient(#69452288 1px,transparent 1px) center/100% 42%}
-.kit-swatch .stone{position:absolute;width:44%;top:10%;left:13%;box-shadow:0 2px 3px #24140880,inset 1px 1px 2px #fff3}
-.kit-swatch .white{left:46%;top:35%}
-.kit-preview .kit-swatch{width:79px;height:62px}
+.kit-swatch .stone{position:absolute;width:41%;top:8%;left:13%;box-shadow:0 2px 3px #24140880,inset 1px 1px 2px #fff3}
+.kit-swatch .white{left:46%;top:31%}
 .kit-tabs{display:flex;margin:4px 0 12px;border-bottom:1px solid var(--kit-line)}
 .kit-tabs button{flex:1;font-size:15px;color:var(--dim);border-radius:0;padding:4px}
 .kit-tabs button[aria-pressed=true]{color:var(--kit-gold);box-shadow:inset 0 -2px var(--kit-gold)}
@@ -72,28 +99,42 @@ main[data-inlay] #board .axis{color:#5e4934}
 .kit-grid button{justify-content:flex-start;gap:12px;padding:9px 10px;min-height:64px;background:#071f2155}
 .kit-grid button[aria-pressed=true]{background:#b7fee511;border-color:var(--kit-green)}
 .kit-grid button[aria-pressed=true] small{color:var(--kit-green)}
-.kit-grid button:disabled{opacity:1;background:#00171930;border-color:#b5d9dd20}
-.kit-grid button:disabled strong{color:#c0cfc7}
-.kit-grid button:disabled :is(.kit-swatch,.kit-stamp){opacity:.64}
+.kit-grid .kit-locked{background:#00171930;border-color:#b5d9dd20}
+.kit-grid .kit-locked strong{color:#c0cfc7}
+.kit-grid .kit-trial{border-color:var(--kit-gold);background:#f7d59312}
+.kit-grid .kit-trial strong{color:var(--kit-gold)}
 .kit-grid strong{display:flex;align-items:center;gap:5px;font:600 16px/1.25 var(--serif)}
 .kit-grid strong svg{width:13px;height:13px;color:#afc5bf}
 .kit-grid button[data-act="kitReset"]{justify-content:center;font-size:14px;color:var(--kit-gold)}
 .kit-stamp{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:9px;border:1px solid #efa978;
   color:#ffe7b9;background:linear-gradient(125deg,#b65738,#833d34);box-shadow:inset 0 0 0 3px #80301a,inset 0 0 0 4px #ffcf958a;
   font:600 22px/1 var(--serif)}
-@media(hover:hover){.kit-grid button:enabled:hover{background:#ebd0891c;border-color:var(--kit-gold)}}
-@media(max-width:420px){
-  .kit-preview{padding:10px;gap:13px}
-  .kit-preview .kit-swatch{width:62px;height:49px}
+#wardrobe .note{font-size:13px;line-height:1.5;margin-top:12px}
+#wardrobe .kit-note{white-space:pre-line}
+@media(hover:hover){.kit-grid button:hover{background:#ebd0891c;border-color:var(--kit-gold)}}
+@media(max-width:480px){
+  .kit-preview{min-height:86px}
+  .kit-preview b{font-size:21px}
   .kit-grid button{gap:8px;padding:7px;min-height:58px}
-  .kit-grid :is(.kit-swatch,.kit-stamp){width:38px;height:32px}
-  .kit-grid .kit-stamp{width:32px;font-size:18px}
-  #wardrobe small{font-size:12px}
+  .kit-grid .kit-scene{width:52px}
+  .kit-grid .kit-stamp{width:32px;height:32px;font-size:18px}
+  #wardrobe small,#wardrobe .note{font-size:12px}
   .kit-grid strong{font-size:15px}
 }
 @media(max-width:360px){
   .kit-grid{gap:5px}
   .kit-grid button{padding:5px;gap:6px}
-  .kit-grid .kit-swatch{width:32px;height:28px}
+  .kit-grid .kit-scene{width:39px}
   .kit-grid .kit-stamp{width:28px;height:28px;font-size:16px}
+  .kit-preview .kit-scene{width:54%}
+}
+@media(max-height:700px){
+  .inside:has(#wardrobe){padding-block:15px}
+  .inside:has(#wardrobe) h2{font-size:22px;margin-bottom:9px}
+  #wardrobe + .dialog-actions{margin-top:10px}
+  #wardrobe .note{margin-top:8px}
+  .kit-tabs{margin:0 0 7px}
+  .kit-grid{gap:5px}
+  .kit-grid button{padding-block:3px;min-height:48px}
+  .kit-preview b{font-size:19px}
 }

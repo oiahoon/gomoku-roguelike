@@ -1,8 +1,14 @@
-# 弈境 · 血战五子棋 v1.43.0
+# 弈境 · 血战五子棋 v1.44.0
 
 [开始游戏](https://gomoku.miaowu.org/) · [结算演示](https://gomoku.miaowu.org/?showcase=skills) · [绝境借位](https://gomoku.miaowu.org/?tutorial=last) · [借势回春](https://gomoku.miaowu.org/?tutorial=link) · [棋手生涯](https://gomoku.miaowu.org/?career=1) · [版本更新](https://gomoku.miaowu.org/?updates=1) · [顺水推舟](https://gomoku.miaowu.org/?tutorial=tide) · [棋诀共鸣](https://gomoku.miaowu.org/?tutorial=skills) · [山海行](https://gomoku.miaowu.org/?mode=adventure) · [今日挑战](https://gomoku.miaowu.org/?daily=today) · [今日榜](https://gomoku.miaowu.org/?rank=today) · [历史总榜](https://gomoku.miaowu.org/?rank=journey) · [每日同盘](https://gomoku.miaowu.org/?rank=daily) · [教学局](https://gomoku.miaowu.org/?tutorial=1)
 
 一款浏览器里的单人五子棋 Roguelike。你执黑棋，连成五子就能得分、清线、回收棋子。白棋也会连五。你可以提前封住它，或者等它清线，借腾出的空位反击。棋子耗尽且无法补充，或轮到你时无处可下，本局结束。
+
+## v1.44.0 · 玉落山海
+
+- 七种棋子用 Blender 离线制作。棋盘保留动态刻线与坐标，最近落子、预告、技能和灵珠标记继续随棋局更新。
+- 五派结算按实际触发的节拍展示信物。六境山岚、过境与无尽演出沿用原有操作和音效节奏。
+- 收藏里可以近看棋具、预览未解锁的款式。计分、棋谱和排行榜核分继续沿用规则 31。
 
 ## v1.43.0 · 回看妙手
 
@@ -670,7 +676,7 @@ LEVELS=1 TACTICAL=1 node scripts/balance.cjs 500
 - `campaign.js` 棋袋解锁、每日挑战、记录分类与同盘链接。
 - `paths.js` 计算奇遇、点睛、造景和传奇。核分函数与前端共用，`paths-ui.js` 和 `paths.css` 显示选择、标记和结果。
 - `festival.js` 按北京时间日期确定每日奇局，客户端、回放和服务端核分共用。
-- `wardrobe.js`、`wardrobe.css` 收藏解锁、外观搭配与本地保存。
+- `wardrobe.js`、`wardrobe.css` 和 `wardrobe-art.webp` 负责收藏、预览、外观搭配与本地保存。
 - `submission.js` 按终局标识记录本地提交回执、待处理请求与撤下状态。
 - `practice.js`、`practice.css` 结算中的独立重练，读取复盘发现的机会，在原局之外模拟一到两手。
 - `game.js` 交互、教学、渲染、动效与本机存档。
@@ -680,7 +686,7 @@ LEVELS=1 TACTICAL=1 node scripts/balance.cjs 500
 - `skill-fx.js`、`skill-fx.css` 棋诀与特殊棋子的局部特效及收益提示。
 - `payout.js` 根据引擎结算拆出各步得分和实际回收。
 - `bloom.js`、`bloom.css` 统一调度逐颗计分、滚分、回收与弦音。
-- `radiance.js`、`radiance.css` 和 `auras.webp` 绘制三类结算，按同一时钟播放并随回合清场。
+- `radiance.js`、`radiance.css`、`auras.webp` 和 `school-charms.webp` 绘制三类结算与五派信物，按同一时钟播放并随回合清场。
 - `showcase.js` 从真实开局、试炼或预设残局生成十幕演示。
 - `highlight-link.js` 编码个人高光棋谱并在本机复盘。
 - `scripts/settlement.cjs` 逐手核对结算动画与引擎结果，统计演出时长。
@@ -693,6 +699,7 @@ LEVELS=1 TACTICAL=1 node scripts/balance.cjs 500
 - `replay.js` 将最终走法编码，按相同规则重建整局并核分。
 - `invite-card.js` 在本机绘制战绩图。
 - `index.html`、`style.css`、`social.css`、`seal.svg` 和 `mountains.webp` 为页面、主题和本地美术资源。
+- `scripts/render-stones.py`、`render-charms.py`、`render-realm-mist.py` 与 `render-wardrobe.py` 是 Blender 5 离线制作脚本。按各文件开头的命令在仓库根目录复现，需要 cwebp，收藏图集另需 ImageMagick。浏览器只需加载 WebP。替换已有贴图时，预加载和样式须指向同一新缓存地址。
 
 ### 部署
 

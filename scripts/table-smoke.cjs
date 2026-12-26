@@ -50,7 +50,7 @@ async function check(browser,width,height,boardWidth) {
       const image=new Image();
       image.src=link.href;
       await image.decode();
-      return link.getAttribute('href');
+      return new URL(link.href).pathname.split('/').pop();
     }));
   });
   for(const texture of ['obsidian.webp','ivory.webp','kaya.webp']) assert(loaded.includes(texture));

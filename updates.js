@@ -1,8 +1,9 @@
 // Newest first. Version links, the dialog and cache-key checks share this entry.
 const Updates = (() => {
   'use strict';
-  const version = '1.43.0';
+  const version = '1.44.0';
   const past = [
+    ['1.43.0','回看妙手','选诀时可看盘，复盘标出构筑亮点。重练成功后，查看加分与倍率如何接续。'],
     ['1.42.0','回锋传势','星罗、镇岳大成后，回锋可点亮传势 +400。逐浪初潮 +180。无尽第 28 次连五提前补 1 颗，第 30 次见云海。'],
     ['1.41.0','永恒棋 · 多路回锋','登峰、问月赠永恒棋。登峰后，换向穿过金痕上的永恒棋可精准回锋。'],
     ['1.40.0','势尽 · 换线再起','白棋封不住的同一条线，连收三次后暂时势尽。换线连五后恢复。'],
@@ -54,10 +55,10 @@ const Updates = (() => {
     const history=past.map(([v,title,detail])=>
       '<div><b>v'+v+'　'+title+'</b><p>'+detail+'</p></div>').join('');
     return '<section class="release"><div class="release-head"><b>v'+version+'</b>当前版本</div>'+
-      '<h3>回看妙手</h3><p>复盘会标出多次触发的强化传势、绝学等亮点。点「本局最佳」回看得分最高的一手，重练成功后还能看清加分和倍率是怎么接起来的。</p></section>'+
-      '<div class="changes"><p><strong>选诀</strong>　第一门棋诀就能看到所属流派。初入无尽时，换招前能看到续命是否已用、绝学还能用几次。</p>'+
-      '<p><strong>过境</strong>　本手得分和补给一起留在盘下。无尽中，复盘会提示离提前补给和云海还有几次连五。</p>'+
-      '<p><strong>回放</strong>　高光定格时，关键加成移到棋盘下方。连续得分时，熟悉的棋诀接得更快。</p></div>'+
+      '<h3>玉落山海</h3><p>玄玉映着天光，月白落在榧木上。翻倍棋镶金，永恒棋绕紫晶，封锁棋嵌青玉。留场棋仍有一圈虚线。</p></section>'+
+      '<div class="changes"><p><strong>连五</strong>　五派各有信物。留意棋诀发动时的那一拍。</p>'+
+      '<p><strong>过境</strong>　山岚随六境变化，扩盘和踏入无尽时都有新景象。</p>'+
+      '<p><strong>收藏</strong>　近看棋盘与棋子的搭配，未解锁的款式也能先试一试。</p></div>'+
       '<details class="past"><summary>往期更新</summary>'+history+'</details>';
   }
   return Object.freeze({version,html});

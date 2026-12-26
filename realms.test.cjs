@@ -8,6 +8,24 @@ test('the six views follow the actual stage, and endless keeps one sky',()=>{
   assert.deepEqual([undefined,0,1,2,3,4,5,6,7,18].map(R.realm),[0,0,1,2,3,4,5,5,5,5]);
 });
 
+test('gift trails reach the stock without covering the board on short phones and desktops',()=>{
+  for(const [viewport,frame,stock] of [
+    [320,[8,74,304],[239,18,27,24]],
+    [390,[8,161,374],[292,37,34,29]],
+    [1024,[34,80,603],[693,281,96,28]],
+    [1280,[143,85,625],[833,298,110,32]]
+  ]){
+    const [x,y,size]=frame,[left,top,width,height]=stock;
+    const r=R.giftBounds({left:x,top:y,right:x+size,width:size},
+      {left,top,width,height,bottom:top+height},viewport);
+    assert.ok(r.left>=0 && r.left+r.w<=viewport && r.top>=0);
+    assert.ok(r.top+r.h<=y || r.left>=x+size);
+    assert.ok(r.X>0 && r.X<r.w && r.Y>0 && r.Y<r.h);
+    assert.equal(r.left+r.X,left+width/2);
+    assert.equal(r.top+r.Y,top+height/2);
+  }
+});
+
 test('inverse expansion puts all old intersections back in place on each edge',()=>{
   const unit=s=>100/(Math.max(s.w,s.h)+.84);
   const center=(j,n,s)=>(j-(n-1)/2)*unit(s);
