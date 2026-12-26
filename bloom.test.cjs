@@ -261,6 +261,7 @@ test('illustrated finales and their chords follow the receipt, even under anothe
     for(const slow of [true,false]){
       const clock=Bloom.timeline(plan,award,{slow});
       const route=({duet:'duet',rescue:'rescue',epic:'epic',peak:'epic'})[id];
+      assert.equal(Bloom.finale(plan,award),route);
       assert.equal(clock.route,route);
       assert.equal(clock.cues.find(c=>c.kind==='final').route,route);
       const hit=id==='rescue'?clock.items.filter(e=>e.kind==='land').at(-1).at:clock.final;

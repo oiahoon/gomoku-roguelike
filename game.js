@@ -3082,6 +3082,11 @@
   function showBoard(item) {
     const {before:original,move}=item.replay||Showcase.scene(item.id), b=move.black;
     const before={...original,score:0,skills:original.skills||[]};
+    // Warm just this replay's finish while the player studies the board.
+    if(!reduce.matches && gallery?.speed!=='quick' && typeof Radiance!=='undefined' && Bloom.finale) {
+      const plan=Payout.plan(b,before);
+      if(plan) Radiance.prepareFinish?.(Bloom.finale(plan,Moments.explain(b,before,move.state)));
+    }
     $('signs').hidden=true;
     const placed={...before,board:before.board.slice(),lastBlack:b.i,threat:null,borrow:[]};
     placed.board[b.i]=b.type;

@@ -1,8 +1,15 @@
-# 弈境 · 血战五子棋 v1.44.0
+# 弈境 · 血战五子棋 v1.45.0
 
 [开始游戏](https://gomoku.miaowu.org/) · [结算演示](https://gomoku.miaowu.org/?showcase=skills) · [绝境借位](https://gomoku.miaowu.org/?tutorial=last) · [借势回春](https://gomoku.miaowu.org/?tutorial=link) · [棋手生涯](https://gomoku.miaowu.org/?career=1) · [版本更新](https://gomoku.miaowu.org/?updates=1) · [顺水推舟](https://gomoku.miaowu.org/?tutorial=tide) · [棋诀共鸣](https://gomoku.miaowu.org/?tutorial=skills) · [山海行](https://gomoku.miaowu.org/?mode=adventure) · [今日挑战](https://gomoku.miaowu.org/?daily=today) · [今日榜](https://gomoku.miaowu.org/?rank=today) · [历史总榜](https://gomoku.miaowu.org/?rank=journey) · [每日同盘](https://gomoku.miaowu.org/?rank=daily) · [教学局](https://gomoku.miaowu.org/?tutorial=1)
 
 一款浏览器里的单人五子棋 Roguelike。你执黑棋，连成五子就能得分、清线、回收棋子。白棋也会连五。你可以提前封住它，或者等它清线，借腾出的空位反击。棋子耗尽且无法补充，或轮到你时无处可下，本局结束。
+
+## v1.45.0 · 连五生辉
+
+- 普通连五的金线按实际入账顺序扫过棋子。手机上能看见棋诀汇聚，回收的棋子逐颗飞回余子栏。
+- [高分展翼](https://gomoku.miaowu.org/?showcase=epic)、[末子回生](https://gomoku.miaowu.org/?showcase=rescue)、[棋诀合鸣](https://gomoku.miaowu.org/?showcase=duet) 用独立的 Blender 序列。高分和连锁对齐最后一次计分，续航对齐最后一颗回收棋。
+- 常速与慢放按需加载对应的图集，资源缺失时仍可完成结算。快节奏与减弱动态沿用精简演出。计分、音效时序、棋谱和核分规则 31 保持不变。
+- 在仓库根目录按 `scripts/render-finish.py` 开头的说明可重建三张图集。使用 Blender 5、ImageMagick 与 cwebp，每张按 4 列、3 行存放 12 帧。
 
 ## v1.44.0 · 玉落山海
 

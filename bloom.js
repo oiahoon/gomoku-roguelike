@@ -217,11 +217,13 @@ const Bloom = (() => {
 
   // Draw the fire behind the dial in board coordinates. Its tongues lean
   // upwards even on the sides. No independent timers or particle nodes.
-  function fire(root,top) {
+  function fire(root,top,quick) {
     const canvas=node(root,'canvas','bloom-fire');
     canvas.setAttribute('aria-hidden','true');
     pos(canvas,[50,top<50?59:41]);
-    const size=Math.min(900,Math.ceil(root.clientWidth*devicePixelRatio));
+    // The fire sits behind the vector dial. At quick speed the whole
+    // impulse lasts a few frames, so avoid a full 3x backing surface.
+    const size=Math.min(quick?480:900,Math.ceil(root.clientWidth*devicePixelRatio));
     canvas.width=canvas.height=size;
     const ctx=canvas.getContext('2d');
     if(!ctx) {canvas.remove();return ()=>{}}
@@ -393,7 +395,7 @@ const Bloom = (() => {
       Radiance.create({root,clock,plan,xy,black:b,top,tray,hand,record,animate}) : null;
     const showDial=!art && accent && !reduce && dial(root,top,animate,speed);
     const strike=art?.strike || (showDial && ((value,caption,options)=>{
-      if(power>.15 && !drawFire) drawFire=fire(root,top);
+      if(power>.15 && !drawFire) drawFire=fire(root,top,quick);
       showDial(value,caption,{power,...options});
     }));
     function burn(elapsed) {
@@ -473,24 +475,34 @@ const Bloom = (() => {
       }
       return badges.get(id);
     }
-    // Pull the active seals into the dial before the score bursts out.
+    // When the phone moves the skill strip below the board, the glow
+    // should still start at the lit slots. Use the unclipped flight layer.
     function gather(ms) {
       const target=root.querySelector('.bloom-dial');
-      const [x,y]=ends.local(target);
-      const sources=Array.from(badges.values(),badge=>badge.querySelector('.sigil')).filter(el=>el?.getClientRects().length);
+      const [x,y]=ends.local(art?root:target);
+      const slots=hand?.parentElement?.querySelectorAll('.ink-slot.on');
+      const strip=!!slots?.length;
+      const sources=(strip?[...slots]:Array.from(badges.values(),badge=>badge.querySelector('.sigil')))
+        .filter(el=>el?.getClientRects().length);
       const starts=sources.map(ends.local);
-      animate(target,[{transform:'translate(-50%,-50%) scale(.76)',filter:'brightness(1)'},
-        {transform:'translate(-50%,-50%) scale(.56)',filter:'brightness(1.6)'}],ms,{easing:'ease-in'});
+      const size=art?1:.76;
+      animate(target,[{transform:'translate(-50%,-50%) scale('+size+')'},
+        {transform:'translate(-50%,-50%) scale('+(size*.72)+')'}],ms,{easing:'ease-in'});
       for(const [i,source] of sources.entries()) {
         const [u,v]=starts[i];
-        const icon=source.cloneNode(true);
-        icon.classList.add('bloom-rush');
+        const icon=strip?node(sky,'i','bloom-gather'):source.cloneNode(true);
+        if(!strip) {
+          icon.classList.add('bloom-rush');
+          root.append(icon);
+        }
         icon.style.left=u+'px';icon.style.top=v+'px';
-        root.append(icon);
-        const pose=(p,s)=>'translate(-50%,-50%) translate('+((x-u)*p)+'px,'+((y-v)*p)+'px) scale('+s+')';
-        animate(icon,[{opacity:.5,transform:pose(0,.7)},
-          {opacity:1,offset:.53,transform:pose(.46,1.15)},
-          {opacity:0,transform:pose(1,.35)}],ms,{easing:'ease-in'});
+        const bend=(u-x)*.17;
+        const pose=(p,s)=>'translate(-50%,-50%) translate('+((x-u)*p+bend*Math.sin(p*Math.PI))+'px,'+((y-v)*p)+'px) rotate('+
+          (strip?Math.atan2(y-v,x-u)+Math.PI/2:0)+'rad) scale('+s+')';
+        animate(icon,[{opacity:.4,transform:pose(0,.66)},
+          {opacity:1,offset:.42,transform:pose(.31,1.16)},
+          {opacity:.95,offset:.82,transform:pose(.79,.9)},
+          {opacity:0,transform:pose(1,.25)}],ms,{easing:'ease-in'});
       }
     }
     function light(id,again=false) {
@@ -498,17 +510,28 @@ const Bloom = (() => {
       lights.add(id);
       const el=tray.querySelector('[data-ability="'+id+'"]');
       if(el) {
-        bounce(badgeFor(id),190,badges.size%2?5:-5);
+        const badge=badgeFor(id);
+        bounce(badge,190,badges.size%2?5:-5);
+        const sigil=badge?.querySelector('.sigil');
+        if(sigil) animate(sigil,[{transform:'rotate(-28deg) scale(.7)'},
+          {offset:.38,transform:'rotate(7deg) scale(1.26)'},{transform:'none'}],230);
         el.classList.add('triggered');bounce(el,215,lights.size%2?6:-6,.38);
       }
       if(!reduce && !art) skillCue?.({host:root,result:{...b,effects:[id]},boardOnly:true});
     }
-    function ping(i,caption,special) {
+    function ping(i,caption,special,vertical=false) {
       const el=stone(i);
       if(!el) return;
       el.classList.add('hit');
       bounce(el,special?185:140,i%2?6:-6,.18);
       const [x,y]=xy(i);
+      if(!art && !special) {
+        const star=node(root,'i','bloom-glint');
+        pos(star,[x,y]);
+        animate(star,[{opacity:0,transform:'scale(.3) rotate(-25deg)'},
+          {offset:.3,opacity:1,transform:'scale(1.1) rotate(0deg)'},
+          {opacity:0,transform:'scale(.55) rotate(32deg)'}],170);
+      }
       // Keep the point visible. A new ingredient replaces prior captions
       // where several skills fire on the same crossing.
       if(special) for(const prev of root.querySelectorAll('.bloom-label')) prev.remove();
@@ -517,12 +540,15 @@ const Bloom = (() => {
       text(label,caption);
       const up=y>17 && !(top<50 && y<43);
       const pad=special?22:7;
-      pos(label,[Math.min(100-pad,Math.max(pad,x)),y+(up?-5.4:5.4)]);
+      // A vertical sweep used to cover the next stone with the previous +20.
+      pos(label,vertical?[x+(x>50?-10:10),y]:
+        [Math.min(100-pad,Math.max(pad,x)),y+(up?-6.8:6.8)]);
       animate(label,[{opacity:0,transform:'translate(-50%,-50%) scale(.5)'},
         {opacity:1,offset:.22,transform:'translate(-50%,'+(up?'-86%':'-14%')+') scale(1.26)'},
         {opacity:1,offset:.62,transform:'translate(-50%,-50%) scale(1)'},
         {opacity:0,transform:'translate(-50%,'+(up?'-138%':'38%')+')'}],special?330:260);
     }
+    const beams=[];
     function sweep(line) {
       const path=b.lines[line], [x,y]=xy(path[0]), [u,v]=xy(path.at(-1));
       const beam=node(root,'div','bloom-beam');
@@ -531,7 +557,13 @@ const Bloom = (() => {
       beam.style.rotate=Math.atan2(v-y,u-x)+'rad';
       const steps=clock.items.filter(e=>e.line===line);
       const span=steps.at(-1).at-steps[0].at;
-      animate(beam,[{opacity:1,transform:'scaleX(0)'},{opacity:1,offset:.83,transform:'scaleX(1)'},{opacity:.38,transform:'scaleX(1)'}],span/speed*1.2,{easing:'linear',fill:'forwards'});
+      // The audio accelerates. Pass each intersection on its own exact cue.
+      const frames=steps.map((s,i)=>({opacity:1,offset:(s.at-steps[0].at)/(span+78*speed),
+        transform:'scaleX('+i/(steps.length-1)+')'}));
+      frames.push({opacity:.32,offset:1,transform:'scaleX(1)'});
+      animate(beam,frames,span/speed+78,{easing:'linear',fill:'forwards'});
+      if(!art) beams.push({beam,pivot:path.indexOf(b.i)/(path.length-1)});
+      return x===u;
     }
     function converge(centers,dest,kind) {
       const [x,y]=xy(dest);
@@ -539,10 +571,11 @@ const Bloom = (() => {
         const orb=node(root,'i','bloom-orb '+kind);
         const [u,v]=xy(i);
         pos(orb,[u,v]);
+        const end='translate(-50%,-50%) translate('+(x-u)+'cqi,'+(y-v)+'cqi)';
         animate(orb,[{opacity:.3,transform:'translate(-50%,-50%) scale(.5)'},
           {opacity:1,offset:.2,transform:'translate(-50%,-50%) scale(1.15)'},
-          {opacity:.95,offset:.72,left:x+'%',top:y+'%',transform:'translate(-50%,-50%) scale(.65)'},
-          {opacity:0,left:x+'%',top:y+'%',transform:'translate(-50%,-50%) scale(2.3)'}],385);
+          {opacity:.95,offset:.72,transform:end+' scale(.65)'},
+          {opacity:0,transform:end+' scale(2.3)'}],385);
       }
     }
     // Stamp each contributing stone in place. The final nested seals turn
@@ -561,6 +594,13 @@ const Bloom = (() => {
       if(art) {
         if(clock.route!=='rescue') art.impact(board.closest('.frame'));
         return;
+      }
+      // The line folds back into the winning intersection at the downbeat.
+      for(const {beam,pivot} of beams) {
+        beam.style.transformOrigin=100*pivot+'% center';
+        animate(beam,[{opacity:.75,transform:'scale(1,.75)'},
+          {offset:.36,opacity:1,transform:'scale(.72,1.65)'},
+          {opacity:0,transform:'scale(.02,.5)'}],148,{fill:'forwards'});
       }
       for(const badge of badges.values()) pop(badge,1.13,210);
       if(best) {
@@ -581,24 +621,31 @@ const Bloom = (() => {
       if(!accent) text(gain,'+'+fmt(plan.total));
       gain.style.left=x+'px';gain.style.top=y+'px';
       const pose=(dx,dy,size)=>'translate(-50%,-50%) translate('+dx+'px,'+dy+'px) scale('+size+')';
-      animate(gain,[{opacity:0,transform:pose(0,0,.5)},
-        {offset:.24,opacity:1,transform:pose(0,-12,1.15)},
-        {offset:.42,opacity:1,transform:pose(0,-19,1)},
-        {offset:.83,opacity:.97,transform:pose(.8*(tx-x),.8*(ty-y)-25,.76)},
-        {opacity:0,transform:pose(tx-x,ty-y,.5)}],315,{easing:'ease-in-out'});
+      animate(gain,[{opacity:0,transform:pose(0,0,.4)},
+        {offset:.18,opacity:1,transform:pose(0,-8,1.18)},
+        {offset:.36,opacity:1,transform:pose(0,-10,.99)},
+        {offset:.53,opacity:1,transform:pose(0,-15,1.04)},
+        {offset:.79,opacity:.98,transform:pose(.52*(tx-x),.52*(ty-y)-19,.86)},
+        {opacity:0,transform:pose(tx-x,ty-y,.41)}],300,{easing:'linear'});
       const impact=node(root,'div','bloom-impact');
       pos(impact,accent?[50,top<50?59:41]:xy(b.i));
-      for(let k=0;k<(tier>=4?2:1);k++){
+      const flare=node(impact,'i','bloom-flare');
+      animate(flare,[{opacity:.8,transform:'scale(.1,1.6)'},
+        {offset:.31,opacity:1,transform:'scale(1.03,.87)'},
+        {opacity:0,transform:'scale(1.32,.05)'}],265);
+      for(let k=0;k<(tier>=3?2:1);k++){
         const ring=node(impact,'i','bloom-wave');
-        animate(ring,[{opacity:1,transform:'scale(.12)'},{opacity:0,transform:'scale('+(k?1.4:1)+')'}],400+k*110);
+        animate(ring,[{opacity:1,transform:'scale(.14)'},
+          {offset:.27,opacity:.85,transform:'scale('+(k?1.05:.72)+')'},
+          {opacity:0,transform:'scale('+(k?1.64:1.24)+')'}],365+k*110);
       }
-      const n=6+tier*4+Math.round(10*power);
+      const n=Math.min(quick?14:40,6+tier*4+Math.round(10*power));
       for(let k=0;k<n;k++){
         const spark=node(impact,'i','bloom-spark');
         const a=k*360/n,reach=accent?(41+(k*37)%21)+'cqi':(38+(k*37)%77)+'px';
         const ray=(r,s)=>'rotate('+a+'deg) translateY(-'+r+') scale('+s+')';
         animate(spark,[{opacity:.1,transform:ray('6px',0)},
-          {opacity:1,offset:.32,transform:ray(accent?'32cqi':'26px',1.25)},
+          {opacity:1,offset:.27,transform:ray(accent?'32cqi':'26px',k%3?1.22:1.72)},
           {opacity:0,transform:ray(reach,.4)}],310+k%4*53);
       }
       if(tier>=3) animate(board.closest('.frame'),[
@@ -616,20 +663,25 @@ const Bloom = (() => {
       const [x,y]=src?.getClientRects().length?ends.local(src):ends.cells.get(i);
       const [tx,ty]=ends.stock;
       const converted=index===Number(plan.forge) && (b.refundType==='temp' || b.refundType==='lock');
-      const orb=node(sky,'i','bloom-orb'+(jade?' jade':'')+
-        (converted?' '+b.refundType:!jade && plan.forge && !index?' gold':''));
+      const type=converted?b.refundType:plan.forge && !index?'gold':'normal';
+      const orb=node(sky,'i','bloom-orb bloom-return'+(jade?' jade':'')+(type==='normal'?'':' '+type));
+      // The returning stone is the actual refund, including forged pieces.
+      // Reuse the in-game Blender material. The tail points along the tangent.
+      node(orb,'i','stone '+type);
       orb.style.left=x+'px';orb.style.top=y+'px';
       const dx=tx-x,dy=ty-y, bend=jade?-Math.min(62,Math.max(8,x*.21)):(index%2?1:-1)*(24+index%4*9);
       const frames=Array.from({length:11},(_,k)=>{
         const t=k/10, arc=Math.sin(t*Math.PI), vertical=Math.abs(dy)>Math.abs(dx);
         const u=dx*t+(vertical?bend*arc:0),v=dy*t-(vertical?0:Math.abs(bend)*arc);
-        const angle=jade?Math.atan2(dy-(vertical?0:Math.abs(bend)*Math.PI*Math.cos(t*Math.PI)),
-          dx+(vertical?bend*Math.PI*Math.cos(t*Math.PI):0))+Math.PI/2:0;
-        return {opacity:k===10?0:1,transform:'translate('+u+'px,'+v+'px) rotate('+angle+'rad) scale('+(1.1-.6*t+.35*arc)+')'};
+        const tangent=Math.PI*Math.cos(t*Math.PI);
+        // Relative to the chord, the tangent never crosses the ±π seam.
+        const du=vertical?dx+bend*tangent:dx, dv=vertical?dy:dy-Math.abs(bend)*tangent;
+        const angle=Math.atan2(dy,dx)+Math.atan2(dx*dv-dy*du,dx*du+dy*dv)+Math.PI/2;
+        return {opacity:k===10?0:1,transform:'translate('+u+'px,'+v+'px) rotate('+angle+'rad) scale('+(1.1-.62*t+.36*arc)+')'};
       });
       animate(orb,frames,flight/speed,{easing:'cubic-bezier(.35,0,.6,1)'});
     }
-    let line=-1;
+    let line=-1,vertical=false;
     function reveal(e,next) {
       const ms=next ? (next.at-e.at)/speed : 82;
       art?.trigger(e);
@@ -652,10 +704,17 @@ const Bloom = (() => {
         text(tick,'+1');
         tick.style.left=ends.stock[0]+'px';tick.style.top=ends.stock[1]+'px';
         const dx=e.index%2?1:-1;
-        animate(tick,[{opacity:0,transform:'translate(-50%,-50%) scale(.6)'},
-          {opacity:1,offset:.28,transform:'translate(-50%,-50%) translate('+dx*26+'px,-12px) scale(1.12)'},
-          {opacity:0,transform:'translate(-50%,-50%) translate('+dx*28+'px,-44px)'}],Math.min(225,kick*2.4));
+        // The short portrait theatre has a single counter just below
+        // the back button. Use its empty right gutter for both lanes.
+        const hop=(x,y,k)=>'translate(-50%,-50%) translate('+x+'px,'+y+'px) scale('+k+')';
+        animate(tick,[{opacity:0,transform:hop(0,0,.6)},
+          {opacity:1,offset:.28,transform:ends.sideTicks?hop(23,dx*5,1):hop(dx*26,-12,1.12)},
+          {opacity:0,transform:ends.sideTicks?hop(30,dx*10,.8):hop(dx*28,-44,1)}],Math.min(225,kick*2.4));
         if(e.index+1===plan.returned) {
+          const spark=node(sky,'i','bloom-bank');
+          spark.style.left=ends.stock[0]+'px';spark.style.top=ends.stock[1]+'px';
+          animate(spark,[{opacity:1,transform:'scale(.36)'},{opacity:0,transform:'scale(1.44)'}],
+            Math.min(232,(duration-e.at)/speed));
           text(card.foot,gains());
           if(art && clock.route==='rescue') art.impact(board.closest('.frame'));
         }
@@ -683,11 +742,15 @@ const Bloom = (() => {
         for(const prev of root.querySelectorAll('.bloom-label')) prev.remove();
         if(clock.motif==='harmony' || clock.motif==='legend') stamp(b.i,clock.motif,true);
         if(b.spiritHit?.awake) converge([b.spiritHit.i],b.spiritHit.i,'spirit');
-        if(!art && plan.total>=10000) for(let n=0;n<3;n++) {
+        if(!art && plan.total>=10000) for(let n=0;n<(quick?1:3);n++) {
           const wave=node(root,'i','bloom-wave');
           pos(wave,xy(b.i));
+          // Stop at the far corner. Larger composited rings are clipped
+          // away but still consume texture memory on high-density screens.
+          const [x,y]=xy(b.i);
+          const reach=Math.hypot(Math.max(x,100-x),Math.max(y,100-y))/20.5;
           animate(wave,[{opacity:1,transform:'translate(-50%,-50%) scale(.1)'},
-            {opacity:0,transform:'translate(-50%,-50%) scale(8)'}],735,{delay:n*118*speed});
+            {opacity:0,transform:'translate(-50%,-50%) scale('+reach+')'}],quick?390:735,{delay:n*118*speed});
         }
         tally(plan);
         text(card.name,title);
@@ -695,7 +758,17 @@ const Bloom = (() => {
         text(clears,String(before.clears+1));
         pop(clears);
         kickGain(320,true);
-        for(const i of b.removed) animate(stone(i),[{opacity:1},{opacity:0,transform:'scale(.18) translateY(-34%)'}],215,{fill:'forwards'});
+        // In a dense fast-forward clear, separate recoil layers for up to
+        // 25 stones can stall WebKit right on the downbeat. Lift the group
+        // at once and keep the line contraction and every return in flight.
+        const liftTogether=quick && b.removed.length>12;
+        for(const i of ids) {
+          if(!b.removed.includes(i)) pop(stone(i),1.19,265);
+          else if(liftTogether) stone(i)?.classList.add('banked');
+          else animate(stone(i),[
+            {opacity:1,transform:'scale(1)'},{offset:.21,opacity:1,transform:'scale(1.12)'},
+            {opacity:0,transform:'translateY(-22%) scale(.15)'}],194,{fill:'forwards'});
+        }
         burst();
         return;
       }
@@ -703,8 +776,8 @@ const Bloom = (() => {
       const mult=e.kind==='multiply';
       const amount=(mult?'×':'+')+e.value;
       if(e.kind==='stone') {
-        if(e.line!==line) {line=e.line;sweep(line);text(card.foot,e.label)}
-        ping(e.i,amount,false);
+        if(e.line!==line) {line=e.line;vertical=sweep(line);text(card.foot,e.label)}
+        ping(e.i,amount,false,vertical);
       } else {
         if(e.tag==='trace') {
           for(const hit of [b.traceHit,b.secondHit]) if(hit) {
@@ -762,7 +835,8 @@ const Bloom = (() => {
         const localFlight=art || accent;
         const origin=localFlight?host.getBoundingClientRect():{x:0,y:0};
         const local=el=>{const [x,y]=center(el);return [x-origin.x,y-origin.y]};
-        ends={stock:local(stock),score:local(score),local,cells:new Map(ids.map(i=>[i,local(cells.get(i))]))};
+        const sideTicks=hold && matchMedia('(orientation:portrait) and (max-height:820px)').matches;
+        ends={stock:local(stock),score:local(score),local,sideTicks,cells:new Map(ids.map(i=>[i,local(cells.get(i))]))};
         sky=node(localFlight?host:document.body,'div',localFlight?'bloom-flight':'bloom-sky');
         if(localFlight) root.before(sky);
         sky.setAttribute('aria-hidden','true');
@@ -822,7 +896,7 @@ const Bloom = (() => {
       board.classList.remove('counting');
       for(const el of cells.values()) {
         el?.classList.remove('in-line');
-        el?.querySelector('.stone')?.classList.remove('hit');
+        el?.querySelector('.stone')?.classList.remove('hit','banked');
       }
       for(const el of tray.querySelectorAll('.triggered')) el.classList.remove('triggered');
       finish();
@@ -847,6 +921,6 @@ const Bloom = (() => {
       } else root.remove();
     }
   }
-  return Object.freeze({timeline,play,side,focusStep});
+  return Object.freeze({timeline,play,side,focusStep,finale});
 })();
 if(typeof module!=='undefined' && module.exports) module.exports=Bloom;

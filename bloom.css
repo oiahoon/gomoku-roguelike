@@ -59,7 +59,9 @@
   background:radial-gradient(ellipse,#071c2140,#15160688)}
 #board.counting .intersection.in-line{z-index:2}
 #board.counting .intersection:not(.in-line){opacity:.77}
-#board.counting .in-line .stone.hit{box-shadow:inset 0 0 10px #d79632,0 0 0 2px #fff5a6,0 0 15px 5px #ffcc58}
+#board.counting .in-line .stone.banked{visibility:hidden}
+#board.counting .in-line .stone.hit{box-shadow:inset 0 0 6px #ffac29,0 0 0 1.5px #fff9cc,
+  0 0 4px 2px #e7a433,0 0 12px 4px #ffc54aab,0 3px 5px #50260096}
 .bloom-card{position:absolute;left:50%;width:min(90%,475px);transform:translate(-50%,-50%);z-index:6;
   display:grid;justify-items:center;align-content:center;text-align:center;gap:.2em;
   color:#ffefce;font:600 clamp(10px,3.36cqi,17px)/1.2 var(--serif);padding:.67em 1.3em .77em;
@@ -94,7 +96,7 @@
 .bloom-extra{color:#ffdda0}
 .bloom-equal{color:#e4dbb2;font-size:1.32em}
 .bloom-sum .bloom-gain{font-size:2.19em;color:var(--gain);text-shadow:0 0 .42em var(--rich),0 2px 3px #32230f}
-.bloom.paid .bloom-gain{text-shadow:0 0 .32em var(--rim),0 2px 3px #32230f}
+.bloom.paid .bloom-gain{text-shadow:0 .05em .04em #6e3006,0 0 .28em var(--rim),0 2px 3px #32230f}
 .bloom.paid:is([data-tier="4"],[data-tier="5"]) .bloom-gain{font-size:2.42em}
 .bloom-sum:has(.bloom-extra:not(:empty)){font-size:.88em}
 /* A subtotal without a bonus or multiplier needs only one number. */
@@ -195,21 +197,32 @@
 .bloom.burning .bloom-dial strong{text-shadow:0 .04em #d5550e,0 0 .31em #ff8718,0 .06em .08em #461207}
 .bloom.burning .bloom-dial svg{filter:drop-shadow(0 0 3px #ff9000)}
 .bloom-label,.bloom-impact,.bloom-beam{position:absolute;pointer-events:none}
-.bloom-label{opacity:0;z-index:4;color:#fff9cf;text-shadow:0 2px 3px #110800,0 0 3px #271c06,0 0 9px #422400;
+.bloom-label{opacity:0;z-index:4;color:#fffad5;text-shadow:0 1px 2px #190f03,0 0 3px #271c06,0 0 9px #422400;
+  paint-order:stroke fill;-webkit-text-stroke:.1em #643913;
   white-space:nowrap;font:800 clamp(14px,4.6cqi,27px)/1.14 Georgia,serif}
 .bloom-label.accent{color:#ffedbc;background:#5f2c17f5;border:1px solid #edc881;box-shadow:0 2px 9px #0005;
-  font:650 clamp(11px,3.5cqi,18px)/1.2 var(--serif);padding:.18em .44em;border-radius:3px}
+  font:650 clamp(11px,3.5cqi,18px)/1.2 var(--serif);padding:.18em .44em;border-radius:3px;-webkit-text-stroke:0}
 .bloom-beam{height:clamp(2px,.62cqi,4px);margin-top:-1px;border-radius:4px;background:#fff5be;
   box-shadow:0 0 7px var(--rim),0 0 15px #ffd471;transform-origin:left center}
+.bloom-beam:after{content:"";position:absolute;right:-1.2cqi;top:50%;translate:0 -50%;width:32%;height:2.8cqi;
+  background:linear-gradient(90deg,transparent,#ffc644aa 52%,#fffbd6 92%,white);
+  clip-path:polygon(0 50%,82% 34%,91% 0,100% 50%,91% 100%,82% 66%)}
+.bloom-glint{position:absolute;translate:-50% -50%;width:10%;aspect-ratio:1;opacity:0;
+  background:radial-gradient(white 8%,#fff6c4 35%,var(--rim));
+  clip-path:polygon(50% 0,57% 41%,100% 50%,57% 57%,50% 100%,43% 57%,0 50%,43% 41%)}
 .bloom-impact{width:0;height:0;z-index:2}
+.bloom-flare{position:absolute;width:68cqi;height:6cqi;opacity:0;translate:-50% -50%;
+  background:radial-gradient(ellipse closest-side,#fffbe2 22%,#ffe38796 58%,transparent)}
+.bloom-flare:before{content:"";position:absolute;top:47%;width:100%;height:7%;
+  background:linear-gradient(to right,transparent,var(--rim),white,var(--rim),transparent)}
 .bloom-wave,.bloom-spark{position:absolute;opacity:0;display:block}
 .bloom-wave{width:41cqi;aspect-ratio:1;left:-20.5cqi;top:-20.5cqi;border:2px solid var(--rim);border-radius:50%;box-shadow:0 0 14px var(--rim),inset 0 0 15px var(--rim)}
 .bloom-spark{width:1.15cqi;height:3.6cqi;top:-1.8cqi;left:-.58cqi;background:linear-gradient(white,var(--rim));
   clip-path:polygon(50% 0,100% 54%,50% 100%,0 54%)}
 .bloom-sky{position:fixed;inset:0;overflow:hidden;z-index:90;pointer-events:none;contain:strict}
 .bloom-credit{position:absolute;opacity:0;white-space:nowrap;color:#fff5bc;
-  font:bold clamp(25px,calc(var(--size)*.085),54px)/1 Georgia,serif;letter-spacing:-.035em;
-  -webkit-text-stroke:1px #865123;text-shadow:0 2px 2px #482104,0 0 8px #a3631d,0 0 17px #ffdc6d}
+  font:bold clamp(25px,calc(var(--size)*.096),54px)/1 Georgia,serif;letter-spacing:-.035em;
+  paint-order:stroke fill;-webkit-text-stroke:.115em #67340e;text-shadow:0 2px 2px #482104,0 0 8px #a3631d,0 0 17px #ffdc6d}
 .bloom-orb{position:absolute;display:block;height:15px;width:15px;margin:-7px;opacity:0;border-radius:50%;
   background:radial-gradient(#fff 5%,#cdffec 32%,#7affc4 64%,#15ad93);
   box-shadow:0 0 0 2px #fff9d5,0 0 9px 3px #61efba,0 0 22px 6px #4bedaf96}
@@ -217,12 +230,27 @@
 .bloom-orb.temp:before,.bloom-orb.lock:before{content:"";position:absolute;inset:0}
 .bloom-orb.temp:before{border-radius:50%;background:#dab5ff;border:2px dashed #fff;box-shadow:0 0 10px 3px #cc98ff}
 .bloom-orb.lock:before{border-radius:2px;background:#54e6bd;border:2px solid #e6fff0;transform:rotate(45deg);box-shadow:0 0 10px 3px #48f8c6}
+.bloom-orb.bloom-return{--tail:#5fffc7;width:clamp(15px,calc(var(--size)*.05),26px);height:auto;
+  margin:0;translate:-50% -50%;border:1px solid #e3fff4;box-shadow:0 0 9px 2px var(--tail),0 0 2px #fff}
+.bloom-orb.bloom-return.gold{--tail:#ffce54}
+.bloom-orb.bloom-return.temp{--tail:#d2aaef}
+.bloom-return .stone{position:absolute;inset:0;width:100%;box-shadow:inset 0 0 3px var(--tail)}
+.bloom-return:not(.jade):after,.bloom-gather:after{content:"";position:absolute;left:-12%;top:85%;width:124%;height:220%;
+  background:linear-gradient(180deg,#fbffefee,var(--tail) 21%,transparent 99%);
+  clip-path:polygon(9% 0,44% 7%,51% 26%,56% 7%,91% 0,54% 100%,47% 100%)}
+.bloom-gather{position:absolute;opacity:0;width:12px;aspect-ratio:1;border-radius:50%;--tail:#ffdd82;
+  background:#ffffda;box-shadow:0 0 5px 3px var(--tail),0 0 14px 2px #ffcb67}
+.bloom-gather:after{height:470%}
+.bloom-bank{position:absolute;translate:-50% -50%;width:2.1em;aspect-ratio:1;border-radius:50%;opacity:0;
+  border:1px solid #eaffcf;box-shadow:0 0 12px #57ffb7,inset 0 0 8px #57ffb7}
 #panel:has(.triggered) #build,#build:has(.triggered){opacity:1}
 #stock,#score,#clears{font-variant-numeric:tabular-nums}
 #stock{transform-origin:50% 50%}
 #score{transform-origin:15% 50%}
 @media(prefers-reduced-motion:no-preference){
   #board.counting::before{animation:bloom-hush .1s ease-out}
+  .ink-slot.on:after{content:"";position:absolute;inset:auto 8% -2px;height:1px;
+    background:linear-gradient(90deg,transparent,var(--lit),transparent);animation:bloom-hush .13s ease-out}
   @keyframes bloom-hush{from{opacity:0}}
   .bloom.paid[data-tier="5"]{box-shadow:inset 0 0 38px 5px #ffcf7a}
 }

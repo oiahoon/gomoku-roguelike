@@ -15,6 +15,33 @@ const Radiance = (() => {
   };
   art.src='auras.webp';
 
+  // A run can finish before it ever earns a flourish. Decode only the
+  // matching 4 × 3 sheet, and never wait on a network response to pay out.
+  const sheets=new Map([
+    ['epic',{src:'finish-epic.webp'}],
+    ['rescue',{src:'finish-rescue.webp'}],
+    ['duet',{src:'finish-duet.webp'}]
+  ]);
+  function prepareFinish(route) {
+    const sheet=sheets.get(route);
+    if(!sheet)return;
+    if(!sheet.pending) sheet.pending=new Promise(resolve=>{
+      const image=new Image();
+      image.decoding='async';
+      image.onload=async()=>{
+        try {
+          await image.decode?.();
+          const cell=image.naturalWidth/4;
+          if(cell>0 && Number.isInteger(cell) && cell*3===image.naturalHeight)sheet.image=image;
+        } catch { /* The ink painting and live particles still play. */ }
+        resolve(!!sheet.image);
+      };
+      image.onerror=()=>resolve(false);
+      image.src=sheet.src;
+    });
+    return sheet.pending;
+  }
+
   // Most first moves cannot earn a school. Defer the sheet until a school
   // exists, or the opening beats of a replay if it starts on a paid move.
   let charms,schoolReady=false;
@@ -136,11 +163,12 @@ const Radiance = (() => {
   }
 
   function create({root,clock,plan,xy,black,top,tray,hand,record,animate}) {
+    prepareFinish(clock.route);
     if(!ready) return;
     const {route,items,speed,final,climax,duration}=clock;
     const jade=route==='rescue',blue=route==='duet',gold=route==='epic';
     const big=plan.total>=10000,lasting=(duration-climax)/speed;
-    const color=jade?'#6affc1':'#ffc24f';
+    const color=jade?'#6affc1':blue?'#8acfff':'#ffc24f';
     const spark=stamp(color,true),glow=stamp(color,false);
     const fx=document.createElement('canvas'),ctx=fx.getContext('2d');
     if(!ctx) return;
@@ -178,7 +206,7 @@ const Radiance = (() => {
     count.style.fontSize=min(jade?18:19,105/amount.length)+'cqi';
     const name=add(words,'span','ink-title',title);
     if(title.length>5) name.style.fontSize=min(6,49/title.length)+'cqi';
-    if(clock.best || record) add(finale,'b','ink-record',record?'生涯新高':'本局新高');
+    const seal=(clock.best || record) && add(finale,'b','ink-record',record?'生涯新高':'本局新高');
     root.append(fx);
     root.dataset.finale=route;
     const [px,py]=xy(black.i).map(n=>n*3.6);
@@ -334,7 +362,52 @@ const Radiance = (() => {
       shine(193,123,17+6*cos(f*.011));
       shine(180,250,21+8*sin(f*.008));
     }
-    let last=-100,heavy=false,late=0;
+    // Frame 3 is the downbeat. The last recovered stone, not the initial
+    // score, opens the lotus. Read one cell at most per draw, even in slow
+    // motion or if several beats fall into a single animation frame.
+    const sheet=sheets.get(route);
+    let last=-100,heavy=false,late=0,locked=false,sequence;
+    function unfold(f) {
+      if(f<-135)return;
+      if(!locked) {
+        locked=true;
+        sequence=sheet?.image;
+      }
+      if(!sequence)return;
+      const span=min(440,lasting*.62);
+      const index=f<0?Math.floor((f+135)/45):min(11,3+Math.floor(f*9/span));
+      const cell=sequence.naturalWidth/4;
+      const opening=unit((f+135)/135), rise=unit(f/span);
+      const settle=unit((f-span)/(lasting-span));
+      const scale=.83+.17*ease(opening)+.06*sin(rise*PI)-.025*settle;
+      const size=360*scale;
+      ctx.globalAlpha=(big?.98:.91)*ease(opening)*(1-.34*settle*settle);
+      ctx.drawImage(sequence,index%4*cell,Math.floor(index/4)*cell,cell,cell,
+        (360-size)/2,(360-size)/2,size,size);
+    }
+    // A short inward stroke gives each payoff a direction before impact.
+    // Keep the centre quiet during the held number and limit extra work on
+    // slower phones. The trails use the same real-time clock as the score.
+    function pull(f) {
+      const k=unit((f+164)/164);
+      if(!k || k>=1)return;
+      for(const dir of [-1,1]) {
+        if(blue)trail(180+dir*118,180-dir*98,180+dir*89,180+dir*35,180,180,k,.55);
+        else if(jade)trail(180+dir*112,304,180+dir*26,332,180,192,k,.43);
+        else trail(180+dir*164,77,180+dir*135,177,180,188,k,.56);
+      }
+    }
+    function halo(f) {
+      // The two seals send a travelling pulse around the astrolabe.
+      const k=unit(f/540);
+      if(k>=1)return;
+      for(const dir of [-1,1]) {
+        const a=PI*(.76+k*1.2),r=116+21*sin(k*PI);
+        const x=180+dir*cos(a)*r,y=180+dir*sin(a)*r;
+        shine(x,y,27,1-k*k,glow);
+        shine(x,y,15,1-k*k);
+      }
+    }
     function draw(t) {
       const gap=t-last;
       if(last>=0 && gap>27 && ++late===3)heavy=true;
@@ -344,15 +417,25 @@ const Radiance = (() => {
       ctx.clearRect(0,0,360,360);
       if(t<final)sweep(t);
       if(blue)stars(t,f);
+      if(!heavy && f<0)pull(f);
+      unfold(f);
       if(f<0)return;
-      if(gold)wings(f);
-      if(jade)spring(f);
+      if(blue)halo(f);
+      if(gold && (!sequence || !heavy))wings(f);
+      if(jade) {
+        spring(f);
+        if(f>110 && f<645){
+          const u=(f-110)/535;
+          ctx.save();ctx.translate(180,293);ctx.scale(1,.26);
+          ring(0,0,148*ease(u),1-u,3.2);ctx.restore();
+        }
+      }
       const k=unit(f/420);
       // The pressure wave, a slower second rim, and fast radial streaks
       // share one canvas. Reduce particles, never the score or flight count.
       ring(180,180,194*ease(k),1-k,5-4*k);
       if(big && f>154)ring(180,180,185*ease((f-154)/580),1-(f-154)/580,2.4);
-      const n=heavy?28:flecks.length;
+      const n=heavy?22:sequence?Math.floor(flecks.length*.72):flecks.length;
       ctx.strokeStyle=jade?'#d6ffec':'#fff0af';
       for(let i=0;i<n;i++){
         const p=flecks[i],q=unit(f/p.life);
@@ -368,7 +451,7 @@ const Radiance = (() => {
       }
       if(f<170) {
         const a=1-unit(f/170);
-        shine(180,180,187,a*.94,glow);shine(180,180,big?159:100,a);
+        shine(180,180,162,a*.72,glow);shine(180,180,big?130:88,a*.78);
       }
     }
     function strike(delta,caption,{hold=160}={}) {
@@ -388,13 +471,20 @@ const Radiance = (() => {
       const compact=lasting<800;
       const pose=k=>'scale('+k+')';
       const at=(offset=0)=>({fill:'forwards',delay:climax+offset*speed});
-      animate(wash,[{opacity:0},{opacity:1}],compact?78:119,at());
-      animate(picture,[{clipPath:'circle(0%)'},{clipPath:'circle(76%)'}],compact?150:267,at());
-      animate(count,[{opacity:0,transform:pose(big?2.08:1.54)},
-        {opacity:1,offset:.28,transform:pose(.91)},{opacity:1,offset:.48,transform:pose(1.10)},
-        {opacity:1,transform:pose(1)}],compact?193:340,at(big?58:29));
+      animate(wash,[{opacity:0},{opacity:1}],compact?72:105,at());
+      const edge=jade?'50% 78%':blue?'22% 74%':'50% 51%';
+      animate(picture,[{clipPath:'circle(0% at '+edge+')'},{clipPath:'circle(108% at '+edge+')'}],
+        compact?176:blue?296:244,at());
+      const impactSize=jade?1.24:big?1.68:1.43;
+      animate(count,[{opacity:0,transform:pose(impactSize)},
+        {opacity:1,offset:.19,transform:pose(1.1)},{opacity:1,offset:.32,transform:'scale(1.04,.86)'},
+        {opacity:1,offset:.53,transform:pose(1.09)},{opacity:1,transform:pose(1)}],
+        compact?218:big?380:318,at(big?44:20));
       animate(name,[{opacity:0,transform:'translateY(38%)'},
-        {opacity:1,transform:'none'}],compact?100:205,at(compact?92:157));
+        {opacity:1,transform:'none'}],compact?105:168,at(compact?78:116));
+      if(seal)animate(seal,[{opacity:0,scale:'1.65'}, {opacity:1,scale:'.89',offset:.49},
+        {opacity:1,scale:'1'}],154,{...at(compact?148:238),fill:'both'});
+      for(const {el} of seals)animate(el,[{opacity:1,scale:'1'},{opacity:0,scale:'.54'}],137,at(-70));
       const outro=compact?73:131;
       animate(root,[{opacity:1},{opacity:0}],outro,{delay:duration-outro*speed,fill:'forwards'});
     }
@@ -407,5 +497,5 @@ const Radiance = (() => {
     }
     return {draw,strike,start,impact,trigger,focusY,dispose:()=>strip?.remove()};
   }
-  return Object.freeze({create,charm,prepareSchools});
+  return Object.freeze({create,charm,prepareSchools,prepareFinish});
 })();
