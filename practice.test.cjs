@@ -61,7 +61,7 @@ test('last stone must keep the player alive, with no drills for a generic tip or
   s.bans.fill('white');
   s.board.fill('normal',0,4);
   const unfinished=R.report([s]);
-  assert.deepEqual(unfinished,{lesson:null,html:''});
+  assert.deepEqual(unfinished,{lesson:null,html:'',summary:'',guidance:''});
   const {lesson}=R.report([s,place(s,7)]);
   const start=P.start(lesson);
   assert.equal(start.left,1);
@@ -87,7 +87,31 @@ test('a one-move borrow requires the promised multiplier and points, using the o
   const lower=P.play(retry,24,1);
   assert.ok(lower.done && !lower.won);
   assert.equal(lower.black.points,400);
+  assert.deepEqual(P.breakdown(lower),[]);
   assert.equal(P.play(retry,24,0).black.points,800);
+});
+
+test('rehearsal explains the actual winning line in payout order without changing the branch',()=>{
+  const s=G.adventure(1);
+  s.terrain.fill(null);
+  s.bans.fill('white');
+  s.board.fill('normal',0,4);
+  s.spirit=null;
+  s.lastBlack=3;
+  const finish=changes=>P.play(P.start({before:{...s,bag:['normal'],...changes},kind:'save',steps:1}),4);
+  const win=finish({skills:['heal','greed'],bag:['gold'],borrow:[4]});
+  const copy=structuredClone(win);
+  assert.equal(win.black.points,3000);
+  assert.deepEqual(P.breakdown(win),['连五 100','生生不息联动 +150','翻倍棋 ×2','借位 ×2','贪狼 ×3']);
+  assert.deepEqual(win,copy);
+  assert.deepEqual(P.breakdown(finish({})),[]);
+  const relay=finish({bag:['gold'],strongRelay:true,relayLeft:4});
+  assert.equal(relay.black.points,600);
+  assert.deepEqual(P.breakdown(relay),['底分 100','翻倍棋 ×2','强化传势 +400']);
+  s.terrain[0]='gold';
+  const chain=finish({skills:['edgewise'],strongRelay:true,relayLeft:4});
+  assert.equal(chain.black.points,680);
+  assert.deepEqual(P.breakdown(chain),['连五 100','强化传势 +400','其他 +180']);
 });
 
 test('in a two-ended escape, the solution names only the end still playable after white replies',()=>{

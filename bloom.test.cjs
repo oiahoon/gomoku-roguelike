@@ -35,6 +35,34 @@ function inspect({before,move:{black:b,state}},options) {
   return clock;
 }
 
+test('a replay highlights the largest score jump, preferring a named combo in a tie',()=>{
+  for(const [id,label] of [['plain',null],['duet','星落天涯'],['skills','揽月借位'],['epic','贪狼']]) {
+    const {move:{black},before}=Showcase.scene(id);
+    const plan=Payout.plan(black,before), snapshot=structuredClone(plan);
+    assert.equal(Bloom.focusStep(plan),plan.steps.find(e=>e.label===label) ?? null);
+    assert.deepEqual(plan,snapshot);
+  }
+  for(const [tag,label,value] of [['trace','星落回锋',1000],['relay','强化传势',400]]) {
+    const steps=[{kind:'stone',total:100},{kind:'bonus',tag,label,value,total:100+value},
+      {kind:'bonus',tag:'school',label:'星罗大成',value:240,total:340+value}];
+    assert.equal(Bloom.focusStep({steps}),steps[1]);
+  }
+});
+
+test('familiar chains shorten only the skill pauses and keep the full finale',()=>{
+  const scene=Showcase.scene('skills');
+  const first=inspect(scene), repeat=inspect(scene,{repeat:true});
+  assert(repeat.duration<first.duration);
+  assert.equal(repeat.duration-repeat.gather,first.duration-first.gather);
+  assert.deepEqual(repeat.cues.map(({at,gather,...cue})=>cue),first.cues.map(({at,gather,...cue})=>cue));
+  const skills=repeat.cues.filter(c=>c.chain!=null);
+  assert(skills[1].at-skills[0].at>=350);
+  for(const options of [{quick:true},{slow:true},{record:true},{peak:1}])
+    assert.deepEqual(inspect(scene,{...options,repeat:true}),inspect(scene,options));
+  for(const id of ['rescue','epic'])
+    assert.deepEqual(inspect(Showcase.scene(id),{repeat:true}),inspect(Showcase.scene(id)));
+});
+
 test('all five scenes sync sound, score and actual returns at each playback speed',()=>{
   const tiers = {plain:1,cross:3,skills:4,peak:4,rescue:3};
   for (const {id} of Showcase.list) {

@@ -2,12 +2,13 @@
 .pick-list .choice-stock{color:#a3efd6;font:600 17px/1.5 var(--serif);margin-bottom:10px}
 .pick-list .gain{font-size:13px;line-height:1.5;margin:9px 0 0;border:0;flex-wrap:wrap;row-gap:0}
 .pick-list .gain strong{font:inherit;color:#d6e0cd}
-.skill-sheet [data-act=view]{position:absolute;right:14px;top:21px;min-height:44px;font-size:15px;outline-offset:-2px}
+.pick-list>[data-act=view]{position:absolute;right:14px;top:21px;min-height:44px;min-width:52px;font-size:15px;outline-offset:-2px}
+.pick-list .swap-cost{display:block;width:fit-content;color:#ffd692;font-size:14px;line-height:1.6}
 .skill-sheet .option.art{border:0;border-radius:0;background:transparent;border-top:1px solid #a3c3b740;
   margin:0;padding:12px 0;min-height:72px}
 .skill-sheet .option.art>span{flex:1;font-size:14px}
-.skill-sheet .option.art strong{display:flex;justify-content:space-between;align-items:center;color:var(--cream)}
-.skill-sheet .option.art em{font-size:13px}
+.skill-sheet .option.art strong{display:flex;justify-content:space-between;align-items:center;color:var(--cream);flex-wrap:wrap;column-gap:4px}
+.skill-sheet .option.art em{font-size:13px;text-align:right;text-wrap:balance}
 .skill-sheet .art:enabled:is(:focus-visible,:hover){background:#d6c5980f}
 .skill-sheet .choice-foot{border-top:1px solid #a3c3b740;display:flex;flex-wrap:wrap;gap:6px 16px;
   align-items:center;padding-top:9px;justify-content:space-between}
@@ -20,17 +21,26 @@
 /* Always keep the verified practice entry or next run ahead of rank actions. */
 .finish-head{text-align:center}
 .finish-head>p{font-size:14px;color:#badacd;text-wrap:balance}
+.finish-head>p span{display:inline-block}
 .finish-head .big{margin:6px 0}
 .finish-head .crossing-gap{font:600 19px/1.45 var(--serif);color:var(--cream)}
 .finish-sheet .dialog-actions .primary{min-height:48px;font-size:17px}
 .finish-sheet .dialog-actions+.dialog-actions{margin-top:8px}
 .finish-sheet .dialog-actions .secondary{font-size:14px;padding-inline:6px}
-.finish-sheet .recap{margin-bottom:0;padding-bottom:0}
-.finish-sheet .recap details{margin-top:0}
-.finish-sheet .recap summary{margin:0}
-.finish-sheet .recap+.peak-link{margin-top:8px}
+.finish-sheet .recap{margin:12px 0 0;padding:9px 0 0}
+.finish-sheet .recap+.peak-link{margin:8px 0 12px}
+.peak-link span small:first-child{display:inline-block;margin-left:3px;white-space:nowrap}
+.peak-link span small:last-child{text-wrap:balance}
+.finish-sheet .next-tip,.drill-goal{margin-top:12px}
+.drill-goal p,.finish-sheet p.next-tip{font-size:14px;line-height:1.55;text-wrap:pretty}
+.drill-goal>p{margin-bottom:10px}
+.drill-goal .rehearsal{float:left;width:calc(100% - 90px);min-height:46px;font-size:16px;padding:5px}
+.drill-goal details{font-size:14px;color:var(--dim)}
+.drill-goal details summary{cursor:pointer;line-height:46px;margin:0 0 0 auto;width:fit-content;font-size:14px}
+.drill-goal details p{clear:both;padding-top:6px}
+.drill-goal+.dialog-actions{margin-top:9px}
 @media(max-height:760px),(max-width:360px){
-  .skill-sheet [data-act=view]{top:11px;right:6px}
+  .pick-list>[data-act=view]{top:11px;right:6px}
 }
 @media(max-width:600px){
   #dialog:has(.pick-list){inset:auto 0 0;max-width:100%;max-height:calc(100svh - 22px - env(safe-area-inset-top));
@@ -40,7 +50,7 @@
   #dialog:has(.pick-list)::backdrop{backdrop-filter:none;background:#020e1770}
   #dialog:has(.pick-list) .inside{padding:18px 18px calc(14px + env(safe-area-inset-bottom))}
   #dialog:has(.pick-list) h2{font-size:22px;margin:0 60px 8px 0}
-  .skill-sheet [data-act=view]{top:10px;right:5px}
+  .pick-list>[data-act=view]{top:10px;right:5px}
   .skill-sheet .option.art .sigil{display:none}
   .skill-sheet .option.art{padding:10px 0}
   .finish-sheet .dialog-actions{gap:6px}

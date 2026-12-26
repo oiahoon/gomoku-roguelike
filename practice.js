@@ -4,6 +4,7 @@ const Practice=(()=>{
   'use strict';
   const G=typeof Game!=='undefined' ? Game : require('./engine.js');
   const T=typeof Turns!=='undefined' ? Turns : require('./turns.js');
+  const Y=typeof Payout!=='undefined' ? Payout : require('./payout.js');
 
   function start(lesson) {
     return {lesson,state:lesson.before,left:lesson.steps,done:false};
@@ -22,6 +23,31 @@ const Practice=(()=>{
     const done=won || !left || !!state.over || state.reward;
     const reply=T.describe(T.record(move,before.w)).short;
     return {lesson,state,left,won,done,reply,before,black,slot};
+  }
+
+  // Keep pre-multiplier points and final bonuses on opposite sides of the
+  // factors. Never infer a trigger from the skills owned or the suggested move.
+  function breakdown(run) {
+    const plan=run.won && Y.plan(run.black,run.before);
+    if(!plan) return [];
+    const {steps,base,bonus}=plan;
+    const adds=steps.filter(s=>s.kind==='add');
+    const factors=steps.filter(s=>s.kind==='multiply');
+    const extras=steps.filter(s=>s.kind==='bonus');
+    const plus=s=>s.label+' +'+s.value;
+    if(!factors.length) {
+      const gains=[...adds,...extras];
+      if(!gains.length) return [];
+      const line=steps.filter(s=>s.kind==='stone').at(-1).base;
+      if(gains.length<=2) return ['连五 '+line,...gains.map(plus)];
+      const main=gains.reduce((a,b)=>a.value>=b.value?a:b);
+      return ['连五 '+line,plus(main),'其他 +'+(plan.total-line-main.value)];
+    }
+    const terms=adds.length===1 && !bonus ?
+      ['连五 '+(base-adds[0].value),plus(adds[0])] : ['底分 '+base];
+    for(const s of factors) terms.push(s.label+' ×'+s.value);
+    if(bonus) terms.push(extras.length===1 ? plus(extras[0]) : '额外 +'+bonus);
+    return terms;
   }
 
   // On a hit, keep the five in view on the original grid, before removal or
@@ -142,10 +168,13 @@ const Practice=(()=>{
       const label=done ? '<strong>'+outcome+'</strong>　'+result :
         crafting ? '消耗 2 颗普通棋，炼成 1 颗特殊棋。' :
         '余子 '+state.bag.length+' · 剩 '+run.left+' 手'+(last?'　'+last:'');
-      const goal=reveal ? lesson.solution.replace(/^悔棋后/,'') : lesson.goal;
+      const goal=reveal ? lesson.solution.replace(/^(悔棋后|第 \d+ 手若?)/,'') : lesson.goal;
+      const gains=breakdown(run);
+      const detail=gains.length ? '<span class="practice-gains">'+
+        gains.map(text=>'<span>'+text+'</span>').join(' ')+'</span>' : '';
       host.innerHTML=`<p class="practice-goal">${goal}</p>
         ${board(run,ui)}
-        <p role="status">${label}</p>
+        <p role="status">${label}${detail}</p>
         ${done?'':hand()}
         <div class="dialog-actions">
           <button class="secondary" data-act="hint">${reveal?'收起解法':'看解法'}</button>
@@ -175,6 +204,6 @@ const Practice=(()=>{
     };
     draw();
   }
-  return Object.freeze({start,fuse,play,open});
+  return Object.freeze({start,fuse,play,breakdown,open});
 })();
 if(typeof module!=='undefined' && module.exports) module.exports=Practice;

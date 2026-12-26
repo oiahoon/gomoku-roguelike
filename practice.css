@@ -1,15 +1,15 @@
-.recap .rehearsal{margin-top:8px;float:right;font-size:14px}
-.recap details{margin-top:8px;font-size:14px;color:var(--dim)}
-.recap summary{line-height:42px;cursor:pointer;width:fit-content}
-.recap details p{clear:both}
-#practice{text-align:center}
+#practice{text-align:center;--hand-gap:9px}
 #practice p{font-size:14px;line-height:1.5;text-wrap:pretty}
 #practice p[role=status]{color:#c2eddd;font-variant-numeric:tabular-nums}
+#practice p[role=status]:has(+.dialog-actions){min-height:calc(1lh + var(--hand-gap) + 44px);align-content:center}
+#practice .practice-goal{min-height:3em;align-content:center;text-wrap:balance}
+.practice-gains{display:block;align-content:center;min-height:44px;margin-top:var(--hand-gap);color:#dde5da;font-size:13px;line-height:20px;text-wrap:balance}
+.practice-gains>span{display:inline-block;white-space:nowrap;margin-inline:3px}
 #practice small{display:block;margin-top:9px;color:var(--dim);font-size:12px}
 #practice .review-board{width:min(100%,max(260px,46svh),372px)}
 #practice .intersection[aria-disabled=true]{cursor:default}
 #practice .intersection[data-act]:hover{background:#07534d26;border-radius:50%}
-.practice-hand{display:flex;gap:6px;margin-top:9px}
+.practice-hand{display:flex;gap:6px;min-height:44px;margin-top:var(--hand-gap)}
 .practice-hand .pick{flex:1;flex-direction:row;gap:6px;min-width:0;font-size:14px;padding:6px 2px}
 .practice-hand .pick .stone{width:28px}
 .practice-hand .secondary{font-size:14px;padding:6px 9px}
@@ -26,5 +26,16 @@
 }
 @media(max-width:346px){
   .practice-hand{gap:4px}
-  .practice-hand .pick{flex-direction:column}
+  .practice-hand .pick{padding-inline:1px}
+  .practice-hand .pick .stone{width:21px}
+}
+@media(max-height:660px){
+  .inside:has(#practice){padding:8px 12px}
+  #dialog:has(#practice) h2{font-size:18px;line-height:23px;margin-bottom:3px}
+  #practice{--hand-gap:6px}
+  #practice p{font-size:13px;line-height:18px}
+  #practice .practice-goal{min-height:36px}
+  #practice .review-board{margin-block:7px 8px}
+  #practice .dialog-actions{margin-top:6px}
+  #practice small{margin-top:5px;line-height:16px}
 }

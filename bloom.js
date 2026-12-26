@@ -4,6 +4,20 @@ const Bloom = (() => {
   'use strict';
   const fmt = n => n.toLocaleString('en-US');
   const marked = e => ['inscribe','risk','legend'].includes(e.tag);
+  // Compare the actual jumps on the running counter. A ×3 can be worth
+  // more than a +400, and a line-only clear has no separate highlight.
+  function focusStep(plan) {
+    let focus=null, previous=0, largest=0;
+    for(const step of plan.steps) {
+      const gain=step.total-previous;
+      if(step.kind!=='stone' && (gain>largest || (gain===largest && step.tag && !focus?.tag))) {
+        largest=gain;
+        focus=step;
+      }
+      previous=step.total;
+    }
+    return focus;
+  }
   // Every doubling above 250 adds the same amount of heat. Use the
   // running subtotal, never the player's bank or a future multiplier.
   const scoreHeat = points => Math.min(1,Math.log2(Math.max(250,points)/250)/6);
@@ -39,7 +53,7 @@ const Bloom = (() => {
     return holds;
   }
 
-  function timeline(plan, award, {quick=false,reduce=false,slow=false,record=false,peak=0}={}) {
+  function timeline(plan, award, {quick=false,reduce=false,slow=false,record=false,peak=0,repeat=false}={}) {
     const tone=award.tone || 'clear';
     const marks=plan.steps.filter(marked);
     const school=plan.steps.find(e=>e.tag==='school');
@@ -103,6 +117,12 @@ const Bloom = (() => {
     // Preserve the ordinary stone sweep and recovery. Extend only the
     // chain, including a short wind-up before the common downbeat.
     const holds=stacked?skillHolds(steps,plan.skills):[];
+    // On a familiar chain, trim only the long waits between early skills.
+    // Keep all score and sound cues, the wind-up and the entire payoff.
+    if(repeat && !quick && !slow && !best && !record && !rare && !rescue && !epic &&
+       !steps.some(e=>e.tag==='trace' || e.tag==='relay')) {
+      for(let i=0;i<holds.length;i++) holds[i]=90+(holds[i]-90)*.65;
+    }
     const first=steps.length-holds.length;
     const gather=holds.length?165:0;
     let t=0,rank=0,duets=0,heat=0;
@@ -304,7 +324,8 @@ const Bloom = (() => {
 
   async function play({host,board,black:b,before,award,plan,xy,score,stock,clears,
       tray,hand,paid,skillCue,quick=false,reduce=false,slow=false,record=false,signal,hold=false}) {
-    const clock=timeline(plan,award,{quick,reduce,slow,record,peak:before.peak}), {tier,tone,title,duration,final,flight,speed=1}=clock;
+    const repeat=!hold && b.streakBonus>0 && !b.forcedStreak && plan.skills.every(id=>before.triggers?.[id]);
+    const clock=timeline(plan,award,{quick,reduce,slow,record,peak:before.peak,repeat}), {tier,tone,title,duration,final,flight,speed=1}=clock;
     const ids=[...new Set(b.lines.flat())];
     const cells=new Map(ids.map(i=>[i,board.querySelector('[data-i="'+i+'"]')]));
     const stone=i=>cells.get(i)?.querySelector('.stone');
@@ -415,6 +436,7 @@ const Bloom = (() => {
       if(school && (e.tag==='school' || e===plan)) root.dataset.school=school.school;
       text(card.base,fmt(e.base));
       text(card.mult,'×'+fmt(e.multiplier));
+      card.mult.classList.toggle('unit',e.multiplier===1);
       text(card.extra,e.bonus?'+'+fmt(e.bonus):'');
       text(card.gain,fmt(e.total));
     };
@@ -808,11 +830,20 @@ const Bloom = (() => {
         if(best) text(card.seal,record?'生涯新高':'本局新高');
         root.replaceChildren(card.card);
         root.classList.remove('burning');
-        root.classList.add('paid');
-        text(card.name,title);tally(plan);text(card.foot,gains());
+        // The replay HUD already shows the total and receipt. Leave the
+        // board visible with just the largest contribution and record seal.
+        root.classList.add('paid','held');
+        const focus=focusStep(plan);
+        card.card.style.top='var(--replay-top,'+(top<50?'9%':'91%')+')';
+        text(card.name,focus?.label || title);
+        if(focus) {
+          const value=node(card.name.parentElement,'b','bloom-focus');
+          text(value,(focus.kind==='multiply'?'×':'+')+fmt(focus.value));
+        }
+        tally(plan);text(card.foot,gains());
       } else root.remove();
     }
   }
-  return Object.freeze({timeline,play,side});
+  return Object.freeze({timeline,play,side,focusStep});
 })();
 if(typeof module!=='undefined' && module.exports) module.exports=Bloom;

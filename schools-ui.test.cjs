@@ -15,6 +15,51 @@ function opening(n=6) {
   }
 }
 
+test('the first school draft names all affiliations without committing to a major',()=>{
+  const s={...G.adventure(1),clears:1,reward:true,planSchool:'star'};
+  const before=structuredClone(s);
+  assert.deepEqual(G.offers(s).map(id=>UI.affiliation(s,id)),['青木 / 星罗','金乌','']);
+  assert.equal(UI.affiliation({...s,daily:'2026-12-26'},'seal'),'镇岳');
+  assert.equal(UI.affiliation(opening(),'patience'),'逐浪 / 镇岳');
+  assert.equal(UI.affiliation(s,'constructor'),'');
+  for(const change of [{adventure:false},{demo:true},{intro:true},{rulesVersion:22},
+    {reward:false},{over:'empty'},{clears:3},{skills:['root']}]) {
+    assert.equal(UI.affiliation({...s,...change},'echo'),'');
+  }
+  assert.deepEqual(s,before);
+});
+
+function endless(hits) {
+  return {...G.adventure(1),stage:5,turn:95,clears:21,lines:21,reward:true,event:{stage:4},
+    skills:['heal','root','land','wind','patience','spring'],
+    school:{id:'wood',hits,bonus:90*hits,uses:0,mode:'auto',risk:false,at:17}};
+}
+
+test('the endless trade distinguishes spent skills from giving up an unused revival',()=>{
+  const s=endless(2);
+  assert.equal(UI.swapNote(s,C.recastOptions(s).swap.out),'扩盘已结束');
+  const used={...s,skills:['heal','root','echo','wind','patience','revive'],revived:true,triggers:{revive:1}};
+  assert.equal(UI.swapNote(used,C.recastOptions(used).swap.out),'续命已用');
+  assert.equal(UI.swapNote({...used,revived:false},'revive'),'将放弃续命');
+  assert.equal(UI.swapNote(s,'spring'),'');
+  assert.equal(UI.swapNote(s,undefined),'');
+});
+
+test('refresh previews the charges actually left after the trade without spending it',()=>{
+  for(const [hits,label] of [[1,'剩 2 → 3 次'],[2,'剩 1 → 2 次'],[3,'可再用 1 次']]) {
+    const s=endless(hits), before=structuredClone(s);
+    assert.equal(UI.refreshNote(s),label);
+    assert.deepEqual(s,before);
+    const next=G.upgrade(s,'refresh');
+    assert.equal(C.hitLimit(next)-next.school.hits,4-hits);
+    assert.equal(UI.refreshNote(next),'');
+  }
+  for(const s of [opening(),endless(0),{...endless(2),rulesVersion:25},
+    {...endless(2),school:undefined},{...endless(2),reward:false}]) {
+    assert.equal(UI.refreshNote(s),'');
+  }
+});
+
 test('plans guide the picker without spending a choice or changing the seeded replay',()=>{
   const s=opening(), choice={...s,planSchool:'star'};
   const offered=G.offers(choice);

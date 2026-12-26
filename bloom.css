@@ -76,6 +76,9 @@
 .bloom.paid .bloom-gain{text-shadow:0 0 .32em var(--rim),0 2px 3px #32230f}
 .bloom.paid:is([data-tier="4"],[data-tier="5"]) .bloom-gain{font-size:2.42em}
 .bloom-sum:has(.bloom-extra:not(:empty)){font-size:.88em}
+/* A subtotal without a bonus or multiplier needs only one number. */
+.bloom-sum .bloom-mult.unit,
+.bloom-sum:has(.bloom-mult.unit + .bloom-extra:empty) :is(.bloom-base,.bloom-equal){display:none}
 .bloom-foot{font:500 1em/1.24 system-ui,sans-serif;color:#ffe5bf;min-height:1.24em}
 .bloom.paid .bloom-foot{color:#a5f3d4}
 .bloom-chain{display:flex;align-items:center;justify-content:center;gap:.78em;height:2.85em}
@@ -100,6 +103,15 @@
 .bloom.stacked.paid .bloom-sum{min-height:2.26em}
 .bloom.stacked.paid .bloom-foot{margin-top:.17em}
 .bloom.stacked .bloom-kicker{letter-spacing:.09em}
+/* Replay stills keep the full receipt for inspection, but give the board
+   back to the player. The HUD and caption own the total and breakdown. */
+.bloom.held :is(.bloom-sum,.bloom-chain,.bloom-foot,.bloom-school),
+.bloom.held .bloom-kicker:before,.bloom.held .bloom-kicker:after{display:none}
+.bloom.held .bloom-card{width:fit-content;min-width:48%;max-width:98%;padding:.55em 1em;
+  font-size:clamp(12px,4.35cqi,18px)}
+.bloom.held.paid .bloom-kicker{font-size:1em;gap:.45em;letter-spacing:.04em}
+.bloom.held .bloom-kicker small{order:1;font-size:.85em}
+.bloom-focus{font:700 1.38em/1 Georgia,serif;color:var(--gain);letter-spacing:0}
 .bloom-dial{position:absolute;pointer-events:none;opacity:0;z-index:5;width:46%;aspect-ratio:1;
   display:grid;place-content:center;justify-items:center;gap:1.1cqi;color:#ffe199;
   background:radial-gradient(circle,#071f24fa 0%,#0a272bf2 39%,#174136e6 50%,#0c292ba6 56%,transparent 70%);
@@ -203,6 +215,11 @@
 .showtime #wood{cursor:default}
 .showtime .show-line .stone{box-shadow:0 0 0 2px #fff3b1,0 0 11px #fb9f43}
 .showtime .show-target .stone{outline:3px double #fece77;outline-offset:3px}
+/* The shared replay has no scene picker. Reserve a line beneath the wood
+   from the first frame so replay/stop never moves under the player's thumb. */
+.showtime:has(#sceneList[hidden]) #arena{--replay-strip:clamp(36px,10vw,50px);padding-bottom:var(--replay-strip)}
+.showtime:has(#sceneList[hidden]) .bloom.held{overflow:visible;
+  --replay-top:calc(100% + var(--rail) + .5 * var(--replay-strip) + 8px)}
 #sceneList{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 #sceneList button{padding:6px;gap:7px;color:#e3e2d6;font-size:15px;background:#01857a0a;border:1px solid #d3ddc135;white-space:nowrap}
 #sceneList button small{font:italic 14px Georgia,serif;color:#a1b8ad}

@@ -3,18 +3,27 @@ const Recap = (() => {
   'use strict';
   const G = typeof Game !== 'undefined' ? Game : require('./engine.js');
   const I = typeof Insight !== 'undefined' ? Insight : require('./insight.js');
+  const Y = typeof Payout !== 'undefined' ? Payout : require('./payout.js');
   const pieces = {normal:'普通棋',gold:'翻倍棋',anchor:'永恒棋',lock:'封锁棋',temp:'留场棋'};
   const fmt = n => n.toLocaleString('en-US');
 
   function style(moves) {
-    let stops=0, recovered=0, gold=0, bonus=0, chain=0;
-    const borrow=[], multiple=[];
+    let stops=0, recovered=0, gold=0, bonus=0, chain=0, relays=0, relayPoints=0;
+    const borrow=[], multiple=[], arts=[];
     for(const {before,after,gain} of moves) {
       if(after.reply==='interrupted') stops++;
       if(!gain) continue;
       if(after.lines-before.lines>1) multiple.push(gain);
       const r=after.receipt;
       if(r?.turn!==after.turn || r.points!==gain) continue; // Earlier saves may lack a receipt.
+      if(G.cascade(before) && before.strongRelay && before.relayLeft>0 &&
+         after.relays===(before.relays||0)+1 && r.relayBonus===400 && gain>=r.relayBonus) {
+        relays++;
+        relayPoints+=r.relayBonus;
+      }
+      const art=Y.school(r);
+      if(art && art.school===before.school?.id &&
+          after.school?.bonus-before.school.bonus===art.value) arts.push(art);
       if(r.borrowFactor===2 || r.borrowFactor===3) borrow.push(gain);
       if(r.gold===true) gold++;
       if(Number.isSafeInteger(r.returned) && r.returned>0) recovered+=r.returned;
@@ -24,9 +33,16 @@ const Recap = (() => {
       }
     }
     const total = hits => hits.length+' 手共得 '+fmt(hits.reduce((a,b)=>a+b,0))+' 分';
+    if(relays>=2) return ['强化传势',relays+' 次 · 合计 +'+fmt(relayPoints)];
     if(multiple.length) return ['一手多线',total(multiple)];
     if(borrow.length && (borrow.length>1 || borrow[0]>=1000)) return ['借位反击',total(borrow)];
     if(recovered>=24 && gold*2<moves.filter(m=>m.gain).length) return ['以战养战','连五回收 '+recovered+' 颗'];
+    // A school can change during a run. Don't attribute prior hits to a later mastery.
+    const points=arts.reduce((sum,a)=>sum+a.value,0);
+    if(arts.length>=2 && points>bonus) {
+      const label=arts.every(a=>a.label===arts[0].label)?arts[0].label:'流派绝学';
+      return [label,arts.length+' 次 · 合计 +'+fmt(points)];
+    }
     if(chain>=2) return ['连续抢攻',chain+' 手获连击加分 · 共 +'+fmt(bonus)];
     if(stops>=2) return ['封锁抢先','白棋被阻断 '+stops+' 次'];
     if(borrow.length) return ['借位反击',total(borrow)];
@@ -148,9 +164,18 @@ const Recap = (() => {
     return '白棋预告连五时，先在它将腾出的空位旁铺一子。下一手借位连上这颗棋，可拿至少两倍分。';
   }
 
-  function report(history,{showButton=true}={}) {
+  // Use the same nearby targets during play and at the end of the run.
+  // The advance at 28 and the scenery at 30 are not new stages.
+  function nextStop(s) {
+    if(!G.cascade(s) || s.stage!==7 || s.clears>=30) return '';
+    const gift=G.nextGift(s);
+    return gift<30 ? '再连五 '+(gift-s.clears)+' 次，提前补 '+G.giftSize(s)+' 颗' :
+      '再连五 '+(30-s.clears)+' 次，见云海';
+  }
+
+  function report(history,{showButton=true,primary=false}={}) {
     const end=history?.at(-1);
-    const empty={html:'',lesson:null};
+    const empty={html:'',summary:'',guidance:'',lesson:null};
     if(!end?.over || end.demo) return empty;
     const moves=[];
     for(let i=1;i<history.length;i++) {
@@ -162,13 +187,14 @@ const Recap = (() => {
     const [title,detail]=style(moves);
     const advice=tip(moves,end);
     const drill=typeof advice==='string' ? null : advice;
-    const button=drill && showButton?'<button class="secondary rehearsal" data-act="rehearse">'+
+    const button=drill && showButton?'<button class="'+(primary?'primary':'secondary')+' rehearsal" data-act="rehearse">'+
       '<svg aria-hidden="true"><use href="#attempt"/></svg>重练第 '+(drill.before.turn+1)+' 手</button>':'';
-    const content=drill ? '<p>'+drill.goal+'</p>'+button+
-      '<details><summary>查看解法</summary><p>'+drill.solution+'</p></details>' : '<p>'+advice+'</p>';
-    return {lesson:drill,html:'<section class="recap" aria-label="本局复盘"><div><h3><small>复盘</small>'+title+'</h3><span>'+detail+
-      '</span></div>'+content+'</section>'};
+    const summary='<section class="recap" aria-label="本局复盘"><div><h3><small>复盘</small>'+title+'</h3><span>'+detail+'</span></div></section>';
+    const guidance=drill ? '<section class="drill-goal" aria-label="重练目标"><p>'+drill.goal+'</p>'+button+
+      '<details><summary>查看解法</summary><p>'+drill.solution+'</p></details></section>' :
+      '<p class="next-tip">'+advice+'</p>';
+    return {lesson:drill,summary,guidance,html:summary+guidance};
   }
-  return Object.freeze({report,html:history=>report(history).html});
+  return Object.freeze({report,nextStop,html:history=>report(history).html});
 })();
 if(typeof module !== 'undefined' && module.exports) module.exports=Recap;
