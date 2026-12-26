@@ -391,8 +391,9 @@ const Bloom = (() => {
         {offset:.7,transform:'scaleY(.96)'},{transform:'none'}],
         Math.min(ms,175+power*60),{easing:'linear'});
     }
-    const art=clock.route && typeof Radiance!=='undefined' ?
-      Radiance.create({root,clock,plan,xy,black:b,top,tray,hand,record,animate}) : null;
+    const show=!quick && !reduce && typeof Pageant!=='undefined' && Pageant.select(plan,award,before,b);
+    const art=(clock.route || show?.grade>=3) && typeof Radiance!=='undefined' ?
+      Radiance.create({root,clock,show,plan,xy,black:b,top,tray,hand,record,animate}) : null;
     const showDial=!art && accent && !reduce && dial(root,top,animate,speed);
     const strike=art?.strike || (showDial && ((value,caption,options)=>{
       if(power>.15 && !drawFire) drawFire=fire(root,top,quick);
@@ -844,7 +845,8 @@ const Bloom = (() => {
           {opacity:1,transform:'translate(-50%,-50%)'}],110);
       }
       art?.start();
-      stopSound=Sfx.sequence(clock.cues);
+      if(show?.grade===2)Pageant.glint({root,clock,black:b,xy,animate});
+      stopSound=Sfx.sequence(clock.cues,art && show && {...show,climax:clock.climax,speed});
       const start=performance.now();
       let cursor=0,banking=false,gathered=false;
       await new Promise((resolve,reject)=>{

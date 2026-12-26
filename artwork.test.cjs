@@ -102,3 +102,119 @@ test('the four theatre receipts keep the same totals and sound cues at impact',(
     for(const mode of [{reduce:true},{quick:true}])assert.equal(Bloom.timeline(plan,award,mode).route,undefined);
   }
 });
+
+const Pageant=require('./pageant.js');
+const tableaux=[
+  ['dragon','tide','sea-dragon',1800,36,28],
+  ['summit','guard','mountain-seal',685,24,15],
+  ['stars','star','celestial-dial',420,24,16],
+  ['spring','wood','spring-tree',500,24,16],
+  ['phoenix','gold','fire-phoenix',12300,36,14]
+];
+function receipt(id) {
+  const {before,move:{black,state}}=Showcase.scene(id);
+  const plan=Payout.plan(black,before),award=Moments.explain(black,before,state);
+  return {before,black,plan,award};
+}
+test('the five board transformations are transparent, six columns wide and loaded on demand',()=>{
+  let total=0;
+  for(const [,,name,,count] of tableaux){
+    const {width,height,size}=overlay(name+'.webp');
+    assert.equal(width/6,height/(count/6));
+    assert.ok(width<=2048 && width>=1800);
+    assert.ok(!read('index.html').toString().includes(name+'.webp'));
+    total+=size;
+  }
+  assert.ok(total<2*1024*1024);
+});
+test('school, rescue and record poses peak on their original receipt beat even at slow speed',()=>{
+  assert.deepEqual(Showcase.wonders.map(s=>s.id),tableaux.map(t=>t[0]));
+  for(const [id,element,,total,count,downbeat] of tableaux){
+    const {before,black,plan,award}=receipt(id);
+    assert.equal(plan.total,total);
+    assert.equal(black.points,total);
+    assert.deepEqual(Pageant.select(plan,award,before,black),{grade:4,id:element});
+    assert.ok(black.lines.every(line=>line.includes(black.i)));
+    if(id==='summit'){
+      assert.equal(before.turn,42);
+      assert.deepEqual(black.schoolHit,{id:'guard',level:3,value:280});
+    }
+    for(const slow of [true,false]){
+      const clock=Bloom.timeline(plan,award,{slow});
+      const {frame,lead,release,tail}=Pageant.timing(element,clock);
+      assert.ok(lead*clock.speed<=clock.climax && release<tail);
+      assert.equal(frame(-lead),0);
+      assert.equal(frame(0),downbeat);
+      assert.equal(frame(release),count-1);
+      assert.equal(frame(tail+1000),count-1);
+      const lands=clock.items.filter(e=>e.kind==='land');
+      assert.equal(lands.length,plan.returned);
+      assert.equal(clock.climax,id==='spring'?lands.at(-1).at:clock.final);
+    }
+  }
+});
+test('plain clears and familiar scores do not repeat a full cinematic',()=>{
+  const select=(id,patch={})=>{
+    const {plan,award,before,black}=receipt(id);
+    return Pageant.select(plan,award,{...before,...patch},black).grade;
+  };
+  assert.equal(select('plain'),1);
+  assert.equal(select('cross'),2);
+  assert.equal(select('peak'),4);
+  assert.equal(select('peak',{peak:1200}),3);
+  assert.equal(select('stars',{triggers:{starfall:1}}),3);
+  assert.equal(select('phoenix',{peak:20000}),4);
+  assert.equal(select('spring',{peak:20000}),4);
+});
+test('a cold sheet is shared, invalid frames back off and the two-slot cache evicts the oldest',async()=>{
+  const images=[];
+  let now=1;
+  class Image {
+    constructor(){images.push(this)}
+    async decode(){}
+  }
+  const fx=vm.runInNewContext(read('pageant.js').toString()+';Pageant',{Image,Date:{now:()=>now}});
+  const get=(id,grade=4)=>fx.prepare({id,grade});
+  assert.equal(get('constructor'),undefined);
+  assert.equal(get('wood',3),undefined);
+  assert.equal(images.length,0);
+  const tide=get('tide');
+  assert.equal(tide,get('tide'));
+  Object.assign(images[0],{naturalWidth:2016,naturalHeight:2016});
+  await images[0].onload();
+  assert.equal(await tide,true);
+  const bad=get('guard');
+  Object.assign(images[1],{naturalWidth:1824,naturalHeight:1824});
+  await images[1].onload();
+  assert.equal(await bad,false);
+  assert.equal(bad,get('guard'));
+  now+=3100;
+  const retry=get('guard');
+  images[2].onerror();
+  assert.equal(await retry,false);
+  assert.equal(tide,get('tide'));
+  get('wood');get('guard');
+  assert.deepEqual(images.map(i=>i.src),['sea-dragon.webp','mountain-seal.webp','mountain-seal.webp','spring-tree.webp','mountain-seal.webp']);
+});
+
+test('a decoded bitmap is reused and bitmap failure preserves a usable image',async()=>{
+  const images=[],calls=[];
+  class Image {
+    constructor(){images.push(this);this.naturalWidth=this.naturalHeight=2016}
+    async decode(){}
+  }
+  const createImageBitmap=async image=>{
+    calls.push(image.src);
+    if(calls.length===2)throw Error('bitmap unsupported');
+    return {width:image.naturalWidth,height:image.naturalHeight};
+  };
+  const fx=vm.runInNewContext(read('pageant.js').toString()+';Pageant',{Image,createImageBitmap});
+  for(const id of ['gold','tide']){
+    const show={grade:4,id};
+    const ready=fx.prepare(show);
+    await images.at(-1).onload();
+    assert.equal(await ready,true);
+    assert.equal(fx.prepare(show),ready);
+  }
+  assert.deepEqual(calls,['fire-phoenix.webp','sea-dragon.webp']);
+});

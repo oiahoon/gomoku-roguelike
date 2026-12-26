@@ -991,6 +991,12 @@
   function paint(state = s, animate = null, committed = false) {
     // Start decoding when a school is chosen, ahead of its first payout.
     if(state.school && !reduce.matches && typeof Radiance!=='undefined') Radiance.prepareSchools?.();
+    // One likely sheet as a school forms or the bag empties. Don't make
+    // gallery visits, fast play or data-saver phones pay for unused art.
+    if(!gallery && !committed && !quick && !reduce.matches && !state.over && !navigator.connection?.saveData) {
+      const id=state.bag.length<=2?'wood':state.school && !state.school.hits?state.school.id:null;
+      if(id)Pageant.prepare({id,grade:4});
+    }
     rays.classList.remove('muted-threat');
     board.classList.remove('aiming');
     const size = unit(state), soul=liveSpirit(state);
@@ -1392,7 +1398,7 @@
     const plan=Payout.plan(black,before);
     if(!plan) return false;
     let skip,controller;
-    if((black.points>=10000 || plan.skills.length>=2 || (award.rescued && plan.returned)) && !options.signal && !reduce.matches) {
+    if((black.points>=10000 || plan.skills.length>=2 || Pageant.select(plan,award,before,black).grade===4 || (award.rescued && plan.returned)) && !options.signal && !reduce.matches) {
       controller=new AbortController();
       skip=document.createElement('button');
       skip.className='skip-epic';
@@ -3068,7 +3074,9 @@
   // The gallery borrows only the board and its HUD. Keep s, undo history,
   // tutorials, reward prompts and progression completely separate.
   let gallery=null;
-  const scenes=[...Showcase.list,...Showcase.special];
+  const packs=[Showcase.list,Showcase.special,Showcase.wonders];
+  const scenes=packs.flat();
+  const packOf=item=>packs.findIndex(pack=>pack.includes(item));
   function showURL(id) {
     if(id==='personal') return;
     try {
@@ -3085,7 +3093,13 @@
     // Warm just this replay's finish while the player studies the board.
     if(!reduce.matches && gallery?.speed!=='quick' && typeof Radiance!=='undefined' && Bloom.finale) {
       const plan=Payout.plan(b,before);
-      if(plan) Radiance.prepareFinish?.(Bloom.finale(plan,Moments.explain(b,before,move.state)));
+      if(plan) {
+        const award=Moments.explain(b,before,move.state);
+        const show=Pageant.select(plan,award,before,b);
+        if(show.grade>=4)Pageant.prepare(show);
+        else Radiance.prepareFinish?.(Bloom.finale(plan,award));
+        if(show.grade>=3)Currents.warm();
+      }
     }
     $('signs').hidden=true;
     const placed={...before,board:before.board.slice(),lastBlack:b.i,threat:null,borrow:[]};
@@ -3125,9 +3139,9 @@
     $('showSpeed').textContent=reduce.matches?'静态':gallery.speed==='normal'?'常速':gallery.speed==='slow'?'慢放':'快速';
     $('showSpeed').disabled=reduce.matches;
   }
-  function setScenes(special) {
-    const items=special?Showcase.special:Showcase.list;
-    $('sceneGroup').textContent=special?'基础五局 ⇄':'奇遇五局 ⇄';
+  function setScenes(index) {
+    const items=packs[index];
+    $('sceneGroup').textContent=['奇遇五局 ⇄','山海五局 ⇄','基础五局 ⇄'][index];
     $('sceneList').innerHTML=items.map(({id,title},idx)=>
       '<button data-scene="'+id+'"><small>0'+(idx+1)+'</small><span>'+title+'</span></button>').join('');
   }
@@ -3145,7 +3159,7 @@
     $('sceneGroup').hidden=$('sceneList').hidden=!!replay;
     $('sceneTitle').textContent=replay?'高光回放 · 第 '+(replay.before.turn+1)+' 手':'结算演示';
     $('leaveShow').textContent=back?'返回':'返回棋局';
-    if(!replay) setScenes(Showcase.special.includes(item));
+    if(!replay) setScenes(packOf(item));
     showReady(item);
     $('watch').focus({preventScroll:true});
     if(autoplay) playShow();
@@ -3218,9 +3232,9 @@
   $('leaveShow').onclick=leaveShow;
   $('sceneGroup').onclick=async()=>{
     await stopShow();
-    const special=Showcase.list.includes(gallery.item);
-    setScenes(special);
-    showReady((special?Showcase.special:Showcase.list)[0]);
+    const next=(packOf(gallery.item)+1)%packs.length;
+    setScenes(next);
+    showReady(packs[next][0]);
   };
   $('sceneList').onclick=async e=>{
     const item=scenes.find(x=>x.id===e.target.closest('button')?.dataset.scene);

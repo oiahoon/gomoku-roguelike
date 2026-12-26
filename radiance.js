@@ -162,13 +162,15 @@ const Radiance = (() => {
     return seal;
   }
 
-  function create({root,clock,plan,xy,black,top,tray,hand,record,animate}) {
-    prepareFinish(clock.route);
-    if(!ready) return;
-    const {route,items,speed,final,climax,duration}=clock;
+  function create({root,clock,show,plan,xy,black,top,tray,hand,record,animate}) {
+    const elemental=show?.grade>=3, full=show?.grade===4;
+    if(full)Pageant.prepare(show);
+    else prepareFinish(clock.route);
+    if(!ready && !elemental) return;
+    const {route='epic',items,speed,final,climax,duration}=clock;
     const jade=route==='rescue',blue=route==='duet',gold=route==='epic';
     const big=plan.total>=10000,lasting=(duration-climax)/speed;
-    const color=jade?'#6affc1':blue?'#8acfff':'#ffc24f';
+    const color=elemental?Pageant.colors[show.id]:jade?'#6affc1':blue?'#8acfff':'#ffc24f';
     const spark=stamp(color,true),glow=stamp(color,false);
     const fx=document.createElement('canvas'),ctx=fx.getContext('2d');
     if(!ctx) return;
@@ -183,7 +185,7 @@ const Radiance = (() => {
     const pairs=items.filter(e=>e.tag==='duet');
     let title=clock.title;
     if(jade) title='绝境续局';
-    if(blue) {
+    if(blue && !(full && clock.school)) {
       title=pairs.length?pairs.length>1?'棋诀合鸣':pairs[0].label:plan.skills.length+' 诀齐发';
     }
     const amount=jade?'+'+plan.returned:'+'+plan.total.toLocaleString('en-US');
@@ -195,7 +197,7 @@ const Radiance = (() => {
     const cost=y=>rows.reduce((v,r)=>v+max(0,15-Math.abs(y-r)),0)+
       2*max(0,20-Math.abs(y-xy(black.i)[1]));
     const options=top<50?[58,44,73,84]:[43,57,27,16];
-    const focusY=options.reduce((best,y)=>cost(y)<cost(best)?y:best);
+    const focusY=full?(top<50?90:10):options.reduce((best,y)=>cost(y)<cost(best)?y:best);
     focus.style.top=focusY+'%';
     const finale=add(root,'div','ink-finale');
     const wash=add(finale,'div','ink-wash');
@@ -249,7 +251,7 @@ const Radiance = (() => {
       animate(slot,[{transform:'scale(.86)'},{offset:.27,transform:'scale(1.13)'},{transform:'none'}],170);
     }
     let seals=[];
-    if(blue) {
+    if(blue && !full) {
       const starfall=duet?.skills.includes('slant') && duet.skills.includes('edgewise');
       const icons=[
         'M1 24 9 14 11 16 16 5 23 17 25 15 31 23 M6 24 16 5 14 16 18 13 22 21 M12 24 17 17 21 22M2 26Q9 23 12 26T24 25L30 26',
@@ -408,6 +410,7 @@ const Radiance = (() => {
         shine(x,y,15,1-k*k);
       }
     }
+    const scene=elemental && Pageant.bind({root,show,clock,black,xy,ctx,shine,glow,trail,animate});
     function draw(t) {
       const gap=t-last;
       if(last>=0 && gap>27 && ++late===3)heavy=true;
@@ -415,6 +418,10 @@ const Radiance = (() => {
       if(heavy && gap<29 && (f<0||f>300))return;
       last=t;
       ctx.clearRect(0,0,360,360);
+      if(scene) {
+        ctx.save();scene.draw(f,heavy);ctx.restore();
+        if(full || !clock.route)return;
+      }
       if(t<final)sweep(t);
       if(blue)stars(t,f);
       if(!heavy && f<0)pull(f);
@@ -464,6 +471,7 @@ const Radiance = (() => {
         {opacity:1,transform:pose(1)}],min(hold,158),{fill:'forwards'});
     }
     function start() {
+      scene?.start();
       for(const {el,at} of seals)animate(el,[{opacity:0,scale:'.46'},
         {opacity:1,offset:.53,scale:'1.13'},{opacity:1,scale:'1'}],228,{delay:at,fill:'forwards'});
       // Delays are in display milliseconds. The same speed scaling is
@@ -475,6 +483,9 @@ const Radiance = (() => {
       const edge=jade?'50% 78%':blue?'22% 74%':'50% 51%';
       animate(picture,[{clipPath:'circle(0% at '+edge+')'},{clipPath:'circle(108% at '+edge+')'}],
         compact?176:blue?296:244,at());
+      // Leave the splash visible before the total settles over the water.
+      const plunge=full && show.id==='tide';
+      if(plunge)animate(words,[{opacity:0},{opacity:1}],104,{...at(61),fill:'both'});
       const impactSize=jade?1.24:big?1.68:1.43;
       animate(count,[{opacity:0,transform:pose(impactSize)},
         {opacity:1,offset:.19,transform:pose(1.1)},{opacity:1,offset:.32,transform:'scale(1.04,.86)'},
@@ -490,12 +501,12 @@ const Radiance = (() => {
     }
     function impact(frame) {
       root.classList.add('ink-hit');
-      const power=big?.036:gold?.021:.015;
+      const power=big?.036:full?.031:gold?.021:.015;
       animate(frame,[{transform:'scale(1)'},{offset:.12,transform:'scale('+(1+power)+')'},
         {offset:.29,transform:'scale(.994)'},{offset:.49,transform:'scale('+(1+power*.4)+')'},
         {transform:'scale(1)'}],big?410:292,{easing:'linear'});
     }
-    return {draw,strike,start,impact,trigger,focusY,dispose:()=>strip?.remove()};
+    return {draw,strike,start,impact,trigger,focusY,dispose:()=>{scene?.dispose();strip?.remove()}};
   }
   return Object.freeze({create,charm,prepareSchools,prepareFinish});
 })();

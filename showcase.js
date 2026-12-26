@@ -43,7 +43,34 @@ const Showcase = (() => {
     return {...s,demo:true,drill:id,score:0,peak:0};
   }
 
+  const tableaux=[
+    {id:'dragon',title:'苍龙入海',caption:'双线交汇，借位三倍，苍龙潜入最后落子处。',source:'skills'},
+    {id:'summit',title:'镇岳落印',caption:'封手棋连五，镇岳大成，山印落定。'},
+    {id:'stars',title:'星罗天河',caption:'斜线直抵边缘，飞星、临渊合鸣，五子连成星宿。',source:'duet'},
+    {id:'spring',title:'青木逢春',caption:'末子续局，收回一颗开一朵花，七子归来。',source:'rescue'},
+    {id:'phoenix',title:'凤凰浴火',caption:'双斜线交会，四重倍率，两组合鸣，一手破万。',source:'epic'}
+  ];
+  const wonders=menu(tableaux);
+  // A v31 lock run. Rebuild the board expansion, rewards and school
+  // from the original moves so the seal lands on a genuine guard mastery.
+  function summit() {
+    let s=G.adventure(937112,'lock',31);
+    for(const [i,slot,kind,side] of [
+      [32,1],[18,1],[15,2],[16,1],[29,1],[33,0],[30,0],[31,1,'heal'],[39,0],[32,2],[22,0],
+      [38,2],[36,0],[29,0],[43,0,'gold'],[40,0],[41,0],[37,1,'patience'],[26,1],[28,0],[30,0],
+      [20,0],[34,0],[17,1],[14,0,'edge','E'],[43,0],[50,2,'cross'],[20,0],[35,0],[33,0],
+      [18,0],[29,0],[43,0],[45,1],[54,1],[27,0,'seal'],[37,0],[35,0],[21,0],[19,0],[18,2],[45,0]
+    ]) {
+      s=G.play(s,i,slot).state;
+      if(kind)s=G.upgrade(s,kind,side);
+    }
+    const before={...s,score:0,peak:0};
+    return {before,move:G.play(before,34,2)};
+  }
+
   function scene(id) {
+    if(id==='summit')return summit();
+    id=tableaux.find(t=>t.id===id)?.source || id;
     const extra = features.find(item=>item.id===id);
     if (extra) {
       const before=feature(extra);
@@ -56,6 +83,6 @@ const Showcase = (() => {
     for (const i of path) before = G.play(before,i).state;
     return {before,move:G.play(before,end)};
   }
-  return Object.freeze({list,special,scene});
+  return Object.freeze({list,special,wonders,scene});
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Showcase;

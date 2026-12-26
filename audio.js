@@ -402,9 +402,52 @@ const Sfx = (() => {
     }
   }
 
+  // Material sounds follow the same cancelable group as the counted notes.
+  // The attack is tied to the dive, seal or final return, even in slow play.
+  function element(start,group,{id,climax,speed}) {
+    const hit=start+climax*.001;
+    const fx=(offset,from,to,gain,span,rise,type='noise')=>{
+      const t=Math.max(start,hit+speed*offset);
+      voice(t,to,gain,span,type,group,from,rise);
+    };
+    switch(id) {
+      case 'tide':
+        fx(-.85,220,840,.15,.88,.39);
+        fx(-.57,87,206,.062,.55,.26,'triangle');
+        fx(-.2,1790,190,.14,.44,.21);
+        fx(0,144,47,.19,.56,.082,'sine');
+        fx(.014,960,5300,.19,.53,.089);
+        fx(.092,2900,410,.23,.8,.25);
+        break;
+      case 'gold':
+        for(let i=0;i<13;i++)fx(-.63+i*.066,1180+91*i,4100,.072,.056,.004);
+        fx(-.48,330,2000,.2,.55,.26);
+        fx(-.13,153,71,.136,.51,.13,'triangle');
+        fx(.23,220,2090,.2,.62,.23);
+        fx(.55,850,5300,.128,.64,.28);
+        break;
+      case 'wood':
+        fx(-.41,470,2560,.102,.63,.36);
+        fx(.014,558,1690,.048,.34,.111,'sine');
+        fx(.052,2400,730,.082,.68,.22);
+        break;
+      case 'guard':
+        fx(-.72,86,410,.23,.81,.42);
+        fx(-.24,1640,212,.148,.42,.212);
+        fx(0,208,53,.266,.63,.047,'triangle');
+        for(let i=0;i<7;i++)fx(.023+i*.044,670+192*i,240,.19-i*.017,.11,.006);
+        break;
+      case 'star':
+        fx(-.47,121,1120,.047,.61,.411,'sine');
+        fx(-.21,730,5400,.077,.43,.18);
+        fx(.042,3700,490,.081,.74,.17);
+        break;
+    }
+  }
+
   // The board supplies actual reveal times in ms, including speed changes.
   // Keep the stronger accent when two fast reveals would sound like one.
-  function sequence(cues) {
+  function sequence(cues,show) {
     if (!Array.isArray(cues)) return silent;
     const events = [];
     for (const cue of cues.filter(c => c && Object.hasOwn(priority,c.kind) &&
@@ -415,6 +458,7 @@ const Sfx = (() => {
     }
     if (!events.length) return silent;
     return phrase((start,group)=>{
+      if(show?.grade===4)element(start,group,show);
       const count = events.filter(c=>c.kind==='stone').length;
       let pitch = count<=5 ? 5 : count<=10 ? 3 : 0;
       let adds = 0, powers = 0, returns = 0, support = 0;

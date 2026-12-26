@@ -5,6 +5,9 @@ const G = require('../engine.js'), Payout = require('../payout.js');
 const Moments = require('../moments.js'), Bloom = require('../bloom.js');
 const {select,upgrade} = require('./adventure.cjs');
 const seeds = Number(process.argv[2] ?? 125);
+const Pageant = require('../pageant.js');
+const grades=[0,0,0,0], leads={}, frequency={};
+let shortestFull=null;
 const times = [];
 let turns=0, runs=0;
 
@@ -19,7 +22,18 @@ function run(seed,starter,survival) {
     else {
       assert.equal(plan.steps.at(-1).total,next.score-before.score);
       assert.equal(plan.total,b.points);
-      const clock=Bloom.timeline(plan,Moments.explain(b,before,next),{peak:before.peak});
+      const award=Moments.explain(b,before,next);
+      const clock=Bloom.timeline(plan,award,{peak:before.peak});
+      const show=Pageant.select(plan,award,before,b);
+      grades[show.grade-1]++;
+      if(show.grade===4){
+        leads[show.id]=(leads[show.id]||0)+1;
+        const {lead,tail,release}=Pageant.timing(show.id,clock);
+        assert(lead<=clock.climax && release<tail);
+        shortestFull=Math.min(shortestFull??tail,tail);
+      }
+      const band=before.clears<5?'early':before.clears<21?'middle':'endless';
+      (frequency[band]??=[0,0,0,0])[show.grade-1]++;
       assert.equal(clock.best,before.peak>0 && b.points>before.peak);
       assert.equal(clock.cues.filter(c=>c.ignite).length,Number(clock.best));
       if(clock.best) assert.equal(clock.ignite,clock.items.find(e=>e.total>before.peak).at);
@@ -55,3 +69,5 @@ for(const starter of ['plain','gold','lock','anchor']) {
 times.sort((a,b)=>a-b);
 console.log({runs,turns,clears:times.length,p50ms:times[Math.floor(times.length*.5)],
   p95ms:times[Math.floor(times.length*.95)],maxMs:times.at(-1)});
+
+console.log({grades,leads,frequency,shortestFull});

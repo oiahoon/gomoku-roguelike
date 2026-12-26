@@ -242,3 +242,31 @@ test('rapid ticks yield to the score chord, cap simultaneous voices and tolerate
   quiet.unlock();
   quiet.sequence(steps)();
 });
+
+test('element sounds keep the original beat and share its cancellation even in slow motion',()=>{
+  const Showcase=require('./showcase.js'), Bloom=require('./bloom.js');
+  const Payout=require('./payout.js'), Moments=require('./moments.js'), Pageant=require('./pageant.js');
+  for(const {id} of Showcase.wonders)for(const slow of [false,true]){
+    const {before,move:{black,state}}=Showcase.scene(id);
+    const plan=Payout.plan(black,before),award=Moments.explain(black,before,state);
+    const {cues,climax,speed}=Bloom.timeline(plan,award,{slow});
+    const base=mock(),full=mock();
+    base.audio.sequence(cues);
+    const cancel=full.audio.sequence(cues,{...Pageant.select(plan,award,before,black),climax,speed});
+    const beat=base.voices[0].startTime+climax/1000;
+    const effects=[];
+    for(const key of ['voices','bursts']){
+      const extra=full[key].length-base[key].length;
+      assert.ok(extra>0);
+      assert.deepEqual(full[key].slice(extra).map(v=>v.startTime),base[key].map(v=>v.startTime));
+      effects.push(...full[key].slice(0,extra));
+    }
+    // Water hits on the dive, the wood chime follows the last return.
+    // The pre-hit swell may come from noise alone.
+    const offset={dragon:0,phoenix:-.13,spring:.014,summit:0,stars:.042}[id];
+    assert.ok(effects.some(v=>Math.abs(v.startTime-beat-offset*speed)<1e-6));
+    assert.ok(effects.some(v=>v.startTime<beat) && effects.some(v=>v.startTime>beat));
+    cancel();cancel();
+    assert.ok([...full.voices,...full.bursts].every(v=>v.stops.length===2));
+  }
+});

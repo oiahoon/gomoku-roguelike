@@ -90,3 +90,33 @@
   .ink-slot+.ink-slot:before {content:"";position:absolute;left:-2px;top:46%;width:4px;height:4px;
     transform:rotate(45deg);background:var(--lit);box-shadow:0 0 8px var(--lit)}
 }
+
+/* The grain and the stones stay in the same coordinate space. */
+.element-surface {position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;border-radius:4px}
+.element-rim {position:absolute;inset:0;opacity:0;box-shadow:inset 0 0 6cqi, inset 0 0 1.5cqi;pointer-events:none;z-index:4}
+.element-glint {position:absolute;translate:-50% -50%;width:21%;aspect-ratio:1;pointer-events:none;
+  border:2px solid var(--rim);border-radius:50%;box-shadow:0 0 3cqi var(--rim),inset 0 0 2cqi var(--rim);opacity:0}
+#wood[data-element=tide] {--reflex:#7ceaff}
+#wood[data-element=gold] {--reflex:#ff9126}
+#wood[data-element=wood] {--reflex:#85ffba}
+#wood[data-element=guard] {--reflex:#ffbc68}
+#wood[data-element=star] {--reflex:#dac6ff}
+#wood.element-lit #board.counting:before {opacity:.25}
+#wood.element-lit .occupied:not(.in-line) .stone {
+  box-shadow:0 2px 4px #0009,0 0 6px var(--reflex),inset 0 -2px 3px var(--reflex)}
+#wood.element-lit .bloom[data-power="4"] .ink-seal,
+.bloom[data-power] .ink-wash {display:none}
+#wood[data-element=gold] .bloom[data-power="4"] .ink-words {top:48%}
+#wood[data-element=guard] .bloom[data-power="4"] .ink-words {top:57%}
+#wood[data-element=wood] .bloom[data-power="4"] .ink-words {top:49%}
+#wood[data-element=tide] .bloom[data-power] {--shade:#042037;--rich:#063947;--rim:#9afffb;--gain:#ceffff}
+#wood[data-element=star] .bloom[data-power] {--shade:#110c3a;--rich:#27204d;--rim:#ece0ff}
+.bloom[data-power="4"] .ink-words:before {opacity:.61;inset:-1% 9% -8%}
+.bloom[data-power="4"] .ink-record {top:3%}
+.bloom[data-power="4"] .bloom-dial.ink-focus {height:15%;gap:2cqi}
+.bloom[data-power="4"] .ink-focus .ink-trigger {font-size:5.2cqi}
+.bloom[data-power="4"] .ink-focus .ink-delta {font-size:7.4cqi}
+#wood:has(.skip-epic) .bloom[data-power="4"]:not(.paid) .ink-focus {left:34%;width:63%}
+#wood:has(.skip-epic) .bloom[data-power="4"]:not(.paid) .ink-focus.long {gap:1cqi}
+/* Travelling seals emerge from behind the equation, leaving all digits visible. */
+.bloom[data-power="4"] .bloom-rush {z-index:5;width:5.8cqi;height:5.8cqi}

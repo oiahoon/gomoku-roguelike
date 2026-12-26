@@ -1,8 +1,9 @@
 // Newest first. Version links, the dialog and cache-key checks share this entry.
 const Updates = (() => {
   'use strict';
-  const version = '1.45.0';
+  const version = '1.46.0';
   const past = [
+    ['1.45.0','连五生辉','棋子逐颗亮起，棋诀汇入这一手，最后一击随棋路变化。'],
     ['1.44.0','玉落山海','玄玉与月白、五派信物、六境山岚和末子星河。棋士收藏可预览未解锁的搭配。'],
     ['1.43.0','回看妙手','选诀时可看盘，复盘标出构筑亮点。重练成功后，查看加分与倍率如何接续。'],
     ['1.42.0','回锋传势','星罗、镇岳大成后，回锋可点亮传势 +400。逐浪初潮 +180。无尽第 28 次连五提前补 1 颗，第 30 次见云海。'],
@@ -56,10 +57,10 @@ const Updates = (() => {
     const history=past.map(([v,title,detail])=>
       '<div><b>v'+v+'　'+title+'</b><p>'+detail+'</p></div>').join('');
     return '<section class="release"><div class="release-head"><b>v'+version+'</b>当前版本</div>'+
-      '<h3>连五生辉</h3><p>棋子逐颗亮起，棋诀汇入这一手，最后一击随棋路变化。到「结算演示」试试万象归一、绝境续局和星落天涯。</p></section>'+
-      '<div class="changes"><p><strong>高分</strong>　倍率叠起，赤金羽翼随总分展开。</p>'+
-      '<p><strong>续航</strong>　末子连五，最后一颗棋回到手中时，青莲盛开。</p>'+
-      '<p><strong>连锁</strong>　两枚印记接通星轨，合鸣的分数落在正中。</p></div>'+
+      '<h3>盘中山海</h3><p>从「结算演示」切到「山海五局」，重看苍龙入海、凤凰浴火和三场山海异象。</p></section>'+
+      '<div class="changes"><p><strong>落子</strong>　水火沿着连五的棋路蔓延，龙潜入海，凤凰展翼。</p>'+
+      '<p><strong>回收</strong>　末子续局，棋子逐颗回到手中，青木次第开花。</p>'+
+      '<p><strong>合鸣</strong>　山印落下，星轨串起棋子。快节奏与减弱动态保留简洁结算。</p></div>'+
       '<details class="past"><summary>往期更新</summary>'+history+'</details>';
   }
   return Object.freeze({version,html});
