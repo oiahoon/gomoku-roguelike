@@ -480,7 +480,7 @@ const Bloom = (() => {
     // should still start at the lit slots. Use the unclipped flight layer.
     function gather(ms) {
       const target=root.querySelector('.bloom-dial');
-      const [x,y]=ends.local(art?root:target);
+      const [x,y]=art && show?.grade>=3 ? ends.cells.get(b.i) : ends.local(art?root:target);
       const slots=hand?.parentElement?.querySelectorAll('.ink-slot.on');
       const strip=!!slots?.length;
       const sources=(strip?[...slots]:Array.from(badges.values(),badge=>badge.querySelector('.sigil')))
@@ -801,7 +801,7 @@ const Bloom = (() => {
         if(accent) text(card.name,focus?heading:e.label+' '+amount);
         else text(card.foot,e.label+' '+amount);
         if(accent && !stacked) text(card.foot,e.label+' '+amount);
-        const ornament=e.tag==='school' && typeof Radiance!=='undefined' &&
+        const ornament=e.tag==='school' && show?.grade!==4 && typeof Radiance!=='undefined' &&
           Radiance.charm?.({root,clock,top,art,animate,step:e,focus});
         ping(e.i??b.i,focus || ornament?'':e.label+' '+amount,true);
         pop(mult?card.mult:e.kind==='bonus'?card.extra:card.base,1.24);
@@ -846,7 +846,7 @@ const Bloom = (() => {
       }
       art?.start();
       if(show?.grade===2)Pageant.glint({root,clock,black:b,xy,animate});
-      stopSound=Sfx.sequence(clock.cues,art && show && {...show,climax:clock.climax,speed});
+      stopSound=Sfx.sequence(clock.cues,show && Pageant.score(show,clock,b,xy));
       const start=performance.now();
       let cursor=0,banking=false,gathered=false;
       await new Promise((resolve,reject)=>{

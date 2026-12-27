@@ -1402,10 +1402,18 @@
       controller=new AbortController();
       skip=document.createElement('button');
       skip.className='skip-epic';
-      if(Bloom.side(black,i=>xy(i,before))>50) skip.style.cssText='top:3%;bottom:auto';
-      skip.textContent='跳过结算';
+      skip.setAttribute('aria-label','跳过结算');
       skip.onclick=()=>controller.abort();
-      $('effects').parentElement.append(skip);
+      // The menu is already disabled while scoring. Borrow its space
+      // on small screens so that even the first stone on a rail is visible.
+      if(matchMedia('(max-width:860px),(max-height:610px)').matches){
+        skip.textContent='跳过';
+        $('menu').after(skip);
+      }else{
+        skip.textContent='跳过结算';
+        if(Bloom.side(black,i=>xy(i,before))>50)skip.style.cssText='top:3%;bottom:auto';
+        $('effects').parentElement.append(skip);
+      }
     }
     try {
       await Bloom.play({before,black,award,plan,signal:controller?.signal,board,host:$('effects'),score:$('score'),
@@ -1520,7 +1528,7 @@
       if(liveSpirit(before)?.slot===slot) placed.spirit={...before.spirit,i,slot:null};
       paint(placed,i,true);
       skillCue({piece:b});
-      Sfx.play('black');
+      Sfx.play('black',false,xy(i,before).map(v=>v/100));
       stockUI(before.bag.length - 1);
       if (b.points) {
         const award=Moments.explain(b,before,next);
@@ -1578,7 +1586,7 @@
           if (!b.points) phase('白棋应手 · '+coord(w.i),
             ({guard:'封住了一条成五路线。',block:'挡住了你的连五。',fork:'抢到了双威胁交点。',read:'预判你的下一轮进攻。',counter:'放弃冲四，防你借位反击。'})[next.defense],'hint');
         }
-        Sfx.play('white');
+        Sfx.play('white',false,xy(w.i,response).map(v=>v/100));
         if(next.reply==='redirected') {
           phase('白棋改走 '+coord(w.i),coord(before.threat)+' 被占，白棋另选了落点。','hint');
           await indicate(w.i);
@@ -3175,7 +3183,7 @@
     $('sceneNote').textContent=item.caption;
     paint(placed,b.i,true);
     stockUI(before.bag.length-1);
-    Sfx.play('black');
+    Sfx.play('black',false,xy(b.i,before).map(v=>v/100));
     try {
       await wait(80);
       if(signal.aborted) return;

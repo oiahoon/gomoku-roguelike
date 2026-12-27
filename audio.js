@@ -1,7 +1,7 @@
 // Interactive sounds share one Web Audio clock with the score animation.
 // Stream the longer soundtrack so it doesn't need a full decoded PCM buffer.
 const Sfx = (() => {
-  let ctx, bus, noise, pulse, enabled = true, visible = true;
+  let ctx, bus, noise, pulse, contact, grain, enabled = true, visible = true;
   let music, musicBus, dip, duckOwner;
   let stage = 0, advance = false, library;
   let musicLevel = 50, effectsLevel = 80;
@@ -129,18 +129,74 @@ const Sfx = (() => {
     return bus;
   }
 
-  function voice(start, hz, level, decay, wave = 'triangle', group, fromHz = hz, swell = 0) {
-    const hiss = wave === 'noise';
-    const source = hiss ? ctx.createBufferSource() : ctx.createOscillator();
+  // Reuse the same small strike for placement, counting and the aftermath
+  // of an impact. The high stone modes die off before the board resonance.
+  function strikeBuffer() {
+    const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.067),ctx.sampleRate);
+    const data=buffer.getChannelData(0),grit=noise.getChannelData(0);
+    for(let i=1;i<data.length;i++) {
+      const t=i/ctx.sampleRate, a=t*2*Math.PI;
+      data[i]=(.36*Math.sin(2510*a)+.18*grit[i%grit.length])*Math.exp(-478*t)
+        +.33*Math.sin(1282*a)*Math.exp(-188*t)+.25*Math.sin(568*a)*Math.exp(-108*t);
+    }
+    return buffer;
+  }
+
+  // A 50 ms chip loop has an audible buzz under a long wave or wing sweep.
+  // Share one non-repeating bed and read different windows for either side.
+  const grainSeconds=1.8;
+  function grainBuffer() {
+    const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*grainSeconds),ctx.sampleRate);
+    const samples=buffer.getChannelData(0);
+    let state=23,rumble=0;
+    for(let i=0;i<samples.length;i++) {
+      state^=state<<13;state^=state>>>17;state^=state<<5;
+      const white=state/2147483648;
+      rumble=rumble*.96+.04*white;
+      samples[i]=white*.82+rumble*1.67;
+    }
+    return buffer;
+  }
+
+  // Quantise only the stereo position. The centre and mono path keep
+  // their direct connection, and all sends remain behind the skip fader.
+  function channel(group,x) {
+    if(!group || !Number.isFinite(x) || !ctx.createStereoPanner)return;
+    const column=Math.round(16*Math.min(1,Math.max(0,x)))-8;
+    if(!column)return;
+    group.sends??=new Map();
+    if(!group.sends.has(column)) {
+      const send=ctx.createStereoPanner();
+      send.pan.value=column*.08;
+      send.connect(group.out);
+      group.sends.set(column,send);
+    }
+    return group.sends.get(column);
+  }
+
+  function voice(start, hz, level, decay, wave = 'triangle', group, fromHz = hz, swell = 0, x=group?.x) {
+    const air=wave==='air', tap=wave==='tap', hiss=wave==='noise' || air;
+    const source = hiss || tap ? ctx.createBufferSource() : ctx.createOscillator();
     const gain = ctx.createGain();
-    let pitch;
-    if (hiss) {
-      source.buffer = noise;
-      if (swell) source.loop = true;
+    const send=channel(group,x);
+    if(send)level*=Math.SQRT2; // mono to equal-power stereo
+    let pitch,offset=0;
+    if(tap) {
+      source.buffer=(contact??=strikeBuffer());
+      if(source.playbackRate)source.playbackRate.value=hz;
+      source.connect(gain);
+    } else if (hiss) {
+      if(air) {
+        source.buffer=(grain??=grainBuffer());
+        offset=(group.voices.size*.213)%Math.max(.01,grainSeconds-decay);
+      } else {
+        source.buffer = noise;
+        if (swell) source.loop = true;
+      }
       const filter = ctx.createBiquadFilter();
       filter.type = 'bandpass';
       pitch = filter.frequency;
-      filter.Q.value = 0.85;
+      filter.Q.value = air ? .64 : .85;
       source.connect(filter);
       filter.connect(gain);
     } else {
@@ -149,25 +205,33 @@ const Sfx = (() => {
       pitch = source.frequency;
       source.connect(gain);
     }
-    pitch.value = hz;
-    if (fromHz !== hz && pitch.exponentialRampToValueAtTime) {
+    if(pitch)pitch.value = hz;
+    if (fromHz !== hz && pitch?.exponentialRampToValueAtTime) {
       pitch.setValueAtTime(fromHz,start);
-      pitch.exponentialRampToValueAtTime(hz,start+(swell || Math.min(.055,decay*.22)));
+      pitch.exponentialRampToValueAtTime(hz,start+(air ? decay*.73 : swell || Math.min(.055,decay*.22)));
     }
-    const attack = swell || (hiss ? 0.0005 : Math.min(0.004, decay * 0.027));
+    const attack = swell || (tap ? .00018 : hiss ? .0005 : Math.min(.004,decay*.027));
+    // A source may round down to the sample just before its first gain
+    // event. Never let simultaneous edge contacts leak a unity-gain click.
+    gain.gain.value = 0;
     gain.gain.setValueAtTime(0, start);
     gain.gain.linearRampToValueAtTime(level, start + attack);
+    if(air || tap)gain.gain.exponentialRampToValueAtTime(level*(tap ? .77 : .30),start+attack+(decay-attack)*.59);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + decay);
-    gain.connect(group ? group.out : bus);
+    gain.connect(send || group?.out || bus);
     active.add(source);
     group?.voices.add(source);
     source.onended = () => {
       source.disconnect();
       gain.disconnect();
       active.delete(source);
-      if (group && group.voices.delete(source) && !group.voices.size) group.out.disconnect();
+      if (group && group.voices.delete(source) && !group.voices.size) {
+        group.sends?.forEach(send=>send.disconnect());
+        group.out.disconnect();
+      }
     };
-    source.start(start);
+    if(offset)source.start(start,offset);
+    else source.start(start);
     source.stop(start + decay + 0.002);
   }
 
@@ -175,13 +239,15 @@ const Sfx = (() => {
 
   // A short chip pulse carries the contact on phone speakers. On black,
   // the wood settles into low D. White answers on A with a lighter chime.
-  function stone(t, white) {
+  function stone(t, white, point) {
+    const [x,y=.5]=point || [];
+    const group=Number.isFinite(x)?mix(x):undefined;
     const hz = hzFor(white ? 69 : 62);
-    voice(t,white ? 3600 : 2050,.24,.022,'noise');
-    voice(t,hz*2,.20,.040,'pulse');
-    voice(t+.003,hz,white ? .28 : .35,white ? .106 : .135,'triangle',null,white ? hz : hz*1.14);
-    if (white) voice(t+.004,hz*4,.098,.082,'triangle');
-    else voice(t+.005,hz*.5,.20,.124,'triangle');
+    voice(t,(white ? 1.36 : .97)+(.5-y)*.28,.422,.059,'tap',group);
+    voice(t,hz*2,.16,.040,'pulse',group);
+    voice(t+.003,hz,white ? .28 : .35,white ? .106 : .135,'triangle',group,white ? hz : hz*1.14);
+    if (white) voice(t+.004,hz*4,.098,.082,'triangle',group);
+    else voice(t+.005,hz*.5,.20,.124,'triangle',group);
   }
 
   // Chip arpeggios share the soundtrack's D pentatonic scale.
@@ -240,6 +306,16 @@ const Sfx = (() => {
   const priority = {return:0,stone:1,add:2,skill:3,bonus:3,multiply:4,final:5};
   const silent = () => {};
 
+  // Follow actual paid intersections, including a crossing counted twice.
+  // Let the chip note carry the points and use depth only for the tap.
+  function touch(t,group,point,gap) {
+    group.x=point?.[0];
+    if(!point)return;
+    const depth=point[1]-.5;
+    const speed=1.07-depth*.39;
+    voice(t,speed,(.211+depth*.047)*Math.min(1,gap/.055),.054,'tap',group);
+  }
+
   // A record crossing splits outward from D, whatever the final motif.
   function ignite(t,gap,group) {
     voice(t,hzFor(38),.18,.34,'triangle',group,hzFor(62));
@@ -248,8 +324,9 @@ const Sfx = (() => {
 
   // Reuse the short noise buffer for the brush sweeps. Only the downbeat
   // gets a sustained chord. Dense runs use shorter, lighter transients.
-  function flourish(events,start,group,final) {
+  function flourish(events,start,group,final,show) {
     const epic=final.route==='epic', river=final.route==='rescue';
+    const material=show?.grade===4 && show.id;
     const run=river ? [71,69,66,64,62,59,57,54,52,50] :
       epic ? [50,54,57,59,62,64,66,69,71,74] : [62,66,69,71,74,76,78,81];
     const steps=river ? [62,66,71,74,76,78,81,83,86,88,90] : [66,69,74,78,81,86,88,90,93,95,98];
@@ -259,8 +336,8 @@ const Sfx = (() => {
     const speed=final.speed || 1;
     const note=(t,n,v,len,wave='triangle',from=n,swell=0)=>
       voice(t,hzFor(n),v,len,wave,group,hzFor(from),swell);
-    function hit(t,n,v=1,len=.48) {
-      note(t,n,.153*v,len,'pulse',n+.4);
+    function hit(t,n,v=1,len=.48,wave='pulse') {
+      note(t,n,.153*v,len,wave,n+.4);
       note(t+.002,n-12,.12*v,len*1.2);
       note(t+.009,n+12,.048*v,len*.45,'sine');
     }
@@ -289,19 +366,20 @@ const Sfx = (() => {
       if (final.gather!=null && final.at-final.gather>=40) {
         const pull=start+final.gather*.001, len=(t-pull)*.68;
         note(pull,45,.115,len,'triangle',69,len*.76);
-        voice(pull+.002,epic?3250:2200,epic ? .142 : .094,len,'noise',group,420,len*.78);
+        voice(pull+.002,epic?3250:2200,material ? .023 : epic ? .142 : .094,len,'noise',group,420,len*.78);
       }
       if (epic) {
         // The low drum has a doubled octave for small speakers. Open the
         // chord a second time as the wings reach their widest point.
-        const power=.8+.2*(final.heat || 0)+(strong ? .15 : 0);
-        drum(t,38,power);
-        hit(t,74,1.27*power,.82);
+        const power=(.8+.2*(final.heat || 0)+(strong ? .15 : 0))*(material ? .83 : 1);
+        drum(t,38,power*(material ? .74 : 1));
+        hit(t,74,(material==='tide' ? .83 : 1.27)*power,.82);
         note(t+.009,57,.15*power,1.2);
         note(t+.017,50,.245*power,1.13,'triangle',59);
         note(t+.034,62,.19*power,1.35);
-        voice(t+.017,4100,.2*power,.88,'noise',group,1700,.043);
-        voice(t+.058,680,.36*power,1.13,'noise',group,3450,.127);
+        const brush=power*(material ? .11 : 1);
+        voice(t+.017,4100,.2*brush,.88,'noise',group,1700,.043);
+        voice(t+.058,680,.36*brush,1.13,'noise',group,3450,.127);
         bell(t+.052,81,power,false);
         bell(t+.091,86,power,false);
         const open=t+.18*speed;
@@ -318,18 +396,21 @@ const Sfx = (() => {
         hit(t,71,.88);
         voice(t+.02,2250,.102,.61,'noise',group,600,.197);
       } else {
-        drum(t,50,.56);
-        hit(t,74,1,.85);
+        const rock=material==='guard',glass=material==='star';
+        drum(t,50,glass ? .25 : rock ? .48 : .56);
+        hit(t,74,rock ? .71 : 1,.85,glass ? 'sine' : 'pulse');
         note(t+.008,69,.117,1.36,'triangle',69,.064);
         note(t+.025,74,.112,1.30,'sine',74,.102);
         for (const [j,n] of [81,86,90,86,93].entries())
-          note(t+.013+[0,.076,.154,.299,.39][j]*speed,n,.16-.025*j,.94,'sine');
+          note(t+.013+[0,.076,.154,.299,.39][j]*speed,n,(.16-.025*j)*(rock ? .36 : 1),.94,'sine');
       }
     }
     let k=0,returns=0,powers=0,opening=0;
     for(const [i,e] of events.entries()) {
       const t=start+e.at*.001;
       const gap=((events[i+1]?.at ?? e.at+250)-e.at)*.001;
+      if(e.kind==='stone')touch(t,group,show?.points?.[k],gap);
+      else group.x=undefined;
       if(e.ignite) ignite(t,gap,group);
       if(e.kind==='stone') {
         const n=run[k%run.length], v=.095+Math.min(k,9)*.005;
@@ -371,6 +452,12 @@ const Sfx = (() => {
     }
   }
 
+  function mix(x) {
+    const out=ctx.createGain();
+    out.connect(output());
+    return {out,x,voices:new Set()};
+  }
+
   // Both score and crossing cues have a single clock and an isolated output.
   function phrase(schedule) {
     if (!enabled || !visible || !effectsLevel || ctx?.state !== 'running') return silent;
@@ -392,8 +479,7 @@ const Sfx = (() => {
     }
     try {
       const start = ctx.currentTime + .003;
-      group = {out:ctx.createGain(),voices:new Set()};
-      group.out.connect(output());
+      group = mix();
       schedule(start,group);
       return cancel;
     } catch {
@@ -402,46 +488,109 @@ const Sfx = (() => {
     }
   }
 
-  // Material sounds follow the same cancelable group as the counted notes.
-  // The attack is tied to the dive, seal or final return, even in slow play.
-  function element(start,group,{id,climax,speed}) {
-    const hit=start+climax*.001;
-    const fx=(offset,from,to,gain,span,rise,type='noise')=>{
+  // The approach and withdrawal occupy the same fractions of the available
+  // board time as Pageant. Keep each individual contact short in slow play.
+  function element(start,group,show,events) {
+    const {id,climax,speed=1,origin=[.5,.5],lines=[],lead=800,release=600,tail=800}=show;
+    const [x,y]=origin,hit=start+climax*.001;
+    const rise=lead*.001,fall=release*.001,settle=tail*.001;
+    const line=lines[0] || [],left=line[0]?.[0] ?? .1,right=line.at(-1)?.[0] ?? .9;
+    const fx=(offset,from,to,gain,span,attack,type='air',at=x)=>{
       const t=Math.max(start,hit+speed*offset);
-      voice(t,to,gain,span,type,group,from,rise);
+      const stretch=type==='air'?Math.min(speed,1.5):1;
+      voice(t,to,gain,span*stretch,type,group,from,attack*stretch,at);
     };
+    const chip=(offset,rate,gain,at)=>fx(offset,rate,rate,gain,.065,0,'tap',at);
+    // The paid rays cross the edge at different times. Normalise the
+    // knock across coincident contacts on symmetric or four-line clears.
+    const echoes=show.echoes || [];
+    const volume=(show.grade===4 ? .185 : .118)/Math.max(1,echoes.length);
+    for(const {x:edge,ms} of echoes) {
+      chip(ms*.001,id==='guard' ? .48 : 1.12,volume,edge);
+    }
+    if(show.grade!==4)return;
     switch(id) {
-      case 'tide':
-        fx(-.85,220,840,.15,.88,.39);
-        fx(-.57,87,206,.062,.55,.26,'triangle');
-        fx(-.2,1790,190,.14,.44,.21);
-        fx(0,144,47,.19,.56,.082,'sine');
-        fx(.014,960,5300,.19,.53,.089);
-        fx(.092,2900,410,.23,.8,.25);
+      case 'tide': {
+        const side=left>right || x>.68 ? .85 : .15;
+        fx(-rise,330,1840,.125,rise*.78,rise*.35,'air',side);
+        fx(-rise*.64,191,81,.129,.65,.24,'triangle',1-side);
+        fx(-rise*.46,2210,340,.204,rise*.43,rise*.19,'air',1-side);
+        fx(0,166,55,.29,.68,.048,'sine');
+        fx(.007,2110,6100,.292,.26,.022);
+        fx(.018,890,248,.29,.51,.086);
+        // The rush reaches the closer rail first. Leave space between the
+        // two banks for the quick, ascending returns to the hand.
+        for(const bank of [0,1]) {
+          const reach=settle*(.07+.24*Math.abs(bank-x));
+          fx(reach,2750,490,.25,.56,.068,'air',bank);
+          fx(reach+settle*.27,680,2410,.13,.34,.057,'air',bank*.6+x*.4);
+          for(const [i,p] of [920,477,1360,725].entries()) {
+            const f=p*(bank ? 1.23 : .87);
+            fx(reach+(.015*bank+.056*i)*settle,f*.64,f,.136-i*.019,.14,.014,'sine',bank);
+          }
+        }
         break;
-      case 'gold':
-        for(let i=0;i<13;i++)fx(-.63+i*.066,1180+91*i,4100,.072,.056,.004);
-        fx(-.48,330,2000,.2,.55,.26);
-        fx(-.13,153,71,.136,.51,.13,'triangle');
-        fx(.23,220,2090,.2,.62,.23);
-        fx(.55,850,5300,.128,.64,.28);
+      }
+      case 'gold': {
+        const paid=show.points?.length ? show.points : line.length ? line : [origin];
+        for(const [i,offset] of [-.91,-.79,-.68,-.65,-.49,-.34,-.31,-.23,.13,.21,.42,.46,.7].entries()) {
+          const [px,py]=paid[i%paid.length];
+          const at=offset*(offset<0 ? rise : fall);
+          fx(at,1120+py*2140,5400,.171,.037,.001,'air',px);
+          if(i%3===1)chip(at,1.63+py,.136,px);
+        }
+        fx(-rise*.82,390,200,.229,rise*.81,rise*.54);
+        fx(-rise*.1625,153,71,.124,.51,rise*.14,'triangle');
+        // Two distinct wing openings at atlas poses 14 and 26.
+        for(const [i,beat] of [0,fall*12/21].entries()) {
+          const force=i ? .81 : 1;
+          fx(beat,173,69,.25*force,.48,.041,'triangle');
+          fx(beat,249,1220,.39*force,.45,.054);
+          for(const edge of [0,1])fx(beat+.059,1590,410,.192*force,.44,.053,'air',edge);
+        }
         break;
+      }
       case 'wood':
-        fx(-.41,470,2560,.102,.63,.36);
-        fx(.014,558,1690,.048,.34,.111,'sine');
-        fx(.052,2400,730,.082,.68,.22);
+        // Creak at the root and one light seed per actual return, including
+        // the final bloom. A long rescue does not add phantom landings.
+        fx(-rise*.93,226,172,.048,rise*.72,rise*.42,'triangle');
+        fx(-rise*.73,630,2750,.091,rise*.68,rise*.45);
+        for(const e of events)if(e.kind==='return') {
+          const bud=show.buds?.[e.index] ?? x;
+          chip((e.at-climax)/(1000*speed),1.26+.56*(bud-.5),.134,bud);
+        }
+        fx(.014,1690,1750,.086,.48,.044,'sine');
+        for(const bank of [0,1])fx(.052+bank*fall*.18,3200,960,.113,fall*.84,.11,'air',bank);
         break;
       case 'guard':
-        fx(-.72,86,410,.23,.81,.42);
-        fx(-.24,1640,212,.148,.42,.212);
-        fx(0,208,53,.266,.63,.047,'triangle');
-        for(let i=0;i<7;i++)fx(.023+i*.044,670+192*i,240,.19-i*.017,.11,.006);
+        fx(-rise,130,480,.204,rise*.91,rise*.45);
+        fx(-rise*.32,1070,165,.218,rise*.27,rise*.13);
+        fx(0,156,54,.364,.75,.041,'triangle');
+        chip(0,.53,.46,x);
+        fx(.006,890,130,.41,.58,.023);
+        fx(.052,95,52,.087,.54,.16,'triangle');
+        for(const [i,p] of [.065,.13,.24,.29,.46,.57,.73,.84].entries()) {
+          const at=i%2?left:right;
+          chip(fall*p,.39+.108*(i*3%5)+.12*y,.331-i*.031,x+(at-x)*p);
+        }
         break;
-      case 'star':
-        fx(-.47,121,1120,.047,.61,.411,'sine');
-        fx(-.21,730,5400,.077,.43,.18);
-        fx(.042,3700,490,.081,.74,.17);
+      case 'star': {
+        fx(-rise*.79,1110,1175,.032,rise*.85,rise*.73,'sine',left);
+        fx(-rise*.35,730,5400,.081,rise*.34,rise*.23,'air',right);
+        fx(.042,3700,490,.089,fall,.12);
+        fx(0,4230,4260,.064,.64,.012,'sine');
+        fx(.013,2342,2350,.072,.89,.014,'sine',right);
+        // Closely spaced partials sweep around the mapped stars. The
+        // contact stays at the winning point while the halo opens.
+        const paid=show.points?.length ? show.points : [origin];
+        const center=paid.reduce((s,p)=>s+p[0],0)/paid.length;
+        for(let i=0;i<7;i++) {
+          const pos=center+.35*Math.cos(i*2*Math.PI/7+16*.093);
+          const hz=1175+(i%2?1:-1)*(i+2)*1.5;
+          fx((i-3)*rise*.103,hz*.998,hz,i===3 ? .12 : .053,.67,.012,'sine',i===3 ? x : pos);
+        }
         break;
+      }
     }
   }
 
@@ -458,19 +607,21 @@ const Sfx = (() => {
     }
     if (!events.length) return silent;
     return phrase((start,group)=>{
-      if(show?.grade===4)element(start,group,show);
+      if(show?.grade>=3)element(start,group,show,events);
       const count = events.filter(c=>c.kind==='stone').length;
       let pitch = count<=5 ? 5 : count<=10 ? 3 : 0;
-      let adds = 0, powers = 0, returns = 0, support = 0;
+      let adds = 0, powers = 0, returns = 0, support = 0, stones=0;
       const final=events.find(e=>e.kind==='final');
       if (['duet','rescue','epic'].includes(final?.route)) {
         duck(events.at(-1).at*.001+.32,group,final.gather==null?undefined:final.gather*.001);
-        return flourish(events,start,group,final);
+        return flourish(events,start,group,final,show);
       }
       duck(events.at(-1).at*.001+.16,group);
       for (const [i,c] of events.entries()) {
         const t = start + c.at * .001;
         const gap = ((events[i+1]?.at ?? c.at+90)-c.at)*.001;
+        if(c.kind==='stone')touch(t,group,show?.points?.[stones++],gap);
+        else group.x=undefined;
         // Save the last fifth of the dynamic range for an in-run record.
         // Keep rapid hits separate even at the top of the crescendo.
         const drive = .8*(c.heat ?? 0) + (c.best ? .2 : 0);
@@ -579,7 +730,7 @@ const Sfx = (() => {
     });
   }
 
-  function play(name, quick = false) {
+  function play(name, quick = false, point) {
     if (!enabled || !visible || !effectsLevel || !ctx || ctx.state === 'closed') return;
     try {
       output();
@@ -589,7 +740,7 @@ const Sfx = (() => {
         voice(t+.023,1174.66,.09,.095,'triangle');
         return;
       }
-      if (name === 'black' || name === 'white') return stone(t,name==='white');
+      if (name === 'black' || name === 'white') return stone(t,name==='white',point);
       const speed = quick ? .5 : 1;
       if (name==='three' || name==='four' || name==='fork') {
         const notes = {three:[66,69],four:[69,74,78],fork:[62,74,81]}[name];

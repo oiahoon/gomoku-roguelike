@@ -116,6 +116,44 @@ function receipt(id) {
   const plan=Payout.plan(black,before),award=Moments.explain(black,before,state);
   return {before,black,plan,award};
 }
+test('contacts follow the paid order, including crossings, and return only the actual buds',()=>{
+  for(const [id] of tableaux){
+    const {before,black,plan,award}=receipt(id);
+    const show=Pageant.select(plan,award,before,black);
+    const xy=i=>[i%before.w,Math.floor(i/before.w)].map((a,k)=>
+      50+(a-([before.w,before.h][k]-1)/2)*100/(Math.max(before.w,before.h)+.84));
+    const pos=i=>xy(i).map(v=>v/100);
+    const normal=Pageant.score(show,Bloom.timeline(plan,award),black,xy);
+    const slow=Pageant.score(show,Bloom.timeline(plan,award,{slow:true}),black,xy);
+    assert.deepEqual(normal.origin,pos(black.i));
+    assert.deepEqual(normal.points,plan.steps.filter(e=>e.kind==='stone').map(e=>pos(e.i)));
+    assert.deepEqual(normal.lines,black.lines.map(line=>line.map(pos)));
+    assert.equal(normal.buds.length,id==='spring'?plan.returned:0);
+    assert(normal.buds.every(x=>x>0 && x<1));
+    assert.equal(normal.echoes.length,black.lines.length*2);
+    for(const [i,{x,ms}] of normal.echoes.entries()){
+      assert(x>=0 && x<=1 && ms>0 && ms<normal.tail);
+      assert(Math.abs(ms-slow.echoes[i].ms)<1);
+    }
+  }
+});
+test('a rectangular board and its reflection share the same wave travel times',()=>{
+  const route={id:'guard',grade:4};
+  const clock={climax:1400,duration:1970,speed:1,items:[]};
+  const b={i:3,lines:[[0,1,2,3,4]]};
+  const sound=Pageant.score(route,clock,b,i=>[10+i*9,38]);
+  const flipped=Pageant.score(route,clock,b,i=>[90-i*9,38]);
+  assert.deepEqual(sound.echoes.map(p=>p.x),[0,1]);
+  assert.deepEqual(flipped.echoes.map(p=>p.x),[1,0]);
+  for(const [i,{x,ms}] of sound.echoes.entries()){
+    const distance=Math.abs(x-sound.origin[0])*360;
+    assert(Math.abs(ms-flipped.echoes[i].ms)<1e-6);
+    assert.equal(Pageant.crest(ms,sound.tail,distance),1);
+    assert.equal(Pageant.crest(0,sound.tail,distance),0);
+    assert.equal(Pageant.crest(sound.tail,sound.tail,distance),0);
+  }
+  assert(sound.echoes[0].ms<sound.echoes[1].ms);
+});
 test('the five board transformations are transparent, six columns wide and loaded on demand',()=>{
   let total=0;
   for(const [,,name,,count] of tableaux){

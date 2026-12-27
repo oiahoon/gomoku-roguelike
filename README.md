@@ -1,8 +1,16 @@
-# 弈境 · 血战五子棋 v1.46.0
+# 弈境 · 血战五子棋 v1.47.0
 
 [开始游戏](https://gomoku.miaowu.org/) · [结算演示](https://gomoku.miaowu.org/?showcase=skills) · [绝境借位](https://gomoku.miaowu.org/?tutorial=last) · [借势回春](https://gomoku.miaowu.org/?tutorial=link) · [棋手生涯](https://gomoku.miaowu.org/?career=1) · [版本更新](https://gomoku.miaowu.org/?updates=1) · [顺水推舟](https://gomoku.miaowu.org/?tutorial=tide) · [棋诀共鸣](https://gomoku.miaowu.org/?tutorial=skills) · [山海行](https://gomoku.miaowu.org/?mode=adventure) · [今日挑战](https://gomoku.miaowu.org/?daily=today) · [今日榜](https://gomoku.miaowu.org/?rank=today) · [历史总榜](https://gomoku.miaowu.org/?rank=journey) · [每日同盘](https://gomoku.miaowu.org/?rank=daily) · [教学局](https://gomoku.miaowu.org/?tutorial=1)
 
 一款浏览器里的单人五子棋 Roguelike。你执黑棋，连成五子就能得分、清线、回收棋子。白棋也会连五。你可以提前封住它，或者等它清线，借腾出的空位反击。棋子耗尽且无法补充，或轮到你时无处可下，本局结束。
+
+## v1.47.0 · 一子生澜
+
+- 苍龙入水时，浪头绕过留下的棋子，在盘边折返。凤凰从成五的交点引火，展翼时火光扫过棋面。山印向落点沉下，星轨从棋路展开，末子回收时花朵贴着枝梢逐一开放。
+- 落子和计分声跟随实际棋位。盘面、棋子的起伏和边缘回响共用一条时间线。手机上结算期间可在原「菜单」位置点「跳过」，棋盘四角留给棋局。
+- 沿用五张 Blender 图集，不新增素材请求。普通计分、快节奏、减弱动态、存档、排行榜和核分规则不变。
+
+本地运行 `node --test *.test.cjs` 检查动效、计分和声效同步，用 `node scripts/settlement.cjs 125` 模拟 1,000 局。进入「结算演示」的「山海五局」可逐场回看。
 
 ## v1.46.0 · 盘中山海
 

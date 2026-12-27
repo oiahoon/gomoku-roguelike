@@ -284,7 +284,7 @@ const Radiance = (() => {
     }
     // Taper each trail with three short quadratic segments. There is
     // no per-frame layout, gradient generation or image scaling pass.
-    function trail(x,y,cx,cy,u,v,k,len,alpha=1) {
+    function trail(x,y,cx,cy,u,v,k,len,alpha=1,tip=spark) {
       if(k<=0 || k>=1+len)return;
       const tail=max(0,k-len),head=min(k,1);
       let a=x,b=y;
@@ -298,7 +298,7 @@ const Radiance = (() => {
         }
         a=nx;b=ny;
       }
-      shine(a,b,10,alpha*unit((1+len-k)/len));
+      shine(a,b,10,alpha*unit((1+len-k)/len),tip);
     }
     function sweep(t) {
       for(const {p,at} of marks) {
@@ -317,11 +317,11 @@ const Radiance = (() => {
       }
       if(clock.gather!=null && t>=clock.gather){
         const k=(t-clock.gather)/(final-clock.gather),r=132*(1-k*k);
-        ring(180,180,r,.86,1.2);
+        ring(px,py,r,.86,1.2);
         for(let i=0;i<32;i++){
-          const d=flecks[i];shine(180+r*d.x,180+r*d.y,2+4*d.speed,k*.8);
+          const d=flecks[i];shine(px+r*d.x,py+r*d.y,2+4*d.speed,k*.8);
         }
-        shine(180,180,8+34*k);
+        shine(px,py,8+34*k);
       }
     }
     function stars(t,f) {
@@ -418,10 +418,12 @@ const Radiance = (() => {
       if(heavy && gap<29 && (f<0||f>300))return;
       last=t;
       ctx.clearRect(0,0,360,360);
-      if(scene) {
-        ctx.save();scene.draw(f,heavy);ctx.restore();
-        if(full || !clock.route)return;
-      }
+      // Intermediate finishes share the same contact pass as the large
+      // scenes. Occlude their ornaments *after* the actor has been drawn.
+      if(!full && clock.route)ornaments(t,f);
+      if(scene){ctx.save();scene.draw(f,heavy);ctx.restore()}
+    }
+    function ornaments(t,f) {
       if(t<final)sweep(t);
       if(blue)stars(t,f);
       if(!heavy && f<0)pull(f);
@@ -440,7 +442,7 @@ const Radiance = (() => {
       const k=unit(f/420);
       // The pressure wave, a slower second rim, and fast radial streaks
       // share one canvas. Reduce particles, never the score or flight count.
-      ring(180,180,194*ease(k),1-k,5-4*k);
+      if(!scene)ring(180,180,194*ease(k),1-k,5-4*k);
       if(big && f>154)ring(180,180,185*ease((f-154)/580),1-(f-154)/580,2.4);
       const n=heavy?22:sequence?Math.floor(flecks.length*.72):flecks.length;
       ctx.strokeStyle=jade?'#d6ffec':'#fff0af';
@@ -448,7 +450,7 @@ const Radiance = (() => {
         const p=flecks[i],q=unit(f/p.life);
         if(q===1)continue;
         const R=p.speed*181*ease(q*1.5);
-        const x=180+R*p.x,y=180+R*p.y+(jade?-52:49)*q*q;
+        const x=px+R*p.x,y=py+R*p.y+(jade?-52:49)*q*q;
         if(i%5===0)shine(x,y,8*(1-q)+2,1-q*q);
         else {
           const len=1.5+(big?45:25)*(1-unit(q*2.3))**2;
@@ -456,7 +458,7 @@ const Radiance = (() => {
           ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+p.x*len,y+p.y*len);ctx.stroke();
         }
       }
-      if(f<170) {
+      if(!scene && f<170) {
         const a=1-unit(f/170);
         shine(180,180,162,a*.72,glow);shine(180,180,big?130:88,a*.78);
       }

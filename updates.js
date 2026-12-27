@@ -1,8 +1,9 @@
 // Newest first. Version links, the dialog and cache-key checks share this entry.
 const Updates = (() => {
   'use strict';
-  const version = '1.46.0';
+  const version = '1.47.0';
   const past = [
+    ['1.46.0','盘中山海','「山海五局」可重看苍龙入海、凤凰浴火、镇岳落印、星罗天河和末子续局。'],
     ['1.45.0','连五生辉','棋子逐颗亮起，棋诀汇入这一手，最后一击随棋路变化。'],
     ['1.44.0','玉落山海','玄玉与月白、五派信物、六境山岚和末子星河。棋士收藏可预览未解锁的搭配。'],
     ['1.43.0','回看妙手','选诀时可看盘，复盘标出构筑亮点。重练成功后，查看加分与倍率如何接续。'],
@@ -57,10 +58,10 @@ const Updates = (() => {
     const history=past.map(([v,title,detail])=>
       '<div><b>v'+v+'　'+title+'</b><p>'+detail+'</p></div>').join('');
     return '<section class="release"><div class="release-head"><b>v'+version+'</b>当前版本</div>'+
-      '<h3>盘中山海</h3><p>从「结算演示」切到「山海五局」，重看苍龙入海、凤凰浴火和三场山海异象。</p></section>'+
-      '<div class="changes"><p><strong>落子</strong>　水火沿着连五的棋路蔓延，龙潜入海，凤凰展翼。</p>'+
-      '<p><strong>回收</strong>　末子续局，棋子逐颗回到手中，青木次第开花。</p>'+
-      '<p><strong>合鸣</strong>　山印落下，星轨串起棋子。快节奏与减弱动态保留简洁结算。</p></div>'+
+      '<h3>一子生澜</h3><p>龙首入水，浪花绕过棋子。凤凰振翅，火光从连五的交点映上黑白棋面。</p></section>'+
+      '<div class="changes"><p><strong>盘面</strong>　山印落处，棋子依次震起。星轨从落点展开，末子回收时枝头逐朵开花。</p>'+
+      '<p><strong>听棋</strong>　棋声随连线移动，浪声、振翅声和落印声跟着这一手响起。</p>'+
+      '<p><strong>重看</strong>　在「结算演示」里切换到「山海五局」。快节奏和减弱动态仍保留简洁结算。</p></div>'+
       '<details class="past"><summary>往期更新</summary>'+history+'</details>';
   }
   return Object.freeze({version,html});

@@ -8,8 +8,8 @@ const script = fs.readFileSync(path.join(__dirname,'audio.js'),'utf8') + '\nSfx'
 
 // Deliberately advance the audio clock on every read, so a per-note
 // currentTime lookup cannot accidentally pass the synchronization test.
-function mock() {
-  const voices = [], bursts = [];
+function mock(stereo=false) {
+  const voices = [], bursts = [], sends=[];
   let clock = 1;
   class Node {
     connect(output) { this.output=output; }
@@ -19,14 +19,17 @@ function mock() {
     state='running';
     sampleRate=48000;
     get currentTime() { return clock+=.05; }
-    createBuffer() { return {getChannelData:()=>new Float32Array(1)}; }
+    createBuffer(channels,length) {
+      const data=new Float32Array(length);
+      return {getChannelData:()=>data,duration:length/this.sampleRate};
+    }
     source(list) {
       const source=Object.assign(new Node(),{
         frequency:{
           setValueAtTime(hz,time) { this.from=hz; this.start=time; },
           exponentialRampToValueAtTime(hz,time) { this.to=hz; this.end=time; }
-        },stops:[],
-        start(time) { this.startTime=time; },
+        },stops:[],playbackRate:{value:1},
+        start(time,offset=0) { this.startTime=time; this.offset=offset; },
         stop(time) { this.stops.push(time); }
       });
       list.push(source);
@@ -44,9 +47,14 @@ function mock() {
       return Object.assign(new Node(),{gain});
     }
   }
+  if(stereo)AudioContext.prototype.createStereoPanner=function(){
+    const node=Object.assign(new Node(),{pan:{value:0}});
+    sends.push(node);
+    return node;
+  };
   const audio=vm.runInNewContext(script,{window:{AudioContext}});
   audio.unlock();
-  return {audio,voices,bursts};
+  return {audio,voices,bursts,sends};
 }
 
 const steps = [0,105,195,270,328].map(at=>({kind:'stone',at})).concat([
@@ -268,5 +276,91 @@ test('element sounds keep the original beat and share its cancellation even in s
     assert.ok(effects.some(v=>v.startTime<beat) && effects.some(v=>v.startTime>beat));
     cancel();cancel();
     assert.ok([...full.voices,...full.bursts].every(v=>v.stops.length===2));
+  }
+});
+
+// Unfiltered buffers are the short physical contact. The air and brush
+// voices pass through a bandpass first, and never count as stone taps.
+const contacts=bursts=>bursts.filter(v=>v.output.gain);
+const pan=v=>v.output.output.pan?.value || 0;
+
+test('placement and scoring reuse the same strike with board-relative pan and depth',()=>{
+  const {audio,voices,bursts,sends}=mock(true);
+  audio.play('black',false,[.12,.22]);
+  audio.play('white',false,[.86,.58]);
+  assert.ok(pan(bursts[0])<0 && pan(bursts[1])>0);
+  const points=[[.12,.22],[.5,.24],[.86,.58],[.5,.24]];
+  const cues=points.map((_,i)=>({kind:'stone',at:i*76}));
+  audio.sequence([...cues,{kind:'final',at:480}],{grade:1,points});
+  const taps=contacts(bursts).slice(2);
+  assert.equal(taps.length,points.length);
+  assert.deepEqual(taps.map(v=>Math.sign(pan(v))),[-1,0,1,0]);
+  assert.ok(taps[0].playbackRate.value>taps[2].playbackRate.value);
+  const data=taps[0].buffer.getChannelData(0);
+  assert.equal(data[0],0);
+  assert.ok(data.some(v=>Math.abs(v)>.4));
+  assert.ok(taps.every(v=>v.buffer===bursts[0].buffer && v.output.gain.value===0));
+  for(const [i,tap] of taps.entries()) {
+    assert.ok(Math.abs((tap.startTime-taps[0].startTime)*1000-cues[i].at)<1e-6);
+    assert.ok(voices.some(v=>v.startTime===tap.startTime && pan(v)===pan(tap)));
+  }
+  for(const v of [...voices,...bursts])v.onended();
+  assert.ok(sends.length && sends.every(v=>v.disconnected && v.output.disconnected));
+});
+
+function sceneScore(id,slow) {
+  const Showcase=require('./showcase.js'), Bloom=require('./bloom.js'), Pageant=require('./pageant.js');
+  const Payout=require('./payout.js'), Moments=require('./moments.js');
+  const {before,move:{black,state}}=Showcase.scene(id);
+  const plan=Payout.plan(black,before),award=Moments.explain(black,before,state);
+  const clock=Bloom.timeline(plan,award,{slow});
+  const {w,h}=before,unit=100/(Math.max(w,h)+.84);
+  const xy=i=>[50+(i%w-(w-1)/2)*unit,50+(Math.floor(i/w)-(h-1)/2)*unit];
+  const show=Pageant.score(Pageant.select(plan,award,before,black),clock,black,xy);
+  return {show,cues:clock.cues};
+}
+
+test('edge echoes, blossoms and both wing beats share the live pose and recovery clock',()=>{
+  for(const id of ['dragon','summit','stars','spring','phoenix'])for(const slow of [false,true]){
+    const {show,cues}=sceneScore(id,slow);
+    const {audio,voices,bursts,sends}=mock(true);
+    const cancel=audio.sequence(cues,show);
+    const taps=contacts(bursts),start=Math.min(...voices.map(v=>v.startTime));
+    const at=(v,ms)=>Math.abs((v.startTime-start)*1000-ms)<1e-6;
+    const near=(v,x)=>Math.abs((x-.5)*1.28-pan(v))<.041;
+    const hit=ms=>show.climax+ms*show.speed;
+    const surfaces=bursts.filter(b=>b.buffer.duration>1);
+    assert.ok(surfaces.length && surfaces.every(v=>!v.loop && v.buffer===surfaces[0].buffer &&
+      v.offset+v.stops[0]-v.startTime<=v.buffer.duration));
+    assert.ok(sends.length<=16);
+    assert.equal(show.echoes.length,show.lines.length*2);
+    for(const {x,ms} of show.echoes)assert.ok(taps.some(v=>at(v,hit(ms)) && near(v,x)));
+    if(id==='spring'){
+      const returns=cues.filter(c=>c.kind==='return');
+      assert.equal(returns.length,show.buds.length);
+      for(const {at:ms,index} of returns)assert.ok(taps.some(v=>at(v,ms) && near(v,show.buds[index])));
+    }
+    if(id==='phoenix'){
+      for(const pose of [14,26])assert.ok(surfaces.some(v=>at(v,hit(show.release*(pose-14)/21))));
+    }
+    cancel();
+    assert.ok([...voices,...bursts].every(v=>v.stops.length===2));
+  }
+});
+
+test('silent channels never schedule spatial tails, even if an old group is skipped later',()=>{
+  const {show,cues}=sceneScore('dragon',false);
+  for(const method of ['visibility','set','levels']){
+    const {audio,voices,bursts,sends}=mock(true);
+    const enable=on=>method==='levels'?audio.levels(0,on?80:0):audio[method](on);
+    const cancel=audio.sequence(cues,show);
+    enable(false);
+    const before=[voices.length,bursts.length,sends.length];
+    audio.play('black',false,show.origin);
+    audio.sequence(cues,show);
+    assert.deepEqual([voices.length,bursts.length,sends.length],before);
+    enable(true);
+    cancel();
+    assert.ok([...voices,...bursts].every(v=>v.stops.length===2));
   }
 });
