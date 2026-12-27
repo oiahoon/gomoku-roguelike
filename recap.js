@@ -7,6 +7,22 @@ const Recap = (() => {
   const pieces = {normal:'普通棋',gold:'翻倍棋',anchor:'永恒棋',lock:'封锁棋',temp:'留场棋'};
   const fmt = n => n.toLocaleString('en-US');
 
+  // Only a finished, reproducible run can set a new personal target.
+  // Keep it distinct from an invitation's goal and from the ranked replay.
+  function rematch(s) {
+    if(s.demo || s.intro || s.goal || s.aiVersion!==G.aiVersion ||
+        (s.adventure && s.rulesVersion!==G.rulesVersion))return;
+    const best=Math.max(s.chase||0,s.over?s.score:0);
+    if(Number.isSafeInteger(best) && best>0 && best<1e8)return best;
+  }
+  function chase(s) {
+    if(!s.chase || s.goal || !Number.isSafeInteger(s.chase) || s.chase<1 || s.chase>=1e8)return;
+    const diff=s.score-s.chase,amount=fmt(Math.abs(diff));
+    const result=diff>0?'超出 '+amount+' 分':diff<0?'还差 '+amount+' 分':'已追平';
+    return {label:diff>0?'已超越':diff===0?'已追平':(s.score?'差 ':'追 ')+amount,
+      detail:'同局目标 '+fmt(s.chase)+' 分 · '+result,result};
+  }
+
   function style(moves) {
     let stops=0, recovered=0, gold=0, bonus=0, chain=0, relays=0, relayPoints=0;
     const borrow=[], multiple=[], arts=[];
@@ -195,6 +211,6 @@ const Recap = (() => {
       '<p class="next-tip">'+advice+'</p>';
     return {lesson:drill,summary,guidance,html:summary+guidance};
   }
-  return Object.freeze({report,nextStop,html:history=>report(history).html});
+  return Object.freeze({report,nextStop,rematch,chase,html:history=>report(history).html});
 })();
 if(typeof module !== 'undefined' && module.exports) module.exports=Recap;

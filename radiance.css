@@ -40,6 +40,11 @@
 .ink-particles {z-index:4}
 .ink-wash {opacity:0;z-index:3}
 .ink-art {background:url("auras.webp") 0 0/200% 200% no-repeat;transform:translateY(-2.6%) scale(1.1)}
+.bloom.dry-ink .ink-art{background:none}
+.bloom[data-finale].dry-ink .ink-focus:before,.dry-ink .ink-words:before{
+  background:radial-gradient(ellipse closest-side,#071819f5 25%,#0c1e22da 67%,transparent);
+  inset:-15% -4%
+}
 [data-finale=rescue] .ink-art {background-position:100% 0;transform:translateY(-1.6%) scale(1.02)}
 [data-finale=duet] .ink-art {background-position:0 100%;transform:none}
 .ink-words {position:absolute;left:0;right:0;top:38%;height:30%;z-index:5;display:flex;

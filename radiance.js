@@ -4,16 +4,22 @@ const Radiance = (() => {
   'use strict';
   const {cos,sin,PI,min,max}=Math, tau=2*PI;
   const unit=t=>min(1,max(0,t)), ease=t=>1-(1-unit(t))**3;
-  const art=new Image();
-  art.decoding='async';
-  art.fetchPriority='low';
-  // Loading never gates input, a move, or the paid score. A cold or missing
-  // texture leaves the ordinary settlement available on that turn.
-  let ready=false;
-  art.onload=async()=>{
-    try {await art.decode?.();ready=true} catch { /* use the dial */ }
-  };
-  art.src='auras.webp';
+  // The decorative ink is not needed to open a board or draw an actor.
+  let ready=false,art,retryAt=0;
+  function prepareArt(){
+    if(art || Date.now()<retryAt)return;
+    const net=typeof navigator!=='undefined' && navigator.connection;
+    if(net?.saveData || /^(slow-)?2g$/.test(net?.effectiveType))return;
+    art=new Image();
+    art.decoding='async';
+    art.fetchPriority='low';
+    const fail=()=>{art=null;retryAt=Date.now()+5000};
+    art.onerror=fail;
+    art.onload=async()=>{
+      try {await art.decode?.();ready=true} catch {fail()}
+    };
+    art.src='auras.webp';
+  }
 
   // A run can finish before it ever earns a flourish. Decode only the
   // matching 4 × 3 sheet, and never wait on a network response to pay out.
@@ -167,6 +173,7 @@ const Radiance = (() => {
     if(full)Pageant.prepare(show);
     else prepareFinish(clock.route);
     if(!ready && !elemental) return;
+    if(!ready)root.classList.add('dry-ink');
     const {route='epic',items,speed,final,climax,duration}=clock;
     const jade=route==='rescue',blue=route==='duet',gold=route==='epic';
     const big=plan.total>=10000,lasting=(duration-climax)/speed;
@@ -510,5 +517,5 @@ const Radiance = (() => {
     }
     return {draw,strike,start,impact,trigger,focusY,dispose:()=>{scene?.dispose();strip?.remove()}};
   }
-  return Object.freeze({create,charm,prepareSchools,prepareFinish});
+  return Object.freeze({create,charm,prepareArt,prepareSchools,prepareFinish});
 })();

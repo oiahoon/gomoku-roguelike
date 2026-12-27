@@ -71,6 +71,9 @@ test('finishes decode only for known routes and share one request across replays
   const fx=vm.runInNewContext(read('radiance.js').toString()+';Radiance',{Image});
   assert.equal(fx.prepareFinish('../other'),undefined);
   assert.equal(fx.prepareFinish('constructor'),undefined);
+  assert.equal(images.length,0);
+  fx.prepareArt();
+  fx.prepareArt();
   assert.deepEqual(images.map(i=>i.src),['auras.webp']);
   const ready=fx.prepareFinish('duet');
   assert.equal(fx.prepareFinish('duet'),ready);
@@ -255,4 +258,85 @@ test('a decoded bitmap is reused and bitmap failure preserves a usable image',as
     assert.equal(fx.prepare(show),ready);
   }
   assert.deepEqual(calls,['fire-phoenix.webp','sea-dragon.webp']);
+});
+
+test('no optional ink or distant background preload, no sheet downloads on data saver or 2G',()=>{
+  assert.doesNotMatch(read('index.html').toString(),/<link[^>]*href="(?:auras|horizons|mountains)\.webp/);
+  const images=[],connection={saveData:true};
+  class Image {constructor(){images.push(this)}}
+  const env={Image,navigator:{connection}};
+  const fx=vm.runInNewContext(read('pageant.js')+';Pageant',env);
+  const art=vm.runInNewContext(read('radiance.js')+';Radiance',env);
+  const show={id:'gold',grade:4};
+  for(const mode of ['4g','2g','slow-2g']){
+    connection.effectiveType=mode;
+    fx.prepare(show,true);fx.prepare(show);art.prepareArt();
+    connection.saveData=false;
+  }
+  connection.effectiveType='3g';
+  fx.prepare(show,true);
+  assert.equal(images.length,0);
+  fx.prepare(show);
+  assert.deepEqual(images.map(i=>i.src),['fire-phoenix.webp']);
+});
+test('a background guess cannot flood the connection or evict a pending selection',async()=>{
+  const images=[];
+  class Image {
+    constructor(){images.push(this)}
+    removeAttribute(name){assert.equal(name,'src');this.aborted=true}
+  }
+  const fx=vm.runInNewContext(read('pageant.js')+';Pageant',{Image});
+  const get=(id,predict)=>fx.prepare({grade:4,id},predict);
+  const pending=get('tide',true);
+  assert.equal(images[0].fetchPriority,'low');
+  assert.equal(get('wood',true),undefined);
+  assert.equal(get('tide'),pending);
+  get('guard');get('star');
+  assert.equal(await pending,false);
+  assert(images[0].aborted);
+  assert.equal(images.length,3);
+  assert(!images[1].aborted);
+});
+
+test('first performances draw five distinct actors without a network, late sheets only replace the next take',async()=>{
+  const images=[],actors=[];
+  class Image {
+    constructor(){this.naturalWidth=1800;images.push(this)}
+  }
+  const noop=()=>{};
+  // Track the source sent to the visible pass. No bitmap implementations
+  // are required, and a clear or a shadow alone cannot satisfy this check.
+  const context=()=>new Proxy({createLinearGradient:()=>({addColorStop:noop}),
+    createRadialGradient:()=>({addColorStop:noop})},{get:(o,key)=>o[key]??noop});
+  const document={createElement:()=>({dataset:{},getContext:context,remove:noop})};
+  const Currents={start:()=>({canvas:document.createElement(),draw:noop})};
+  const wood={querySelectorAll:()=>[],classList:{add:noop,remove:noop},dataset:{}};
+  const root={closest:()=>wood,dataset:{}};
+  const fx=vm.runInNewContext(read('pageant.js')+';Pageant',{Image,document,Currents});
+  const ctx=context();
+  ctx.drawImage=(img,...args)=>{
+    if(args.length===8)actors.push(img.dataset?.actor||img.src);
+  };
+  for(const [scene,id,name,,frames] of tableaux){
+    const {before,black,plan,award}=receipt(scene);
+    const show=fx.select(plan,award,before,black),clock=Bloom.timeline(plan,award);
+    const xy=i=>[10+i%before.w*80/(before.w-1),10+Math.floor(i/before.w)*80/(before.h-1)];
+    const bind=()=>fx.bind({root,show,clock,black,xy,ctx,shine:noop,glow:{},trail:noop,animate:noop});
+    const ready=fx.prepare(show);
+    const actor=bind(),{lead}=fx.timing(id,clock);
+    actors.length=0;
+    actor.draw(-lead*.65,false);
+    assert.deepEqual(actors,[id]);
+    const img=images.at(-1);
+    img.naturalHeight=frames/6*300;
+    await img.onload();assert(await ready);
+    actor.draw(0,true);
+    assert.deepEqual(actors,[id,id]);
+    actor.dispose();
+    const replay=bind();
+    replay.draw(-lead*.65,false);
+    replay.draw(0,false);
+    assert.deepEqual(actors.slice(2),[name+'.webp',name+'.webp']);
+    replay.dispose();
+  }
 });

@@ -29,6 +29,55 @@ test('the first school draft names all affiliations without committing to a majo
   assert.deepEqual(s,before);
 });
 
+test('later drafts retain school names and preview the real formation or choice of major',()=>{
+  const s={...G.adventure(1),clears:3,reward:true,skills:['heal']};
+  assert.equal(UI.affiliation(s,'patience'),'逐浪 / 镇岳');
+  assert.equal(UI.affiliation(s,'heal'),'');
+  assert.equal(UI.affiliation({...s,clears:4},'seal'),'');
+  assert.match(ui.hint(s,'root'),/青木成型 · 永恒或留场棋入线 \+90/);
+  const active={...s,clears:7,skills:['heal','root','slant'],school:{id:'wood',hits:1,uses:1}};
+  assert.match(ui.hint(active,'echo'),/青木大成 \/ 星罗成型/);
+  assert.match(ui.hint(active,'edgewise'),/保留青木 \/ 星罗成型/);
+  const spent={...active,school:{...active.school,hits:3}};
+  assert.equal(ui.hint(spent,'edgewise'),'');
+  assert.match(ui.hint(spent,'echo'),/青木大成/);
+});
+
+test('the study cue requires a selectable promotion, not an ordinary option or an existing major',()=>{
+  const s={...G.adventure(3058923077),clears:3,reward:true,skills:['greed']};
+  const before=structuredClone(s);
+  assert.match(ui.offer(s,G.offers(s)),/定向研习 · 可成型/);
+  assert.match(ui.offer(s,['forge']),/余 2 次/);
+  assert.deepEqual(s,before);
+  const formed={...s,clears:5,skills:['greed','forge'],school:{id:'gold',hits:3,uses:1}};
+  assert.match(ui.offer(formed,[]),/可大成/);
+  assert.match(ui.offer(formed,['storm']),/余 1 次/);
+  assert.equal(ui.offer({...formed,school:{...formed.school,uses:2}},[]),'');
+  const shared={...s,skills:['root','heal','slant'],clears:7};
+  assert.match(ui.offer(shared,[]),/可大成/);
+  assert.match(ui.offer(shared,['echo']),/可成型/);
+});
+
+test('the next pick follows the build without promising a draw or hiding supplies and infusions',()=>{
+  const source=fs.readFileSync(require.resolve('./game.js'),'utf8');
+  const handler=source.slice(source.indexOf('  function nextGoal()'),source.indexOf('  function displayBonus('));
+  const goal=s=>vm.runInNewContext(handler+'\nnextGoal()',{
+    s,Game:G,SchoolUI:UI,Recap:require('./recap.js'),Campaign:require('./campaign.js'),
+    names:{gold:'翻倍棋'},own:()=>false
+  });
+  const s={...G.adventure(1),skills:['greed','revive'],clears:4,stage:1};
+  assert.match(goal(s),/金乌再学一门可成型/);
+  assert.match(goal({...s,skills:['echo','revive']}),/同派两门成型/);
+  assert.match(goal({...s,skills:['echo','revive'],planSchool:'star'}),/星罗再学一门可成型/);
+  const ready={...s,skills:['greed','forge'],planSchool:'star',school:{id:'gold',uses:2,hits:3}};
+  assert.match(goal(ready),/金乌再学一门可大成/);
+  assert.doesNotMatch(goal({...ready,skills:[...ready.skills,'storm'],stage:2,clears:6}),/可大成/);
+  assert.match(goal({...s,stage:0,clears:2,skills:['greed']}),/补 3 颗.*选诀/);
+  assert.match(goal({...s,stage:3,clears:11,upgrades:['gold','gold']}),/选诀.*转为翻倍棋/);
+  assert.doesNotMatch(goal({...s,stage:3,clears:12}),/选诀/);
+  assert.doesNotMatch(goal({...s,rulesVersion:22}),/成型|大成/);
+});
+
 function endless(hits) {
   return {...G.adventure(1),stage:5,turn:95,clears:21,lines:21,reward:true,event:{stage:4},
     skills:['heal','root','land','wind','patience','spring'],

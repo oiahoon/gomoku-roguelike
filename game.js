@@ -101,7 +101,9 @@
     $('runSummary').innerHTML='<strong>'+stage+(clouds?' · 云海':'')+'<i class="inspect"></i></strong><span>'+detail+'</span>';
     $('runSummary').setAttribute('aria-label',stage+(clouds?' · 云海':'')+'，'+detail+'，'+(s.demo?'选择试炼':'查看本局详情'));
     $('score').classList.toggle('long-score',s.score>=1000000);
-    $('score').parentElement.dataset.goal=s.goal?'目标 '+fmt(s.goal):'';
+    const points=$('score').parentElement;
+    points.dataset.goal=s.goal?'目标 '+fmt(s.goal):Recap.chase(s)?.label||'';
+    points.classList.toggle('ahead',!!s.chase && s.score>s.chase);
   }
 
   function positionSheet() {
@@ -115,7 +117,7 @@
     const facts=[
       s.adventure && '下次补给在第 '+Game.nextGift(s)+' 次连五，补 '+Game.giftSize(s)+' 颗。',
       s.adventure && Game.decay(s) && '本境每次回收减少 '+Game.decay(s)+' 颗。',
-      s.goal && $('duel').textContent, $('signs').textContent,
+      (s.goal || s.chase) && $('duel').textContent, $('signs').textContent,
       s.adventure && !s.goal && tables.get(rankBoard())?.count && labelOf(rankBoard())+' · '+outlook(rankBoard(),true),
       ...['relay','streak'].map(id=>$(id).textContent)
     ].filter(Boolean);
@@ -275,10 +277,14 @@
     const n = s.clears+1;
     const piece = Game.infusion(s,n);
     const stop=Recap.nextStop(s);
+    const picks=Game.milestonesFor(s);
+    const draft=!s.demo && picks.includes(n) && s.skills.length<picks.length;
     if (n===28 && stop) return stop+'。';
+    if (draft && piece) return '下次连五选诀，普通棋可转为'+names[piece]+'。';
     if (piece) return '下次连五'+(Game.nextGift(s)===n?'补 '+Game.giftSize(s)+' 颗，':'')+'可将一颗普通棋转为'+names[piece]+'。';
+    if (draft && n===Game.nextGift(s)) return '下次连五补 '+Game.giftSize(s)+' 颗，还能选诀。';
     if (n === Game.nextGift(s)) return `再连五 1 次，补 ${Game.giftSize(s)} 颗${n===6 || n===10?'并自动扩盘':''}。`;
-    if (Game.milestonesFor(s).includes(n)) return '下次连五可领悟棋诀，试试续航路线。';
+    if (draft) return SchoolUI.nextPick(s);
     if (n===2 || n===4) return '下次连五可改造棋子或扩张棋盘。';
     if (own('patience') && s.dry>=6) return '厚积薄发已就绪，下一次连五额外补给。';
     if (own('storm') && s.bag.length<=8) return '破釜已生效，连五得分翻倍。';
@@ -990,12 +996,13 @@
   const cell = i => board.querySelector(`[data-i="${i}"]`);
   function paint(state = s, animate = null, committed = false) {
     // Start decoding when a school is chosen, ahead of its first payout.
-    if(state.school && !reduce.matches && typeof Radiance!=='undefined') Radiance.prepareSchools?.();
+    if(state.school && !quick && !reduce.matches && !navigator.connection?.saveData && typeof Radiance!=='undefined') Radiance.prepareSchools?.();
     // One likely sheet as a school forms or the bag empties. Don't make
     // gallery visits, fast play or data-saver phones pay for unused art.
     if(!gallery && !committed && !quick && !reduce.matches && !state.over && !navigator.connection?.saveData) {
-      const id=state.bag.length<=2?'wood':state.school && !state.school.hits?state.school.id:null;
-      if(id)Pageant.prepare({id,grade:4});
+      const id=state.drill==='epic'?'gold':state.bag.length<=2?'wood':
+        state.school && (!state.school.hits || Schools.master(state))?state.school.id:null;
+      if(id)Pageant.prepare({id,grade:4},true);
     }
     rays.classList.remove('muted-threat');
     board.classList.remove('aiming');
@@ -1324,6 +1331,12 @@
     const setup=guidance && Insight.setup(s,i,slot);
     const shape=guidance && !setup && Insight.shape(s,i,slot);
     if (p.points) {
+      // Reuse the resolved preview (touch hold or confirm), never simulate
+      // extra turns just to guess which illustration to fetch.
+      if(!quick && !reduce.matches && typeof Pageant!=='undefined'){
+        const plan=Payout.plan(p,s);
+        if(plan)Pageant.prepare(Pageant.select(plan,Moments.explain(p,s,move.state),s,p),true);
+      }
       for(const j of new Set(p.lines.flat())) cell(j).classList.add('win-line');
       rays.insertAdjacentHTML('beforeend',p.lines.map(line=>
         '<path class="preview win-ray" d="'+thread(line,s,()=>.38)+'"/>').join(''));
@@ -1529,6 +1542,7 @@
       paint(placed,i,true);
       skillCue({piece:b});
       Sfx.play('black',false,xy(i,before).map(v=>v/100));
+      if(!quick && !reduce.matches && typeof Radiance!=='undefined')Radiance.prepareArt?.();
       stockUI(before.bag.length - 1);
       if (b.points) {
         const award=Moments.explain(b,before,next);
@@ -1660,11 +1674,12 @@
     slot = initialSlot();
     persist(); render(); Sfx.play('start');
   }
-  function startMatch(seed, level, goal) {
+  function startMatch(seed, level, goal, chase) {
     preference = level;
     save('level',level);
     const match = Game.create(seed,level);
     if (goal) match.goal=goal;
+    else if(chase) match.chase=chase;
     newRun(match);
   }
   function randomRun(level = preference) {
@@ -1675,20 +1690,21 @@
   const starterName = state => Campaign.starters[state.starter]?.name || '平衡';
   const journeyName = state => state.daily ? '每日同盘' : '山海行';
   const high = state => records[Campaign.recordId(state)] || 0;
-  function startJourney({seed = randomSeed(), starter = 'plain', daily, goal, planSchool}) {
+  function startJourney({seed = randomSeed(), starter = 'plain', daily, goal, planSchool},chase) {
     const base=Game.adventure(seed,starter);
     const state=daily?Festival.open(base,daily):base;
     if (goal) state.goal=goal;
+    else if(chase) state.chase=chase;
     if (Schools.list.some(t=>t.id===planSchool)) state.planSchool=planSchool;
     newRun(state);
   }
   function retryRun() {
     if (s.drill) return startDrill(s.drill,s.advanced);
-    if (s.adventure) return startJourney(s);
+    if (s.adventure) return startJourney(s,Recap.rematch(s));
     if (s.lockTrial) return lockTrial(s.tryLock);
     if (s.demo) return newRun(Game.demo());
     if (s.intro) return newRun(intro());
-    startMatch(s.seed, s.level, s.goal);
+    startMatch(s.seed, s.level, s.goal,Recap.rematch(s));
   }
   function festivalNote(day,forecast=false) {
     const rule=Festival.rule(day);
@@ -2121,9 +2137,12 @@
   function raceStrip() {
     const box=$('duel');
     const race=s.adventure && !s.demo && !s.intro && !s.goal;
-    box.classList.toggle('passed',!!s.goal && s.score>s.goal);
-    box.hidden=!s.goal;
+    const chase=Recap.chase(s);
+    box.classList.toggle('passed',s.score>(s.goal||s.chase));
+    box.hidden=!s.goal && !chase;
+    if(chase)box.textContent=chase.detail;
     if(!race) {
+      if(chase)return;
       if(s.goal && s.adventure && s.over && !s.finishId && !posts.get(s)) {
         const run=s, id=rankBoard();
         tables.read(id).then(()=>{if(s===run) recognizeOldFinish(id)}).catch(()=>{});
@@ -2779,7 +2798,7 @@
       const link=pair && !tip?'<small class="link-tip">配成「'+pair.name+'」 · +'+pair.bonus+' 分'+(pairBonus(pair)?'。'+pairBonus(pair):'')+'</small>':'';
       actions[id]=()=>learnSkill(id,stake(),undefined,skillChoice);
       const tag=id==='greed' && Game.routes(s)?'冲分':codex[id][2];
-      const school=SchoolUI.affiliation(s,id);
+      const school=tip && s.clears!==1?'':SchoolUI.affiliation(s,id);
       const label=school ? school+' · '+(hint||tag) : hint||tag;
       return `<button class="option art" data-act="${id}">${sigil(id)}<span><strong>${skillName(id)} <em${hint?' class="skill-hint"':''}>${label}</em></strong>${offeredSkill(id)}${tip||link}</span></button>`;
     }).join('');
@@ -2887,6 +2906,7 @@
       const next=goal?'<p class="crossing-gap">'+goal+'</p>':'';
       const main=parked?action('resume','返回棋局',true):retry?'':action('new','再来一局',true);
       const summary=[s.goal && (s.score>s.goal?'超越目标 '+fmt(s.score-s.goal)+' 分':s.score===s.goal?'与目标同分':'距目标还差 '+fmt(s.goal-s.score)+' 分'),
+        Recap.chase(s)?.result,
         s.adventure && Campaign.stage(s.stage),Game.cascade(s) && s.clears>=30 && '云海',
         s.turn+' 手','连五 '+s.clears+' 次',s.school && SchoolUI.title(s).replace(' · ','')].filter(Boolean)
         .map(part=>'<span>'+part+'</span>').join(' · ');
@@ -2899,7 +2919,7 @@
         `<div class="finish-sheet"><div class="finish-head"><p>${summary}</p><b class="big">${fmt(s.score)} 分</b>${next}</div>`+
         (automatic?`<p class="finish-note">已代下最后 ${automatic} 手，可悔棋。</p>`:'')+
         recap.summary+bestLink(top)+(retry?recap.guidance:row(main))+
-        row(action('same','同局重试'),retry?action('new','再来一局'):'',action('share','分享战绩'))+
+        row(action('same',Recap.rematch(s)?'同局追分':'同局重试'),retry?action('new','再来一局'):'',action('share','分享战绩'))+
         (retry?'':recap.guidance)+
         (s.intro?'<p class="note">教学局不计入生涯纪录。</p>':
           `<button class="career-line" data-act="career"><span id="landmark">${levelName(s)}最高分 ${fmt(high(s))}</span><span>棋手生涯<i class="inspect"></i></span></button>`)+
@@ -3105,7 +3125,10 @@
         const award=Moments.explain(b,before,move.state);
         const show=Pageant.select(plan,award,before,b);
         if(show.grade>=4)Pageant.prepare(show);
-        else Radiance.prepareFinish?.(Bloom.finale(plan,award));
+        else {
+          Radiance.prepareArt?.();
+          Radiance.prepareFinish?.(Bloom.finale(plan,award));
+        }
         if(show.grade>=3)Currents.warm();
       }
     }

@@ -168,3 +168,32 @@ test('a specific anti-block suggestion requires a usable lock plus the next move
   assert.doesNotMatch(line(['normal','gold','anchor']),/封锁棋/);
   assert.doesNotMatch(line(['normal','normal']),/封锁棋/); // Would have no next turn.
 });
+
+test('same-board pursuit starts at the completed score and never lowers the bar on retry',()=>{
+  for(const s of [G.adventure(17),G.create(23,'standard')]){
+    const end={...s,over:'empty',score:2380};
+    assert.equal(R.rematch(s),undefined);
+    assert.equal(R.rematch({...end,over:null}),undefined);
+    assert.equal(R.rematch({...end,score:0}),undefined);
+    assert.equal(R.rematch(end),2380);
+    const run={...s,chase:R.rematch(end)};
+    assert.equal(R.chase(run).label,'追 2,380');
+    assert.equal(R.chase({...run,score:2300}).label,'差 80');
+    assert.equal(R.chase({...run,score:2380}).label,'已追平');
+    assert.equal(R.chase({...run,score:2385}).label,'已超越');
+    assert.equal(R.rematch({...end,chase:4500}),4500);
+    assert.equal(R.rematch({...end,chase:1900}),2380);
+    const first=G.play(run,24);
+    assert.equal(first.state.chase,2380);
+    assert.deepEqual(first.black,G.play(s,24).black);
+    assert.deepEqual(first.white,G.play(s,24).white);
+  }
+});
+test('invitations, legacy opponents, practice and invalid data cannot start a personal race',()=>{
+  const end={...G.adventure(17),over:'empty',score:2880};
+  for(const patch of [{goal:3000},{intro:true},{demo:true},{rulesVersion:30},{aiVersion:2},{score:Infinity},{score:-1}]){
+    assert.equal(R.rematch({...end,...patch}),undefined);
+  }
+  assert.equal(R.chase({chase:'3000',score:0}),undefined);
+  assert.equal(R.chase({goal:5,chase:100,score:0}),undefined);
+});

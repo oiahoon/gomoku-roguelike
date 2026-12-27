@@ -24,13 +24,36 @@ const SchoolUI=(()=>{
     guard:'阻断后，下次连五至少二连',
     star:'保留最近两次连五的未用金痕'
   };
+  // A single line under the skill, including the score on a narrow phone.
+  const triggers={
+    gold:'翻倍棋入线，连击或金脉',
+    wood:'永恒或留场棋入线',
+    tide:'借位连五',
+    guard:'封锁棋入线或阻断即连五',
+    star:'斜线触边或一手多线'
+  };
   function mastery(id,s) {
     if(!Object.hasOwn(powers,id)) return '';
     return powers[id]+(s?.rulesVersion>=31 && (id==='star'||id==='guard')?'，回锋可点亮传势 +400':'')+(id==='gold' && !s?.goldGift?'，首次补两金两普':'');
   }
   function affiliation(s,id) {
-    if(!C.enabled(s) || !s.reward || s.over || s.clears!==1 || s.skills.length) return '';
+    if(!C.enabled(s) || !s.reward || s.over || !C.milestonesFor(s).includes(s.clears) ||
+       (s.clears===1)!==(s.skills.length===0) || s.skills.includes(id)) return '';
     return C.list.filter(d=>d.skills.includes(id)).map(d=>d.name).join(' / ');
+  }
+  // Describe a route, not the next random draw. A shared skill alone is
+  // never a reason to steer the player towards one of its two schools.
+  function nextPick(s) {
+    if(!C.enabled(s)) return '下次连五可领悟棋诀。';
+    let d=current(s);
+    if(!d) {
+      const routes=C.list.filter(t=>t.skills.some(k=>s.skills.includes(k)));
+      if(routes.length===1) d=C.info(s,routes[0].id);
+    }
+    if(d?.level===1) return '下次选诀 · '+d.name+'再学一门可成型';
+    if(d?.level===2 && (growth(s) || !spent(s))) return '下次选诀 · '+d.name+'再学一门可大成';
+    if(d?.level===3 || spent(s)) return '下次连五可再选一门棋诀。';
+    return '下次连五选诀 · 同派两门成型';
   }
   // The outgoing skill comes from the one trade offered on entering endless.
   function swapNote(s,out) {
@@ -86,8 +109,19 @@ const SchoolUI=(()=>{
         '<p>只标记偏好的棋诀，随时可走其他路线。</p>');
     }
     function offer(s,options) {
-      if(!missing(s,options).length) return '';
-      return '<button class="secondary study-more" data-act="study">定向研习 · 余 '+left(s)+' 次</button>';
+      const rest=missing(s,options);
+      if(!rest.length) return '';
+      // Use only the actual, deduplicated study list. The ready badge
+      // replaces the count here; the next sheet still shows uses left.
+      let stage=0;
+      if(growth(s)) for(const d of rest) {
+        for(const id of C.choices(s,d.next,d.id)) {
+          const pick=C.info(s,id);
+          if(pick.skills.includes(d.next)) stage=Math.max(stage,pick.level+1);
+        }
+      }
+      const cue=stage>=2?'可'+stages[stage]:'余 '+left(s)+' 次';
+      return '<button class="secondary study-more" data-act="study">定向研习 · '+cue+'</button>';
     }
     function hint(s,skill,studyId) {
       if(!C.enabled(s)) return '';
@@ -97,10 +131,15 @@ const SchoolUI=(()=>{
       const after={...s,skills:s.skills.concat(skill)};
       const d=C.info(after,ids[0]||s.school?.id);
       let note='';
-      if(hasChoice) note=ids.map(id=>C.info(s,id).name).join(' / ')+' · 任选一派主修';
+      if(hasChoice) note='可主修 · '+ids.map(id=>{
+        const branch=C.info(after,id);
+        return s.school?.id===id && !skillOf(branch)?'保留'+branch.name:branch.name+stages[branch.level];
+      }).join(' / ');
       else if(d && d.level>=2 && (skillOf(d) || !s.school)) {
-        note=d.name+stages[d.level]+' · '+(growth(s) && d.level===3 ? mastery(d.id,s) :
-          spent(s)?'绝学已用尽':'绝学 +'+power(d));
+        const effect=growth(s) && d.level===3 ? mastery(d.id,s) :
+          spent(s)?'绝学已用尽':(growth(s)?triggers[d.id]:'绝学')+' +'+power(d);
+        const label=growth(s) && studyId===d.id?'':d.name;
+        note=label+stages[d.level]+' · '+effect;
       } else {
         const plan=current(s);
         if(plan && skillOf(plan)) note=plan.name+' · 再学一门成型';
@@ -143,6 +182,6 @@ const SchoolUI=(()=>{
     }
     return {plan,offer,hint,directed,major,details,manual};
   }
-  return Object.freeze({create,badge,title,current,mastery,affiliation,swapNote,refreshNote,missing,stages,example,natural});
+  return Object.freeze({create,badge,title,current,mastery,affiliation,nextPick,swapNote,refreshNote,missing,stages,example,natural});
 })();
 if(typeof module!=='undefined' && module.exports) module.exports=SchoolUI;
