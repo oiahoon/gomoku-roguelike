@@ -179,3 +179,8 @@
   body:not(.showtime) #table .pick{padding-block:7px}
   body:not(.showtime) #table .counters{margin-top:12px}
 }
+
+/* Keep the cloud-sea label inside the stage button beside five-digit scores. */
+@media(max-width:420px){
+  #runSummary.cloud-mark strong{gap:5px;font-size:clamp(15px,4.4vw,18px)}
+}

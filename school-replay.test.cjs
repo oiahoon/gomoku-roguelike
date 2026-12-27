@@ -106,7 +106,7 @@ test('v1.27 directed picks keep their tokens even if the skill was also offered'
 });
 
 test('complete games survive JSON saves, old links and level two and three scoring replays',()=>{
-  assert.equal(G.rulesVersion,31);
+  assert.equal(G.rulesVersion,32);
   for(const input of [journey,daily,legacy]) {
     const states=copy(history(input));
     assert.equal(R.encode(states,24),input.moves);
@@ -431,7 +431,8 @@ test('bundled ranking handler derives both boards from moves and rejects inflate
     if (recasts.includes(input)) {
       const index=recasts.indexOf(input);
       assert.equal(states.at(-1).recast,['keep','refresh','swap'][index]);
-      assert.equal(school.hits,index===1?4:3);
+      // Refresh buys one use, while this swap completes the Guard school.
+      assert.equal(school.hits,[3,4,4][index]);
     }
     const last=states.find(s=>s.clears===clears);
     assert.equal(Link.decode(Link.encode(states,last.turn)).move.state.score,input.score);

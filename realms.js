@@ -9,7 +9,7 @@ const Realms = (() => {
   const arrival = (i,n) => 360 + 270*i/Math.max(1,n-1);
   function plan(before,after,manual=false) {
     const {stage=0,revive=0,land=0,edge}=after.event;
-    const gift = manual ? land : stage+revive+land+(after.event.advance||0)+Number(!!after.event.anchor);
+    const gift = manual ? land : stage+revive+land+(after.event.reserve||0)+(after.event.advance||0)+Number(!!after.event.anchor);
     // A white clear can spend a stone from the stage gift if the bag
     // would otherwise be empty. Don't display a negative count or a phantom drop.
     const count = Math.min(after.bag.length,gift);
@@ -225,10 +225,33 @@ const Realms = (() => {
       burst?.(t);
     };
   }
-  async function cross({before,after,manual=false,unit,stockUI,reduced,quick}) {
+  // Carry light only from intersections actually emptied by the clear.
+  // Reuse the existing handoff clock. At most five compositor-only sprites
+  // cross the board, regardless of the size of the refill or display density.
+  function gather(black,stock,info,tween,trash) {
+    const ids=black.removed, count=Math.min(5,ids.length);
+    const points=Array.from({length:count},(_,i)=>{
+      const j=ids[Math.round(i*(ids.length-1)/Math.max(1,count-1))];
+      const box=$('board').querySelector('[data-i="'+j+'"]').getBoundingClientRect();
+      return [box.left+box.width/2,box.top+box.height/2];
+    });
+    points.forEach(([x,y],i)=>{
+      const dx=stock.left+stock.width/2-x, dy=stock.top+stock.height/2-y;
+      const mote=overlay('supply-mote',{left:x+'px',top:y+'px'},trash);
+      const end=arrival(Math.round(i*(info.count-1)/Math.max(1,count-1)),info.count);
+      tween(mote,[
+        {opacity:0,transform:'scale(.45)'},
+        {opacity:1,transform:'scale(1.3)',offset:.15},
+        {opacity:.95,transform:'translate('+dx*.6+'px,'+(dy*.64-18)+'px) scale(.8)',offset:.68},
+        {opacity:0,transform:'translate('+dx+'px,'+dy+'px) scale(.25)'}
+      ],{duration:350,delay:end-350});
+    });
+  }
+  async function cross({before,after,manual=false,unit,stockUI,reduced,quick,black}) {
     const info=plan(before,after,manual);
-    const rate=quick?650/1150:1, start=manual?0:500;
-    const duration=reduced?(manual?0:850):(start+650)*rate;
+    const stop=black?.refill && !after.event.stage && !manual;
+    const rate=quick?650/1150:1, start=manual || stop?0:500;
+    const duration=reduced?(manual?0:stop?300:850):(start+650)*rate;
     const notice=$('phase').parentElement, trash=[];
     const tween=(el,frames,opts)=>{
       const a=el.animate(frames,{...opts,duration:opts.duration*rate,delay:(opts.delay||0)*rate,fill:'both'});
@@ -250,7 +273,10 @@ const Realms = (() => {
           spread(before,after,info.edge,unit,tween,start,trash);
           brush(info.edge,r,tween,trash,start);
         }
-        if(info.count) paint=skyEffects(r,stock,info,trash);
+        if(info.count) {
+          if(!manual && black?.refill) gather(black,stock,info,tween,trash);
+          paint=skyEffects(r,stock,info,trash);
+        }
         if(info.last && stock.bottom<=r.top) {
           const pool=overlay('star-reflection',{left:r.left+'px',top:r.bottom+'px',width:r.width+'px',
             height:Math.min(90,innerHeight-r.bottom)+'px'},trash);

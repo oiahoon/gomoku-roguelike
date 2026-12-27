@@ -47,6 +47,25 @@ test('v27 restores its own opening replies and cannot reinterpret the old scorin
   assert.notEqual(links[0],links[1]);
   assert.equal(links[1],links[2]);
 });
+test('the same gold line keeps its saved v31 score and only v32 grants the twelfth-clear refill',()=>{
+  const moves='301i3a24342z1m04072p0x6v0d0a00701r3c2c37396v33312h1w0o196z3n2x2c2b4z44hn3p312e1o103c393633hn44473e5u2n5l5q5e4qro2drf2o3f4y3a1m3d3h35s73d4749tc';
+  for(const [version,marker,total,stock,refill] of [[31,'v',6610,9,undefined],[32,'w',7260,12,3]]) {
+    const link=marker+'.0.ih99.'+moves;
+    const {before,move}=Link.decode(link);
+    assert.equal(before.rulesVersion,version);
+    assert.equal(move.state.clears,12);
+    assert.equal(move.state.score,total);
+    assert.equal(move.state.bag.length,stock);
+    assert.equal(move.state.event.reserve,refill);
+    const states=[G.adventure(862173,'plain',version)];
+    for(const t of moves.match(/../g)) {
+      const code=parseInt(t,36), next=R.step(states.at(-1),code);
+      if(R.isReward(code)) states.pop();
+      states.push(next);
+    }
+    assert.equal(Link.encode(JSON.parse(JSON.stringify(states)),65),link);
+  }
+});
 test('share preserves the played spirit slot, including its unmarked alternative',()=>{
   const marked=first(), plain=first(1);
   assert.equal(marked.at(-1).score,plain.at(-1).score);
@@ -98,9 +117,9 @@ test('partial replay accepts daily and seeded adventures, prior choices, craftin
     }
     assert.equal(s.clears,3);
     const token=Link.encode(history,s.turn);
-    assert.match(token,/^v\./);
+    assert.match(token,/^w\./);
     const {before,move}=Link.decode(token);
-    assert.equal(before.rulesVersion,31);
+    assert.equal(before.rulesVersion,32);
     assert.equal(before.aiVersion,4);
     assert.equal(before.starter,starter);
     assert.equal(before.seed,seed);

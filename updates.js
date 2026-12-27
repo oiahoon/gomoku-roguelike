@@ -1,8 +1,9 @@
 // Newest first. Version links, the dialog and cache-key checks share this entry.
 const Updates = (() => {
   'use strict';
-  const version = '1.48.0';
+  const version = '1.49.0';
   const past = [
+    ['1.48.0','落子即生','弱网也能看到五场山海结算。选诀时提示成型条件，终局可同局追分。'],
     ['1.47.0','一子生澜','浪花绕过棋子，凤凰从交点引火。光影和棋声跟随落点，手机上可点菜单位置跳过结算。'],
     ['1.46.0','盘中山海','「山海五局」可重看苍龙入海、凤凰浴火、镇岳落印、星罗天河和末子续局。'],
     ['1.45.0','连五生辉','棋子逐颗亮起，棋诀汇入这一手，最后一击随棋路变化。'],
@@ -59,10 +60,10 @@ const Updates = (() => {
     const history=past.map(([v,title,detail])=>
       '<div><b>v'+v+'　'+title+'</b><p>'+detail+'</p></div>').join('');
     return '<section class="release"><div class="release-head"><b>v'+version+'</b>当前版本</div>'+
-      '<h3>落子即生</h3><p>苍龙入海，凤凰浴火。网络慢时，五场山海结算也能从第一手起完整登场。</p></section>'+
-      '<div class="changes"><p><strong>轻装上阵</strong>　先摆棋盘，后绘山水。高清图还在路上时，棋盘会直接画出主角，下一场再换高清。</p>'+
-      '<p><strong>选诀成派</strong>　选诀时看流派和发动条件。定向研习能让一派成型或大成时，按钮会直接提示。</p>'+
-      '<p><strong>同局追分</strong>　终局点「同局追分」，换个思路再下一场。追平、超越都能在分数旁看到。</p></div>'+
+      '<h3>一线再起</h3><p>一手连五，给下一条棋路留足余子。新开的山海行和每日同盘生效，旧局照常续玩。</p></section>'+
+      '<div class="changes"><p><strong>绝学起势</strong>　成型后，本派棋诀随连五生效也能带出首次绝学。大成多一次绝学，传势升至 +400。</p>'+
+      '<p><strong>金乌再起</strong>　金乌大成后，第 12、15、18 次连五有机会将余子补至 12 颗。长按落点就能看到补给数量。</p>'+
+      '<p><strong>无尽接力</strong>　各派在第 28、31、35 次也能补至 12 颗。单线移走至少 4 颗黑棋，或一手多线且有黑棋移走即可。留意沿途的星点和双生印。</p></div>'+
       '<details class="past"><summary>往期更新</summary>'+history+'</details>';
   }
   return Object.freeze({version,html});

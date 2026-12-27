@@ -132,3 +132,9 @@ body[data-realm]:not([data-realm="0"]) #table:not([data-inlay]) .corners{--metal
 }
 
 .realm-starfall{position:absolute;pointer-events:none}
+
+.supply-mote{
+  position:fixed;pointer-events:none;z-index:9;width:11px;height:11px;
+  margin:-5.5px;opacity:0;border-radius:50%;background:radial-gradient(#fffde3 22%,#7bf8ce 65%,transparent);
+  box-shadow:0 0 6px 2px #a2ffd9,0 0 16px 3px #49efb690
+}

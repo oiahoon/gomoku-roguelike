@@ -157,9 +157,10 @@ test('mastery outlasts the last charge and the one-time gift is never promised t
   assert.match(UI.badge(mastered),/<small>大成<\/small>/);
   assert.match(ui.details(mastered),/大成生效 · 双金连五 ×3/);
   assert.doesNotMatch(ui.details(mastered),/首次补/);
-  assert.match(ui.details(mastered),/绝学 3\/3/);
+  assert.match(ui.details({...mastered,rulesVersion:31}),/绝学 3\/3/);
+  assert.match(ui.details(mastered),/绝学 3\/4/);
   const refreshed={...mastered,stage:5,clears:21,refreshed:true,recast:'refresh'};
-  assert.match(ui.details(refreshed),/绝学 3\/4/);
+  assert.match(ui.details(refreshed),/绝学 3\/5/);
   assert.doesNotMatch(ui.details(refreshed),/绝学已用尽/);
   assert.match(ui.details(refreshed),/每次 \+200 分/);
   assert.doesNotMatch(ui.details(refreshed),/定向研习还剩/);
@@ -232,7 +233,8 @@ test('extending the gold line at G6 enables a six-stone borrow without multiplyi
 
 test('a real dual pick waits for a major and lets the player go back without spending a stake',()=>{
   const source=fs.readFileSync(require.resolve('./game.js'),'utf8');
-  const handler=source.slice(source.indexOf('  function choicePosition('),source.indexOf('  function reward('))+
+  const handler=source.slice(source.indexOf('  function paceText('),source.indexOf('  const giftNote='))+
+    source.slice(source.indexOf('  function choicePosition('),source.indexOf('  function reward('))+
     source.slice(source.indexOf('  function learnSkill('),source.indexOf('  function schoolChoice('));
   const s=opening(15);
   s.skills=['root','slant'];

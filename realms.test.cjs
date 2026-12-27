@@ -75,3 +75,14 @@ test('one continuous v26 game covers both expansions, last-stone entry and the n
     [71,4,null,12,4,false],[95,5,null,4,4,true],[106,5,null,6,4,false]
   ]);
 });
+
+test('a golden refill joins the stock once and the milestone anchor arrives last',()=>{
+  const from={bag:['gold']};
+  const after={stage:4,bag:Array(13),event:{stage:4,reserve:7,anchor:true}};
+  const info=R.plan(from,after);
+  assert.equal(info.count,12);
+  assert.equal(info.start,1);
+  assert.equal(info.anchor,true);
+  assert.equal(R.plan(from,after,true).count,0);
+  assert.equal(R.plan(from,{...after,event:{reserve:7}}).count,7);
+});

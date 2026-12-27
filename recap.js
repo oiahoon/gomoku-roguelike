@@ -32,7 +32,7 @@ const Recap = (() => {
       if(after.lines-before.lines>1) multiple.push(gain);
       const r=after.receipt;
       if(r?.turn!==after.turn || r.points!==gain) continue; // Earlier saves may lack a receipt.
-      if(G.cascade(before) && before.strongRelay && before.relayLeft>0 &&
+      if(G.cascade(before) && before.relayLeft>0 && G.relayValue(before)===400 &&
          after.relays===(before.relays||0)+1 && r.relayBonus===400 && gain>=r.relayBonus) {
         relays++;
         relayPoints+=r.relayBonus;
@@ -183,8 +183,10 @@ const Recap = (() => {
   // Use the same nearby targets during play and at the end of the run.
   // The advance at 28 and the scenery at 30 are not new stages.
   function nextStop(s) {
-    if(!G.cascade(s) || s.stage!==7 || s.clears>=30) return '';
+    if(!G.cascade(s) || s.stage!==7) return '';
     const gift=G.nextGift(s);
+    if(G.refill(s) && (s.clears<28 || s.clears>=30)) return '再连五 '+(gift-s.clears)+' 次，可补至 12 颗';
+    if(s.clears>=30) return '';
     return gift<30 ? '再连五 '+(gift-s.clears)+' 次，提前补 '+G.giftSize(s)+' 颗' :
       '再连五 '+(30-s.clears)+' 次，见云海';
   }

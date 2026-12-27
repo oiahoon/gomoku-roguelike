@@ -68,13 +68,14 @@ const rankingHandler = (() => {
       d = JSON.parse(await new Blob(chunks).text());
     } catch {return fail(400,'format')}
     const today = new Date(Date.now()+8*3600000).toISOString().slice(0,10);
-    if (!['list','submit','withdraw'].includes(d?.op) || typeof d.board!=='string' ||
+    if (!['list','submit','verify','withdraw'].includes(d?.op) || typeof d.board!=='string' ||
       typeof d.token!=='string' || !/^[a-f0-9]{64}$/.test(d.token)) return fail(400,'input');
+    const replay = d.op==='submit' || d.op==='verify';
     const datedAdventure=d.board.startsWith('day:');
     const weekly=d.board.startsWith('week:');
     const date=datedAdventure?d.board.slice(4):weekly?d.board.slice(5):d.board;
     if (weekly && (d.op!=='list' || new Date(date).getUTCDay()!==1)) return fail(400,'input');
-    if (d.board!=='journey' && (!validDate(date) || date>today || (datedAdventure && d.op==='submit')))
+    if (d.board!=='journey' && (!validDate(date) || date>today || (datedAdventure && replay)))
       return fail(400,'input');
     let entry = null;
     const player = await sha('yijing.player.'+d.token);
@@ -91,7 +92,7 @@ const rankingHandler = (() => {
         if (!(await rpc('yijing_allowed',{k,ceiling:30})) || !(await rpc('yijing_allowed',{k:player,ceiling:10})))
           return fail(429,'rate');
       }
-      if (d.op==='submit') {
+      if (replay) {
         if (typeof d.name!=='string' || !/^[\p{L}\p{N}_-]{1,12}$/u.test(d.name)) return fail(400,'name');
         if (d.board!=='journey' && (d.board!==today || d.seed!==Number(today.replaceAll('-','')) || d.starter!=='plain'))
           return fail(400,'day');
@@ -99,6 +100,10 @@ const rankingHandler = (() => {
           return fail(422,'replay');
         let s;
         try {s=Replay.verify(d)} catch {return fail(422,'replay')}
+        // Release checks use the full submission path and quotas, but never
+        // call the ranking RPC or expose the player's identity or history.
+        if (d.op==='verify') return send(200,{rulesVersion:s.rulesVersion,
+          score:s.score,turn:s.turn,clears:s.clears,streak:s.bestStreak});
         entry = {name:d.name,score:s.score,turn:s.turn,clears:s.clears,streak:s.bestStreak,seed:s.seed,starter:s.starter};
       }
       const result = await rpc('yijing_rank_v2',{b:d.board,p:player,entry,withdraw:d.op==='withdraw'});

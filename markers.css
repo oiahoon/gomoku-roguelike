@@ -94,3 +94,15 @@
   stroke:#fffbd8; stroke-width:.75;
   filter:drop-shadow(0 0 .27px #af6502) drop-shadow(0 0 .72px #ffbd00);
 }
+
+/* Keep the winning line gold. A jade rim marks the same supply shown in
+   the preview, without adding any extra targets to the intersections. */
+#board.refill-line .intersection.win-line .stone {
+  outline-color:#ebfff4;
+  box-shadow:0 0 0 2px #08735b,0 0 9px 3px #69ffd3,1px 4px 4px #4b230499;
+}
+#runSummary.refill-ready span{color:#97f7d5}
+#runSummary.refill-ready span::before{
+  content:"";display:inline-block;vertical-align:.08em;width:.56em;height:.56em;margin-right:.32em;
+  border-radius:50%;background:#caffdc;box-shadow:0 0 7px #5cffd0
+}

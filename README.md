@@ -1,8 +1,16 @@
-# 弈境 · 血战五子棋 v1.48.0
+# 弈境 · 血战五子棋 v1.49.0
 
 [开始游戏](https://gomoku.miaowu.org/) · [结算演示](https://gomoku.miaowu.org/?showcase=skills) · [绝境借位](https://gomoku.miaowu.org/?tutorial=last) · [借势回春](https://gomoku.miaowu.org/?tutorial=link) · [棋手生涯](https://gomoku.miaowu.org/?career=1) · [版本更新](https://gomoku.miaowu.org/?updates=1) · [顺水推舟](https://gomoku.miaowu.org/?tutorial=tide) · [棋诀共鸣](https://gomoku.miaowu.org/?tutorial=skills) · [山海行](https://gomoku.miaowu.org/?mode=adventure) · [今日挑战](https://gomoku.miaowu.org/?daily=today) · [今日榜](https://gomoku.miaowu.org/?rank=today) · [历史总榜](https://gomoku.miaowu.org/?rank=journey) · [每日同盘](https://gomoku.miaowu.org/?rank=daily) · [教学局](https://gomoku.miaowu.org/?tutorial=1)
 
 一款浏览器里的单人五子棋 Roguelike。你执黑棋，连成五子就能得分、清线、回收棋子。白棋也会连五。你可以提前封住它，或者等它清线，借腾出的空位反击。棋子耗尽且无法补充，或轮到你时无处可下，本局结束。
+
+## v1.49.0 · 一线再起
+
+- **绝学与传势**　新开的山海行和每日同盘，同派两门成型后，本派棋诀在连五时生效也能带出首次绝学。原条件优先，逐浪初潮不重复触发。三次绝学由各派共用，主修大成多一次，进入无尽选择补充还能再多一次。大成后的传势为 +400，同手不叠加第二份。
+- **关键补给**　落子前已金乌大成，在第 12、15、18 次连五有机会补至 12 颗。各派第 28、31、35 次共用这条规则。单线移走至少 4 颗黑棋，或一手多线且至少移走一颗，先计回收与原有保底，再用普通棋补足差额。第 28 次保底一颗，第 35 次保底两颗。第 31 次不算过境。之后仍每 7 次正常补给。
+- **看盘**　临近补给时留意手机左上角的青色棋子。长按落点看本手实际补给与余子，松开不落子。白方扣子、额外永恒和其他奖励另计。结算后青光从移走的棋子处飞回余子栏。保留快节奏和减弱动态。
+- **无尽异象**　第 21、23、26 次过境后流星雨与双生交替，拥挤时可出现潮汐。印记保留至完成或过境，第 31 次若盘上没有待完成印记则刷新。第 35 次起停止。
+- **兼容**　核分规则升至 32。旧局仍按原版续玩和回放，只在本机记分。新成绩由服务端按完整棋谱重算。新旧规则的对照、补给与回收上限测试见 `bridge.test.cjs`。
 
 ## v1.48.0 · 落子即生
 
@@ -753,6 +761,8 @@ supabase functions deploy ranking
 ```
 
 `PROJECT_REF` 填入目标项目编号。`scripts/edge.cjs` 合并引擎、棋谱校验和请求处理代码，生成的 `supabase/functions/ranking/index.ts` 不入库。更新这些文件后需重新生成并部署函数。数据库表启用行级安全，浏览器不能直接写榜。函数校验项目公开密钥，按访客和网络来源限制写入频率。复盘可拦截篡改分数和非法走法，无法排除自动下棋或多浏览器参赛。
+
+版本验收可将正常提交请求的 `op` 改为 `verify`，其余字段和限制与 `submit` 一致。验证通过只返回规则版本、总分、手数、连五次数、最高连击。验证消耗相同的限流配额，不写入榜单。
 
 v1.17 的迁移 `supabase/migrations/20261218073546_daily_boards.sql` 扩展现有榜单标识，保留已有数据。`ranking` 函数核分后调用仅供服务端执行的 `yijing_rank_v2`。普通冒险只提交到 `journey`，数据库在同一事务中分别更新历史最佳和北京时间的 `day:YYYY-MM-DD` 最佳。返回的 `today` 含当日榜单结果。客户端只能读取或撤下日期榜成绩，不能指定写入日期。单独的 `YYYY-MM-DD` 保留给每日同盘。
 

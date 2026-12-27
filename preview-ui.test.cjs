@@ -93,3 +93,19 @@ test('a resting finish explains how to reopen on both preview and tap without ar
   assert.equal(context.pendingAt,null);
   assert.deepEqual(s,before);
 });
+
+test('milestone preview separates the guaranteed gift, actual top-up and extra anchor',()=>{
+  const s={...position(),school:{id:'gold',hits:3},skills:['forge','storm','greed'],clears:14};
+  const [spend,save]=lines(s,4,0,true);
+  assert.match(spend,/发动.*补给 \+10.*余 13/);
+  assert.match(save,/保留.*补给 \+9.*余 13.*再点落子/);
+  const open={...position(),stage:7,clears:30};
+  const t=Game.play(open,4);
+  assert.equal(t.state.bag.length,12);
+  assert.match(lines(open,4).join(),new RegExp('余 12.*补给 \\+'+t.black.gift));
+  open.board.fill('anchor',0,2);
+  open.bag=Array(4).fill('normal');
+  assert.match(lines(open,4).join(),/留在盘上/);
+  open.clears=27;
+  assert.match(lines(open,4).join(),/补给 \+1 · 换线/);
+});

@@ -21,7 +21,11 @@ const Schools = (() => {
   const enabled = s => journey(s) && !s.demo;
   const growth = s => enabled(s) && s.rulesVersion>=26;
   const milestonesFor = s => growth(s) ? earlier : milestones;
-  const hitLimit = s => growth(s) && s.refreshed===true ? 4 : 3;
+  const hitLimit = s => 3 + Number(growth(s) && s.refreshed===true) +
+    Number(s.rulesVersion>=32 && !!master(s));
+  const firstWave = s => enabled(s) && s.rulesVersion>=31 && !s.tidePaid &&
+    s.school?.id==='tide' && !s.school.hits && info(s).level===2;
+  const tideReady = s => !!s.tideReady && firstWave(s);
 
   function master(s) {
     if(!growth(s) || !s.school) return null;
@@ -180,8 +184,14 @@ const Schools = (() => {
   function preview(s,b) {
     if(!journey(s) || (s.demo && s.drill!=='school') || !s.school || s.school.hits>=hitLimit(s) || !b.points) return null;
     const d=info(s);
-    if(!d || d.level<2 || !matches[d.id](s,b)) return null;
-    return {id:d.id,level:d.level,value:d.bonus*(d.level===3?2:1)};
+    if(!d || d.level<2) return null;
+    const hit={id:d.id,level:d.level,value:d.bonus*(d.level===3?2:1)};
+    if(matches[d.id](s,b)) return hit;
+    // The first assisted hit still costs one of the shared charges. The
+    // one-time Tide introduction takes priority over this fallback.
+    if(s.rulesVersion>=32 && enabled(s) && !s.school.hits && !s.tidePaid && !tideReady(s) &&
+       b.effects?.some(k=>d.skills.includes(k))) return {...hit,first:true};
+    return null;
   }
 
   function valid(s) {
@@ -208,7 +218,7 @@ const Schools = (() => {
       bonus<=360*hits && bonus%10===0 && Number.isSafeInteger(at) && at>=0 && at<=s.turn &&
       typeof risk==='boolean' && (!risk || !!s.path?.risk);
   }
-  return Object.freeze({list,milestones,milestonesFor,enabled,master,hitLimit,
+  return Object.freeze({list,milestones,milestonesFor,enabled,master,hitLimit,firstWave,tideReady,
     info,can,choices,learn,upgrade,recastOptions,recast,preview,valid});
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Schools;

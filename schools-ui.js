@@ -101,6 +101,7 @@ const SchoolUI=(()=>{
     const chain=(d,s)=>'<div class="study-chain">'+d.skills.map(id=>
       '<span class="'+(s?.skills.includes(id)?'got':id===d.next?'next':'')+'">'+
       (s?.skills.includes(id)?'✓ ':'')+name(id)+'</span>').join('<i>›</i>')+'</div>';
+    const assists=s=>s?.rulesVersion>=32 && !s.school?.hits && !s.tidePaid;
     const rule=(d,s)=>d.condition+'，成型 +'+d.bonus+'，大成 +'+2*d.bonus+'。'+
       (growth(s)?'主修大成后，'+(d.id==='gold'?'首次补两颗翻倍棋和两颗普通棋，至少两颗翻倍棋同手参与连五时改为 ×3':mastery(d.id,s))+'。':'');
     function plan(id) {
@@ -156,7 +157,7 @@ const SchoolUI=(()=>{
       const d=C.info({...s,skills:s.skills.concat(skill)},id);
       return '<button class="option study-pick sc-'+id+'" data-act="major-'+id+'">'+crest(d)+
         '<span><strong>'+d.name+' · '+stages[d.level]+(s.school?.id===id?' <em>当前主修</em>':'')+'</strong>'+
-        d.condition+(spent(s)?'。本局次数已用尽。':'，+'+power(d)+' 分。')+
+        d.condition+(spent(s) && !(s.rulesVersion>=32 && d.level===3 && !C.master(s))?'。本局次数已用尽。':'，+'+power(d)+' 分。')+
         (growth(s) && d.level===3?'<small class="study-tip">'+mastery(id,s)+'</small>':'')+'</span></button>';
     }
     function details(s,final=false) {
@@ -164,9 +165,11 @@ const SchoolUI=(()=>{
       if(!d || (!s.school && final)) return '';
       const school=s.school;
       const stat=school && d.level>=2?'绝学 '+school.hits+'/'+C.hitLimit(s)+' · 共 +'+school.bonus+' 分':'同派两门成型';
-      const line=spent(s)?'本局绝学已用尽。':(school && d.level>=2?d.condition+'，每次 +'+power(d)+' 分。':rule(d,s));
+      const line=spent(s)?'本局绝学已用尽。':(school && d.level>=2?d.condition+'，每次 +'+power(d)+' 分。'+
+        (assists(s)?'本派棋诀随连五生效，也能带出首次绝学。':''):rule(d,s));
       const active=growth(s) && school && d.level>=2?
-        '<small class="study-tip">'+(d.level===3?'大成生效':'大成后')+' · '+mastery(d.id,s)+'</small>':'';
+        '<small class="study-tip">'+(d.level===3?'大成生效':'大成后')+' · '+mastery(d.id,s)+
+          (s.rulesVersion>=32 && d.id==='gold' && s.clears<18?'，关键连五可补至 12 颗':'')+'</small>':'';
       const last=C.milestonesFor(s).at(-1);
       const finished=growth(s) && (s.clears>last || (s.clears===last && !s.reward));
       const note=s.demo || finished?'':left(s)?'定向研习还剩 '+left(s)+' 次。':'定向已用完。';
@@ -176,7 +179,7 @@ const SchoolUI=(()=>{
     function manual(s) {
       return '<details class="manual study-book"><summary>五派棋诀</summary>'+
         '<p>山海行和每日同盘中，同派两门自动成型，三门大成。多派可用时选一派主修，保留全部棋诀。'+
-        (growth(s)?'绝学共用三次，进入无尽可补一次。主修大成时点亮传势，大成能力不消耗绝学次数。':'绝学每局共触发三手，固定加分。')+'</p>'+
+        (s?.rulesVersion>=32 && growth(s)?'本派棋诀随连五生效，也能带出首次绝学。绝学共用三次，主修大成再加一次，传势变为 +400。进入无尽可补一次。':growth(s)?'绝学共用三次，进入无尽可补一次。主修大成时点亮传势，大成能力不消耗绝学次数。':'绝学每局共触发三手，固定加分。')+'</p>'+
         '<p>普通选诀即可成型。想补缺时可改用定向研习，每局两次，每次占一次选诀。各派按下列顺序提供首门未学棋诀，已抽到的请直接选。</p>'+
         C.list.map(d=>'<div class="study-row sc-'+d.id+'">'+crest(d)+'<div><b>'+d.name+'</b>　'+d.skills.map(name).join(' · ')+'<p>'+rule(d,s)+'</p></div></div>').join('')+'</details>';
     }

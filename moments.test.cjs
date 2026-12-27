@@ -156,7 +156,7 @@ test('a double-gold review keeps the actual multiplier and rejects conflicting r
 
 test('an armed tide counter away from a white opening shows no borrowed multiplier',()=>{
   const before=four(7);
-  before.school={id:'tide',hits:3};
+  before.school={id:'tide',hits:4};
   before.skills=['moon','patience','wind'];
   before.wave=true;
   const {black,state}=G.play(before,18);
@@ -169,17 +169,17 @@ test('an armed tide counter away from a white opening shows no borrowed multipli
 
 test('a star highlight combines both traces into one bonus and distinguishes the relay',()=>{
   const before=four(7);
-  before.school={id:'star',hits:3};
+  before.school={id:'star',hits:4};
   before.skills=['echo','slant','edgewise'];
   before.relayLeft=1;
   before.trace={left:3,points:100,lines:[[0,7,14,21,28]]};
   before.secondTrace={left:2,points:100,lines:[[2,10,18,26,34]],empowered:true};
   const {black,state}=G.play(before,18);
   assert.equal(black.traceBonus,250);
-  assert.equal(black.relayBonus,250);
+  assert.equal(black.relayBonus,400);
   const review=M.explain(black,before,state);
   assert.equal(review.title,'星落双回锋');
-  assert.match(review.subtitle,/传势 \+250 · 星落双回锋 \+250/);
+  assert.match(review.subtitle,/传势 \+400 · 星落双回锋 \+250/);
 });
 
 test('only a playable continuation qualifies as a last-stone rescue', () => {

@@ -12,7 +12,7 @@ const Game = (() => {
   const AXES = [[1, 0], [0, 1], [1, 1], [1, -1]];
   const EDGES = ['N', 'E', 'S', 'W'];
   const milestones = Object.freeze([1, 3, 5]);
-  const rulesVersion = 31;
+  const rulesVersion = 32;
   const journeyMilestones = C.milestonesFor({adventure:true,rulesVersion});
   const resources = Object.freeze(['heal', 'spring', 'revive', 'wind', 'land', 'patience', 'greed', 'cross']);
   const goals = [3, 6, 10, 15, 21];
@@ -31,18 +31,30 @@ const Game = (() => {
   const greedReady = s => routes(s) && s.skills.includes('greed') && s.greedStage!==s.stage;
   const lateGamePacing = s => s.adventure && s.rulesVersion >= 19 && !s.demo && !s.intro;
   const cascade = s => routes(s) && s.rulesVersion >= 31;
-  // The advance is a supply stop only. It must not reset stage powers or the opponent.
-  const early = s => cascade(s) && s.stage===7 && s.clears<28;
-  const nextGift = s => early(s) ? 28 : target(s);
-  const giftSize = s => early(s) ? 1 : supply(s);
-  const firstWave = s => cascade(s) && !s.tidePaid && s.school?.id==='tide' &&
-    !s.school.hits && C.info(s).level===2;
-  const tideReady = s => !!s.tideReady && firstWave(s);
+  const {firstWave,tideReady} = C;
+  const relayValue = (s,master=C.master(s)) =>
+    (cascade(s) && s.strongRelay) || (s.rulesVersion>=32 && master) ? 400 : 250;
   function supply(s) {
     if (cascade(s) && s.stage===7) return 2;
     if (s.stage >= goals.length) return routes(s)
       ? Math.min(4,Math.max(1,10-s.stage)) : Math.max(1,11-s.stage);
     return lateGamePacing(s) ? Math.min(4, s.stage + 3) : s.stage + 3;
+  }
+  // Supply stops between stages never reset stage powers or the opponent.
+  const refill = (s,n=nextGift(s)) => !!routes(s) && s.rulesVersion>=32 &&
+    ([28,31,35].includes(n) || ([12,15,18].includes(n) && C.master(s)==='gold'));
+  function nextGift(s) {
+    const finish=target(s);
+    if(cascade(s) && s.stage===7 && s.clears<28) return 28;
+    return [12,18,31].find(n=>n>s.clears && n<finish && refill(s,n)) ?? finish;
+  }
+  const giftSize = (s,n=nextGift(s)) => n===target(s) ? supply(s) : cascade(s) && n===28 ? 1 : 0;
+  // Only actual removals count. Top up the bag after the normal refund
+  // and guaranteed gift, before revival, white tax or the milestone anchor.
+  const canRefill = b => b.removed.length>=4 || (b.lines.length>1 && b.removed.length>0);
+  function refillSize(s,b,guaranteed) {
+    if(!canRefill(b) || !refill(s,s.clears+1)) return 0;
+    return Math.max(0,12-(s.bag.length-1+b.returned+guaranteed));
   }
   // Recovery penalties follow clear counts independently of the new supply stops.
   const decay = s => routes(s) ? (s.clears>=28?3:s.clears>=21?2:s.clears>=15?1:0) : s.adventure ? Math.min(3, Math.max(0, s.stage - 3)) : 0;
@@ -422,13 +434,20 @@ const Game = (() => {
       if(s.school) {
         const hit=C.preview(s,b);
         if(hit) {
-          b.schoolHit=hit;
+          if(hit.first) b.schoolFirst=true;
+          b.schoolHit={id:hit.id,level:hit.level,value:hit.value};
           b.extra+=hit.value;
         }
       }
       if (routes(s) && s.relayLeft>0 && (master || (s.relays||0)<2)) {
-        b.relayBonus=cascade(s) && s.strongRelay ? 400 : 250;
+        b.relayBonus=relayValue(s,master);
         b.extra+=b.relayBonus;
+      }
+      if(s.rulesVersion>=32 && routes(s)) {
+        const guaranteed=giftSize(s,s.clears+1);
+        const extra=refillSize(s,b,guaranteed);
+        if(extra) b.refill=extra;
+        if(guaranteed || extra) b.gift=guaranteed+extra;
       }
       // A normal school hit wins. The introduction spends no school charge
       // and cannot create a multiplier, a relay or transferable trace value.
@@ -847,14 +866,17 @@ const Game = (() => {
     s.streak = black.streak;
     s.bestStreak = Math.max(s.bestStreak ?? 0, s.streak);
     for (const line of black.lines) for (const j of line) s.terrain[j] = null;
-    if (black.lines.length && s.clears === target(s)) {
-      s.event.stage = supply(s);
-      s.bag.push(...Array(s.event.stage).fill('normal'));
-      s.stage++;
-    }
-    if (black.lines.length && cascade(s) && s.clears===28) {
-      s.bag.push('normal');
-      s.event.advance=1;
+    if (black.lines.length) {
+      const amount=black.gift ?? giftSize(s,s.clears);
+      const reserve=s.clears<21 ? black.refill || 0 : 0;
+      if (s.clears === target(s)) {
+        s.event.stage=amount-reserve;
+        s.stage++;
+      } else if(cascade(s) && (s.clears===28 || (s.rulesVersion>=32 && s.clears===31))) {
+        s.event.advance=amount;
+      }
+      if(reserve) s.event.reserve=reserve;
+      if(amount) s.bag.push(...Array(amount).fill('normal'));
     }
     P.advance(s,black);
     // A stage gift saves the final move before even consuming a revival.
@@ -994,6 +1016,7 @@ const Game = (() => {
     // Take the white tax first. A conversion must still be in the bag
     // when the player sees the receipt, even with only one ordinary left.
     if (s.omen) O.advance(s,black,white);
+    if(s.rulesVersion>=32 && s.event.stage && s.stage>7) s.omen=null;
     const type = black.points && infusion(s,s.clears);
     if (type) infuse(s,type);
     if (spacedBag(s) && !s.over) paceHand(s);
@@ -1032,7 +1055,9 @@ const Game = (() => {
       s.event.expired=true;
     }
     s.threat = s.over ? null : s.threat ?? chooseWhite(s, true);
-    if (s.adventure && s.event.stage && s.stage<=3) O.start(s);
+    const refreshSky=O.endless(s) && s.clears===31 && black.points && !s.omen?.marks.length;
+    if (s.adventure && (s.event.stage || refreshSky)) O.start(s);
+    if(refreshSky && !s.over && s.omen) s.event.omenRefresh=true;
     const choices = milestonesFor(s);
     s.reward = !s.over && !s.demo && black.lines.length > 0 &&
       (s.clears === 2 || s.clears === 4 || (choices.includes(s.clears) && (s.skills?.length ?? 0) < choices.length));
@@ -1182,7 +1207,7 @@ const Game = (() => {
   }
 
   return Object.freeze({ same, rival, aiVersion, rulesVersion, routes, greedReady, infusion, create, demo, adventure, blocked, legal, threatLines, preview, play, upgrade,
-    levels, milestones, skills, bonuses, offers, fuse, target, supply, nextGift, giftSize, tideReady, cascade, decay, streakLeft, streakBonus,
+    levels, milestones, skills, bonuses, offers, fuse, target, supply, nextGift, giftSize, refill, canRefill, tideReady, relayValue, cascade, decay, streakLeft, streakBonus,
     canExpand, resources, journeyMilestones, milestonesFor, growth, renewal, healReady, lineStatus, exhausted, validLineRun });
 })();
 

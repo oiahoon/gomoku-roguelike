@@ -5,6 +5,8 @@ const Omens = (() => {
   const names = Object.freeze({meteor:'流星雨',twins:'双生',tide:'潮汐'});
   const enabled = s => s.adventure && s.rulesVersion>=23 && !s.intro &&
     (!s.demo || s.drill==='omen' || s.drill==='harmony');
+  const endless = s => !!enabled(s) && !s.demo && s.rulesVersion>=32 &&
+    s.stage>=5 && s.stage<=7;
   function describe(o) {
     if (o?.kind==='meteor') return '同一条线连到 1、2、3 颗星，分别加 100、300、800 分。';
     if (o?.kind==='twins') return o.charged ? '连五经过亮起的另一点，额外加 300 分。' :
@@ -32,7 +34,8 @@ const Omens = (() => {
   }
 
   function start(s) {
-    if (!enabled(s) || s.over || ![1,2,3].includes(s.stage)) return;
+    const late=endless(s);
+    if (!enabled(s) || s.over || !(late || [1,2,3].includes(s.stage))) return;
     // Shuffle a private stream so changing a mark never draws a stone, rerolls
     // an upgrade or advances the white player's tie breaker.
     let seed=(s.seed ^ 0xb5297a4d)>>>0;
@@ -51,7 +54,11 @@ const Omens = (() => {
       const j=roll(i+1);
       [order[i],order[j]]=[order[j],order[i]];
     }
-    let kind=order[s.stage-1], marks=[];
+    // Reuse the seeded order and alternate through endless. An unfinished
+    // objective is never replaced at 31. Dense boards still fall back to Tide.
+    const next=late && s.stage===7 && s.clears>=31;
+    let kind=late ? order.filter(k=>k!=='tide')[(s.stage-5+Number(next))%2] : order[s.stage-1];
+    let marks=[];
     if (kind!=='tide') {
       const paths=windows(s);
       // Avoid covering terrain and the announced white move where possible.
@@ -85,7 +92,9 @@ const Omens = (() => {
       // Never offer impossible targets on a crowded board.
       if (!marks.length) kind='tide';
     }
-    const o={kind,marks,left:6,charged:false};
+    // The endless objective lasts until the next stage. Keep its numeric
+    // timer beyond the move budget to preserve the existing save shape.
+    const o={kind,marks,left:late?999:6,charged:false};
     if (kind==='tide') o.marks=o.fresh=(s.borrow||[]).filter(i=>s.bans[i]!=='black');
     s.omen=o;
   }
@@ -143,6 +152,6 @@ const Omens = (() => {
     if (omen.fresh) next.fresh=omen.fresh.map(map);
     return next;
   }
-  return Object.freeze({start,preview,advance,remap,names,describe});
+  return Object.freeze({start,preview,advance,remap,names,describe,endless});
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Omens;
